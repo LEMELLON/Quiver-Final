@@ -9,3 +9,13 @@
 .card {
   @apply rounded-lg border border-gray-300 bg-white p-6;
 }
+
+@media print {
+  @page { size: A4; margin: 0; }
+  body { background: white; }
+  body > header, .no-print { display: none !important; }
+  main { padding: 0 !important; max-width: none !important; }
+  .print-page { break-after: page; break-inside: avoid; }
+  .print-page:last-child { break-after: auto; }
+  .print-break { break-before: page; }
+}

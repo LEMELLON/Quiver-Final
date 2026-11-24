@@ -1374,9 +1374,22 @@ export type Database = {
         Args: { p_quiz_id: string; p_time_limit_s?: number }
         Returns: Json
       }
+      create_printable_exam: {
+        Args: {
+          p_question_ids: string[]
+          p_quiz_id: string
+          p_reviewer_id: string
+        }
+        Returns: Json
+      }
       default_variant_id: { Args: { p_question_id: string }; Returns: string }
+      exam_items_hash: {
+        Args: { p_question_ids: string[]; p_quiz_id: string }
+        Returns: Json
+      }
       finish_session: { Args: { p_session_id: string }; Returns: Json }
       get_live_question: { Args: { p_live_session_id: string }; Returns: Json }
+      get_printable_exam: { Args: { p_exam_id: string }; Returns: Json }
       get_quiz_answer_keys: {
         Args: { p_quiz_id: string }
         Returns: {

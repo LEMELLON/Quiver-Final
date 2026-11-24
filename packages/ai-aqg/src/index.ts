@@ -342,3 +342,90 @@ export function parseAssist(kind: "distractors" | "scenario", content: string, a
   const distractors = r.data.distractors.map((d) => d.trim()).filter((d) => d && !seen.has(d.toLowerCase()) && seen.add(d.toLowerCase())).slice(0, 3);
   return distractors.length ? { distractors } : null;
 }
+
+// ---------- FF3 diagram assistant ----------
+
+/** Deterministic figure ranking: normalized term hits in caption (2x) + page text (1x). */
+export function rankFigures(
+  figures: { id: string; page_no: number; caption: string | null }[],
+  pages: { pageNo: number; text: string }[],
+  terms: string[],
+  limit = 6
+): string[] {
+  const ts = [...new Set(terms.map(normalizeText).filter(Boolean))];
+  const pageText = new Map(pages.map((p) => [p.pageNo, normalizeText(p.text)]));
+  return figures
+    .map((f) => {
+      const cap = normalizeText(f.caption ?? "");
+      const page = pageText.get(f.page_no) ?? "";
+      return { f, score: ts.reduce((s, t) => s + (cap.includes(t) ? 2 : 0) + (page.includes(t) ? 1 : 0), 0) };
+    })
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score || a.f.page_no - b.f.page_no || (a.f.id < b.f.id ? -1 : a.f.id > b.f.id ? 1 : 0))
+    .slice(0, limit)
+    .map((x) => x.f.id);
+}
+
+export const diagramRequestSchema = z.object({
+  reviewerId: z.uuid(),
+  sourceId: z.uuid(),
+  focus: z.string().max(200).optional(),
+  byok: byokSchema.optional(),
+});
+
+export function buildDiagramMessages(input: { focus?: string; context: { pageNo: number; text: string }[] }): ChatMessage[] {
+  const ctx = input.context.map((p) => `[Page ${p.pageNo}]\n${p.text}`).join("\n\n");
+  return [
+    {
+      role: "system",
+      content:
+        'You draw concise concept maps from source material. Reply with JSON only: {"mermaid": "<flowchart TD ...>"}. ' +
+        'Use at most 15 nodes. Use ONLY terms that appear verbatim in the context for node labels, written as id["label"]. ' +
+        "Connect nodes with plain --> edges. No styling, no click, no links, no HTML, no init directives.",
+    },
+    { role: "user", content: `${input.focus ? `Focus: ${input.focus}\n\n` : ""}Context:\n${ctx}` },
+  ];
+}
+
+const DIAGRAM_HEADER = /^(?:(?:flowchart|graph)\s+(?:TD|LR|TB|RL|BT)|mindmap)\s*;?$/;
+const DIAGRAM_BANNED = /\b(?:click|href|call|style|classDef)\b|%%|<|@\{|:::|javascript:|^\s*(?:subgraph|end|direction)\b/i;
+const NODE_LABEL = /([A-Za-z_]\w*)\s*(?:\[\s*"([^"]*)"\s*\]|\(\s*"([^"]*)"\s*\)|\[([^\]"]*)\]|\(([^)"]*)\))/g;
+
+export function parseMermaid(
+  content: string,
+  pages: { pageNo: number; text: string }[]
+): { mermaid: string; kept: number; dropped: number } | null {
+  let raw: unknown;
+  try {
+    raw = parseJsonLoose(content);
+  } catch {
+    return null;
+  }
+  const r = z.object({ mermaid: z.string() }).safeParse(raw);
+  if (!r.success) return null;
+  const [header, ...body] = r.data.mermaid.replace(/\r/g, "").split("\n").filter((l) => l.trim());
+  if (!header || !DIAGRAM_HEADER.test(header.trim())) return null;
+
+  const allText = pages.map((p) => p.text).join("\n");
+  const lines = body.filter((l) => !DIAGRAM_BANNED.test(l));
+  const labels = new Map<string, string>();
+  for (const l of lines) for (const m of l.matchAll(NODE_LABEL)) labels.set(m[1]!, (m[2] ?? m[3] ?? m[4] ?? m[5])!.trim());
+
+  const ok = (id: string) => verifyContainment(labels.get(id) ?? id, allText) === "verified";
+  const kept = new Set<string>();
+  const dropped = new Set<string>();
+  const out: string[] = [];
+  for (const l of lines) {
+    // strip labels and |edge text| so only node ids remain
+    const ids = l.replace(NODE_LABEL, "$1").replace(/\|[^|]*\|/g, " ").match(/[A-Za-z_]\w*/g) ?? [];
+    const bad = ids.filter((id) => !ok(id));
+    if (bad.length) {
+      bad.forEach((id) => dropped.add(id));
+      continue;
+    }
+    ids.forEach((id) => kept.add(id));
+    out.push(l);
+  }
+  if (kept.size < 2) return null;
+  return { mermaid: [header.trim(), ...out].join("\n").slice(0, 4000), kept: kept.size, dropped: dropped.size };
+}

@@ -8,7 +8,7 @@ import { TaPanel } from '@/components/ta-panel'
 import { UploadSource } from '@/components/upload-source'
 import { loadTa } from '@/lib/ta-data'
 import {
-  createQuiz, createTopic, deleteSubject, deleteTopic, removeMember, renameTopic, saveMember, updateSubject,
+  createQuiz, createReviewer, createTopic, deleteSubject, deleteTopic, removeMember, renameTopic, saveMember, updateSubject,
 } from '../../actions'
 
 const ROLES: Role[] = ['owner', 'editor', 'viewer']
@@ -33,7 +33,7 @@ export default async function SubjectPage({
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
 
-  const [subject, me, topics, quizzes, sources, members, ta] = await Promise.all([
+  const [subject, me, topics, quizzes, sources, members, ta, reviewers] = await Promise.all([
     supabase.from('subjects').select('id, title, description').eq('id', subjectId).maybeSingle(),
     supabase.from('subject_members').select('role').eq('subject_id', subjectId).eq('user_id', user.id).maybeSingle(),
     supabase.from('topics').select('id, title').eq('subject_id', subjectId).order('sort_order'),
@@ -41,6 +41,7 @@ export default async function SubjectPage({
     supabase.from('sources').select('id, filename, mime_type, page_count').eq('subject_id', subjectId).order('created_at'),
     supabase.rpc('list_subject_members', { p_subject_id: subjectId }),
     loadTa(supabase, subjectId),
+    supabase.from('reviewers').select('id, title').eq('subject_id', subjectId).order('created_at'),
   ])
   if (!subject.data || !me.data) notFound()
 
@@ -149,6 +150,33 @@ export default async function SubjectPage({
         )}
         {canEdit && <ImportQuiz subjectId={subjectId} userId={user.id} />}
       </section>
+
+      {canEdit && (
+        <section className="card space-y-4">
+          <h2 className="text-2xl font-semibold">Reviewers</h2>
+          {reviewers.data?.length ? (
+            <ul className="space-y-2">
+              {reviewers.data.map((r) => (
+                <li key={r.id} className="flex flex-wrap items-center gap-x-4">
+                  <span className="font-medium">{r.title}</span>
+                  <Link href={`/reviewer/${r.id}`} className="text-blue-700 underline">Open</Link>
+                  <Link href={`/reviewer/${r.id}/print`} className="text-blue-700 underline">Print</Link>
+                  <Link href={`/reviewer/${r.id}/flashcards`} className="text-blue-700 underline">Flashcards</Link>
+                  <Link href={`/reviewer/${r.id}/exam`} className="text-blue-700 underline">QR exam</Link>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="text-gray-700">No reviewers yet. Create one to lay out a cheat sheet, flashcards or a QR exam.</p>}
+          <form action={createReviewer} className="flex flex-wrap items-end gap-2">
+            <input type="hidden" name="subjectId" value={subjectId} />
+            <div>
+              <label htmlFor="reviewer-title" className="mb-1 block text-sm font-medium">Reviewer title</label>
+              <input id="reviewer-title" name="title" required maxLength={120} className="input" />
+            </div>
+            <button className="btn">New reviewer</button>
+          </form>
+        </section>
+      )}
 
       <TaPanel subjectId={subjectId} rows={ta.rows} questions={ta.questions} quizzes={ta.quizzes} pending={ta.pending} />
 

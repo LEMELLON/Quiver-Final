@@ -3,11 +3,13 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { memberInput, quizInput, subjectInput, topicInput } from '@quiver/db'
 import { db } from '@/lib/db'
+import { UUID } from '@/lib/qr'
 import { buildSchedule } from '@/lib/ta'
+import { createReviewer as insertReviewer } from '@/lib/reviewer-store'
 import { loadTa } from '@/lib/ta-data'
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? '')
-const isUuid = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s)
+const isUuid = (s: string) => UUID.test(s)
 // Ids from FormData are untrusted; reject before they reach a path or query.
 const uuid = (form: FormData, key: string) => (isUuid(text(form, key)) ? text(form, key) : finish('/repo', 'Invalid request'))
 const subjectPath = (id: string) => `/repo/subjects/${encodeURIComponent(id)}`
@@ -83,6 +85,19 @@ export async function createQuiz(form: FormData) {
     .from('quizzes')
     .insert({ subject_id: q.subjectId, topic_id: q.topicId ?? null, owner_id: user.id, title: q.title })
   finish(path, error?.message)
+}
+
+export async function createReviewer(form: FormData) {
+  const subjectId = uuid(form, 'subjectId')
+  const path = subjectPath(subjectId)
+  const title = text(form, 'title').trim()
+  if (!title || title.length > 120) finish(path, 'Reviewer title is required (max 120 characters).')
+  const supabase = await db()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) redirect('/login')
+  const r = await insertReviewer(supabase, { subjectId, ownerId: user.id, title })
+  if ('error' in r) finish(path, r.error)
+  redirect(`/reviewer/${r.id}`)
 }
 
 export async function saveMember(form: FormData) {

@@ -1,9 +1,9 @@
+import { UUID } from '@/lib/qr'
 import { notFound, redirect } from 'next/navigation'
 import { db } from '@/lib/db'
 import { parseTakerQuiz } from '@/lib/taker'
 import { HostView } from '@/components/live/host-view'
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export default async function HostPage({ params }: { params: Promise<{ liveSessionId: string }> }) {
   const { liveSessionId } = await params

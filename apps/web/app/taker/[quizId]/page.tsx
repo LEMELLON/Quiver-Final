@@ -1,10 +1,9 @@
+import { UUID } from '@/lib/qr'
 import { notFound, redirect } from 'next/navigation'
 import { can, type Role } from '@quiver/db'
 import { db } from '@/lib/db'
 import { parseTakerQuiz } from '@/lib/taker'
 import { TakerApp } from '@/components/taker/taker-app'
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export default async function TakerPage({ params }: { params: Promise<{ quizId: string }> }) {
   const { quizId } = await params

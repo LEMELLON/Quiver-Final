@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { sanitizeHtml } from '@quiver/doc-ingest'
 import { createOperationalBrowserClient } from '@quiver/db/operational'
+import { useSignedUrls } from '../reviewer/use-signed-urls'
 import { markSegments, type Mark, type MarkKind } from '@/lib/marks'
 import type { FigureInfo, Highlight, MakerQuestion, PageInfo, SourceInfo } from './types'
 
@@ -26,7 +27,6 @@ type Props = {
 
 export function SourcePane(p: Props) {
   const [html, setHtml] = useState(false)
-  const [urls, setUrls] = useState<Record<string, string>>({})
   const [pending, setPending] = useState<{ page: number; text: string } | null>(null)
   const [status, setStatus] = useState('')
   const source = p.sources.find((s) => s.id === p.sourceId)
@@ -34,16 +34,7 @@ export function SourcePane(p: Props) {
   const figures = useMemo(() => p.figures.filter((f) => f.source_id === p.sourceId), [p.figures, p.sourceId])
   const canHtml = source?.mime_type === DOCX && pages.some((x) => x.formatted_html)
   const selected = p.questions.find((q) => q.id === p.selected?.id)
-
-  // Signed URLs for figures of the visible source (private bucket); fetched once per source.
-  useEffect(() => {
-    if (!figures.length) return
-    let live = true
-    createOperationalBrowserClient().storage.from('sources').createSignedUrls(figures.map((f) => f.storage_path), 3600).then(({ data }) => {
-      if (live && data) setUrls((u) => ({ ...u, ...Object.fromEntries(data.flatMap((d) => (d.path && d.signedUrl ? [[d.path, d.signedUrl]] : []))) }))
-    })
-    return () => { live = false }
-  }, [figures])
+  const urls = useSignedUrls(figures.map((f) => f.storage_path))
 
   // Bidirectional sync: bring the selected question's page/marks into view.
   useEffect(() => {
