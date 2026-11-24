@@ -2,6 +2,8 @@ import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { can, type Role } from '@quiver/db'
 import { db } from '@/lib/db'
+import { GenerateForm } from '@/components/generate-form'
+import { UploadSource } from '@/components/upload-source'
 import {
   createQuiz, createTopic, deleteSubject, deleteTopic, removeMember, renameTopic, saveMember, updateSubject,
 } from '../../actions'
@@ -119,6 +121,7 @@ export default async function SubjectPage({
                 {q.topic_id && <span className="text-sm text-gray-700">{topicTitle.get(q.topic_id)}</span>}
                 <Link href={`/maker/${q.id}`} className="text-blue-700 underline">Edit</Link>
                 <Link href={`/taker/${q.id}`} className="text-blue-700 underline">Take</Link>
+                {canEdit && <GenerateForm quizId={q.id} sources={sources.data ?? []} />}
               </li>
             ))}
           </ul>
@@ -154,7 +157,7 @@ export default async function SubjectPage({
             ))}
           </ul>
         ) : <p className="text-gray-700">No sources yet.</p>}
-        <p className="text-sm text-gray-700">Upload arrives in M2.</p>
+        {canEdit && <UploadSource subjectId={subjectId} topics={topics.data ?? []} />}
       </section>
 
       <section className="card space-y-4">

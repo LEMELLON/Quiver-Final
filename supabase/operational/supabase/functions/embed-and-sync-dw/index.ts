@@ -1,5 +1,6 @@
 // Supabase Edge Function (Project 1 - Operational):
 // 1. action="embed": Generates free 384-dim embeddings via built-in Supabase.ai.Session('gte-small').
+//    action="embed_query": embeds one query string (<= 2000 chars) and returns the vector.
 // 2. action="sync_dw": Streams anonymized attempts, AQG runs, and feature events to Project 2 (Warehouse).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -18,44 +19,83 @@ async function sha256Hex(value: string): Promise<string> {
     .join("");
 }
 
+const MAX_QUERY_CHARS = 2000;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_EMBED_LIMIT = 25; // free-tier 2s CPU budget
+
+let session: InstanceType<typeof Supabase.ai.Session> | undefined;
+const embedder = () => (session ??= new Supabase.ai.Session("gte-small"));
+
+async function secretMatches(given: string | null, expected: string): Promise<boolean> {
+  if (!given) return false;
+  const [a, b] = await Promise.all([sha256Hex(given), sha256Hex(expected)]);
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
 Deno.serve(async (req) => {
   try {
-    const { action, sourceId, limit = 50 } = await req.json();
+    const { action, sourceId, text, limit: rawLimit = 10 } = await req.json();
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL") ?? "",
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? ""
     );
 
-    if (action === "embed") {
-      const session = new Supabase.ai.Session("gte-small");
-      let query = supabase
+    if (action === "embed_query" || action === "embed") {
+      // Caller-scoped client: source_chunks RLS limits read + update to owner/editor.
+      const userClient = createClient(
+        Deno.env.get("SUPABASE_URL") ?? "",
+        Deno.env.get("SUPABASE_ANON_KEY") ?? "",
+        { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } }
+      );
+      const { data: { user } } = await userClient.auth.getUser();
+      if (!user) return Response.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+
+      if (action === "embed_query") {
+        if (typeof text !== "string" || !text.trim() || text.length > MAX_QUERY_CHARS) {
+          return Response.json(
+            { ok: false, error: `text must be a non-empty string up to ${MAX_QUERY_CHARS} chars` },
+            { status: 400 }
+          );
+        }
+        const embedding = await embedder().run(text, { mean_pool: true, normalize: true });
+        return Response.json({ ok: true, embedding });
+      }
+
+      if (typeof sourceId !== "string" || !UUID_RE.test(sourceId)) {
+        return Response.json({ ok: false, error: "sourceId must be a UUID" }, { status: 400 });
+      }
+      const limit = Math.min(Math.max(Math.floor(Number(rawLimit)) || 10, 1), MAX_EMBED_LIMIT);
+      const { data: chunks, error } = await userClient
         .from("source_chunks")
         .select("id, content")
+        .eq("source_id", sourceId)
         .is("embedding", null)
         .limit(limit);
-      if (sourceId) query = query.eq("source_id", sourceId);
-
-      const { data: chunks, error } = await query;
       if (error) throw error;
 
       let embedded = 0;
       for (const chunk of chunks ?? []) {
-        const embedding = await session.run(chunk.content, { mean_pool: true, normalize: true });
-        const { error: upErr } = await supabase
+        const embedding = await embedder().run(chunk.content, { mean_pool: true, normalize: true });
+        const { error: upErr } = await userClient
           .from("source_chunks")
           .update({ embedding })
           .eq("id", chunk.id);
         if (upErr) throw upErr;
         embedded++;
       }
-      return Response.json({ ok: true, embedded });
+      return Response.json({ ok: true, embedded, remaining: embedded === limit });
     }
 
     if (action === "sync_dw") {
       const dwUrl = Deno.env.get("WAREHOUSE_INGEST_URL");
       const dwSecret = Deno.env.get("DW_SYNC_SHARED_SECRET");
-      const salt = Deno.env.get("DW_ANON_SALT") ?? "quiver-dw-salt";
-      if (!dwUrl || !dwSecret) {
+      if (!dwSecret || !(await secretMatches(req.headers.get("x-dw-sync-secret"), dwSecret))) {
+        return Response.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+      }
+      const salt = Deno.env.get("DW_ANON_SALT");
+      if (!dwUrl || !salt) {
         return Response.json({ ok: false, error: "Warehouse sync env vars not configured" }, { status: 400 });
       }
 
@@ -109,6 +149,7 @@ Deno.serve(async (req) => {
 
     return Response.json({ ok: false, error: "Unknown action" }, { status: 400 });
   } catch (err) {
-    return Response.json({ ok: false, error: String(err) }, { status: 500 });
+    console.error("embed-and-sync-dw failed:", err);
+    return Response.json({ ok: false, error: "Internal error" }, { status: 500 });
   }
 });

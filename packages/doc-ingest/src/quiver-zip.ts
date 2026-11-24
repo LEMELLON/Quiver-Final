@@ -1,6 +1,6 @@
 // Audited wrapper over @zip.js/zip.js.
 // Enforces streaming zip-bomb caps: 1 GB uncompressed total, 256 MB per-entry, 10,000 entries.
-import { BlobReader, ZipReader, type Entry } from "@zip.js/zip.js";
+import { BlobReader, ZipReader, type FileEntry } from "@zip.js/zip.js";
 
 export const MAX_TOTAL_BYTES = 1024 ** 3;
 export const MAX_ENTRY_BYTES = 256 * 1024 ** 2;
@@ -20,7 +20,7 @@ export async function openZip(file: Blob): Promise<ZipArchive> {
   const reader = new ZipReader(new BlobReader(file), { useWebWorkers: false });
   try {
     const all = (await reader.getEntries()).filter(
-      (e): e is Entry & { getData: NonNullable<Entry["getData"]> } => !e.directory
+      (e): e is FileEntry => !e.directory
     );
     if (all.length > MAX_ENTRIES) throw new ZipCapError("zip has too many entries");
     let declared = 0;
