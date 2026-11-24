@@ -38,3 +38,4 @@ apps/web/public/ocr/
 
 .vercel
 .env*
+.playwright-mcp/

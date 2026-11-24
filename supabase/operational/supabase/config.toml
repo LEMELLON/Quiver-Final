@@ -16,6 +16,12 @@ site_url = "https://quiver-web-five.vercel.app"
 enable_signup = true
 additional_redirect_urls = ["http://localhost:3000/auth/callback", "https://quiver-web-five.vercel.app/**"]
 
+[auth.email]
+enable_confirmations = false
+
 [edge_runtime]
 enabled = true
 policy = "per_worker"
+
+[functions.admin-bridge]
+verify_jwt = false

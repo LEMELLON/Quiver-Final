@@ -15,8 +15,8 @@ export function AuthForm({ title, action, submit, error, next, alt }: Props) {
       <h1 className="text-2xl font-bold text-balance">{title}</h1>
       {next && <input type="hidden" name="next" value={next} />}
       <div>
-        <label htmlFor="email" className="mb-1 block text-sm font-medium">Email</label>
-        <input id="email" name="email" type="email" required autoComplete="email" className="input" />
+        <label htmlFor="email" className="mb-1 block text-sm font-medium">Username or email</label>
+        <input id="email" name="email" type="text" required autoComplete="username" className="input" />
       </div>
       <div>
         <label htmlFor="password" className="mb-1 block text-sm font-medium">Password</label>
