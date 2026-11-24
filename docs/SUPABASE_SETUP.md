@@ -54,6 +54,7 @@ npx supabase db push --workdir supabase/warehouse --remote
 ---
 
 ## Step 4: Prevent 7-Day Free-Tier Auto-Pause
-Supabase Free projects pause after 7 days of inactivity. Add these 4 GitHub Repository Secrets so `.github/workflows/supabase-keepalive.yml` keeps both projects awake automatically:
+Supabase Free projects pause after 7 days of inactivity. Add these GitHub Repository Secrets so `.github/workflows/supabase-keepalive.yml` keeps both projects awake automatically (and `.github/workflows/dw-sync.yml` can sync the warehouse; see [DEPLOY.md](DEPLOY.md)):
 - `SUPABASE_OP_URL`, `SUPABASE_OP_ANON_KEY`
 - `SUPABASE_DW_URL`, `SUPABASE_DW_ANON_KEY`
+- `DW_SYNC_SHARED_SECRET` (used by `dw-sync.yml`)

@@ -1,0 +1,27 @@
+name: Data Warehouse Sync
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trigger embed-and-sync-dw (sync_dw)
+        env:
+          OP_URL: ${{ secrets.SUPABASE_OP_URL }}
+          OP_KEY: ${{ secrets.SUPABASE_OP_ANON_KEY }}
+          DW_SECRET: ${{ secrets.DW_SYNC_SHARED_SECRET }}
+        run: |
+          curl -fsS -X POST "$OP_URL/functions/v1/embed-and-sync-dw" \
+            -H "Authorization: Bearer $OP_KEY" \
+            -H "apikey: $OP_KEY" \
+            -H "x-dw-sync-secret: $DW_SECRET" \
+            -H "Content-Type: application/json" \
+            -d '{"action":"sync_dw"}'

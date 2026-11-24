@@ -33,5 +33,5 @@
 - [x] `test-architect` + `reviewer-auditor` -> `/ponytail-review` -> commit `feat(m5): reviewer canvas and qr printable exams`
 
 ## M6 — FF5 Isolated Admin App, Data Warehouse Sync & Final Audit
-- [ ] `admin-dw-builder` + `db-architect`: `/api/dw/ingest` + `sync_dw` enrichment + dashboards (`v_top_features`, `v_learner_velocity`, `v_aqg_version_progress`) + AQG Inspector + Vercel configs
-- [ ] `test-architect` + `reviewer-auditor` -> `/ponytail-audit` -> commit `feat(m6): isolated admin portal and warehouse analytics`
+- [x] `admin-dw-builder` + `db-architect`: `/api/dw/ingest` + `sync_dw` enrichment + dashboards (`v_top_features`, `v_learner_velocity`, `v_aqg_version_progress`) + AQG Inspector + Vercel configs
+- [x] `test-architect` + `reviewer-auditor` -> `/ponytail-audit` -> commit `feat(m6): isolated admin portal and warehouse analytics`

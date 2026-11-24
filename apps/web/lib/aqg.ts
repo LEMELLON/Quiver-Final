@@ -146,7 +146,7 @@ export async function runAqg(deps: AqgDeps, userId: string, input: AqgInput, byo
         question_text: d.stem, choices: d.choices, is_default: true,
       }))
       must(await supabase.rpc('upsert_variant_answer_key', { p_variant_id: variantId, p_correct_answer_index: d.correctIndex }))
-      must(await supabase.from('question_nlp_variables').insert({ question_id: questionId, aqg_run_id: runId, sense_id: senseId, ...d.item.nlp }))
+      must(await supabase.from('question_nlp_variables').insert({ question_id: questionId, aqg_run_id: runId, sense_id: senseId, generated_stem: d.stem, ...d.item.nlp }))
       questionIds.push(questionId)
     }
     return { ok: true, body: { runId, questionIds, verified, unverified: drafts.length - verified } }
