@@ -398,6 +398,7 @@ export type Database = {
           created_at: string
           discourse_relation: string | null
           entity_type: string | null
+          generated_stem: string | null
           id: string
           modifiers: Json
           object_complement: string | null
@@ -412,6 +413,7 @@ export type Database = {
           created_at?: string
           discourse_relation?: string | null
           entity_type?: string | null
+          generated_stem?: string | null
           id?: string
           modifiers?: Json
           object_complement?: string | null
@@ -426,6 +428,7 @@ export type Database = {
           created_at?: string
           discourse_relation?: string | null
           entity_type?: string | null
+          generated_stem?: string | null
           id?: string
           modifiers?: Json
           object_complement?: string | null

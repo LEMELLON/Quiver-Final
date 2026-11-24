@@ -72,3 +72,13 @@
 - **Trigger:** Scanner assigned the camera stream after `await getUserMedia`, so Stop/unmount during the await left the camera on.
 - **Rule:** Bump a run counter on stop and re-check it after every await; release resources acquired by a stale run.
 - **Added:** 2026-11-24
+
+## Lesson: Mocked Supabase tests must assert exact column sets
+- **Trigger:** `{ ...r, prompt_template_version: undefined }` passed mocked tests, but supabase-js sends every `Object.keys` entry as `columns=`, so PostgREST returned PGRST204 and every batch with aqgRuns 500'd.
+- **Rule:** PostgREST rejects unknown keys even when undefined. Pick explicit columns per upsert, and make fake clients assert exact key sets per table.
+- **Added:** 2026-11-24
+
+## Lesson: Don't assume dynamic route params are decoded
+- **Trigger:** Next 16 left `%3A` encoded in `/aqg/[version]`, so the page queried the encoded string and found nothing.
+- **Rule:** Decode once with try/catch (`parseVersionParam`), notFound on failure, and re-encode when building links.
+- **Added:** 2026-11-24

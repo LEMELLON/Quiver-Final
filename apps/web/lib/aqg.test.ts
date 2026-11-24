@@ -77,6 +77,8 @@ describe('runAqg', () => {
     expect(variant.question_text).toBe('The ___ is white')
     const question = writes.find((w) => w.table === 'questions')!.row as Record<string, unknown>
     expect(question.sort_order).toBe(5)
+    const nlp = writes.find((w) => w.table === 'question_nlp_variables')!.row as { generated_stem: string }
+    expect(nlp.generated_stem).toBe(variant.question_text)
     expect(JSON.stringify(writes.filter((w) => w.table !== 'question_variants'))).not.toContain('correct')
 
     const key = rpcs.find((r) => r.fn === 'upsert_variant_answer_key')!.args as { p_correct_answer_index: number }

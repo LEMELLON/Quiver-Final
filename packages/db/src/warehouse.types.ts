@@ -1,4 +1,4 @@
-﻿export type Json =
+export type Json =
   | string
   | number
   | boolean
@@ -93,6 +93,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      bump_watermarks: { Args: { p_rows: Json }; Returns: undefined }
       is_platform_admin: { Args: never; Returns: boolean }
     }
     Enums: {
@@ -393,6 +394,7 @@ export type Database = {
     }
     Functions: {
       refresh_learning_velocity: { Args: never; Returns: undefined }
+      upsert_dim_users: { Args: { p_rows: Json }; Returns: undefined }
     }
     Enums: {
       [_ in never]: never

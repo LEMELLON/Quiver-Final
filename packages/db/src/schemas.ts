@@ -65,3 +65,51 @@ export type SubjectInput = z.infer<typeof subjectInput>
 export type TopicInput = z.infer<typeof topicInput>
 export type QuizInput = z.infer<typeof quizInput>
 export type MemberInput = z.infer<typeof memberInput>
+
+// Shared contract between the operational `sync_dw` edge function and the admin ingest route.
+const unit = z.number().min(0).max(1)
+const dwAttempt = z.object({
+  id: z.uuid(),
+  user_hash: z.string().regex(/^[0-9a-f]{64}$/),
+  subject_id: z.uuid().nullable(),
+  quiz_id: z.uuid().nullable(),
+  question_id: z.uuid().nullable(),
+  mode: z.string().max(20),
+  tier: z.number().int().min(1).max(3).nullable(),
+  is_correct: z.boolean(),
+  is_skipped: z.boolean(),
+  time_ms: z.number().int().min(0).nullable(),
+  occurred_at: z.iso.datetime({ offset: true }),
+})
+const dwEvent = z.object({
+  id: z.uuid(),
+  user_hash: z.union([z.string().regex(/^[0-9a-f]{64}$/), z.literal('anon')]),
+  subject_id: z.uuid().nullable(),
+  event_name: z.string().max(60),
+  route: z.string().max(200).nullable(),
+  payload: z.record(z.string(), z.unknown()).refine((p) => JSON.stringify(p).length <= 2048, 'payload too large'),
+  occurred_at: z.iso.datetime({ offset: true }),
+})
+const dwAqgRun = z.object({
+  aqg_run_id: z.uuid(),
+  generation_version: z.string().max(200),
+  provider: z.string().max(40),
+  model_id: z.string().max(120),
+  prompt_template_version: z.string().max(40),
+  context_excerpt: z.string().max(2000).nullable(),
+  nlp_variables_json: z.array(z.unknown()).max(50),
+  generated_count: z.number().int().min(0),
+  verified_count: z.number().int().min(0),
+  avg_teacher_edit_distance: unit.nullable(),
+  acceptance_rate: unit.nullable(),
+  downstream_student_accuracy: unit.nullable(),
+  latency_ms: z.number().int().min(0).nullable(),
+  created_at: z.iso.datetime({ offset: true }),
+})
+export const dwIngestSchema = z.object({
+  attempts: z.array(dwAttempt).max(500),
+  events: z.array(dwEvent).max(500),
+  subjects: z.array(z.object({ subject_id: z.uuid(), title: z.string().max(200) })).max(500),
+  aqgRuns: z.array(dwAqgRun).max(100),
+})
+export type DwIngest = z.infer<typeof dwIngestSchema>

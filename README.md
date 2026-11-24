@@ -10,6 +10,8 @@ AI-assisted Quiz Maker, LMS Repository, Canva-style Reviewer Maker, Multi-Mode Q
 - **`packages/doc-ingest/reference/`** — Audited TypeScript upload parsers (PDF, ZIP-bomb guard, OCR, DOCX, XLSX)
 - **`docs/`** — [QUIVER_SPEC.md](docs/QUIVER_SPEC.md), [HANDOFF_PROMPT.md](docs/HANDOFF_PROMPT.md), [SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md)
 
+Deploying: see [docs/DEPLOY.md](docs/DEPLOY.md) (two separate Vercel Free projects).
+
 ## Quick Start
 1. Follow [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md) to create your 2 free Supabase projects and push the starter migrations.
 2. Copy `.env.example` to `.env.local` and fill in your Supabase + free Cloud DeepSeek (NVIDIA NIM / OpenRouter `:free`) keys.
