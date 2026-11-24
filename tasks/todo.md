@@ -19,9 +19,9 @@
 - [x] `test-architect` + `reviewer-auditor` -> `/ponytail-review` -> commit `feat(m2): doc-ingest, rag, and deepseek aqg`
 
 ## M3 — FF1 AI-Assisted Quiz Maker (`/maker/[quizId]`)
-- [ ] `db-architect` + `web-builder`: Editor-only key read RPC + 2-pane Google Forms editor (`@dnd-kit` sections/cards, 3-slot `<mark>` source pane, 5 question types, Duplicate-as)
-- [ ] GATE (from M2 review): sanitize `source_pages.formatted_html` with DOMPurify on READ before rendering (stored HTML is only client-sanitized)
-- [ ] `test-architect` + `reviewer-auditor` -> `/ponytail-review` -> commit `feat(m3): quiz maker two-pane editor`
+- [x] `db-architect` + `web-builder`: Editor-only key read RPC + 2-pane Google Forms editor (`@dnd-kit` sections/cards, 3-slot `<mark>` source pane, 5 question types, Duplicate-as)
+- [x] GATE (from M2 review): sanitize `source_pages.formatted_html` with DOMPurify on READ before rendering (stored HTML is only client-sanitized)
+- [x] `test-architect` + `reviewer-auditor` -> `/ponytail-review` -> commit `feat(m3): quiz maker two-pane editor`
 
 ## M4 — FF4 Multi-Mode Quiz Taker & FF2 Teaching Assistant
 - [ ] `db-architect` + `web-builder`: Hardening migration + `/taker/[quizId]` (Normal, Tiered, Kahoot solo, Flashcards, v2 JSON) + `/live/[pin]` Realtime + TA panel on subject page

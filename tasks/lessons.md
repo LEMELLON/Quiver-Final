@@ -32,3 +32,28 @@
 
 ## Accepted risk: member invite reveals whether an email is registered
 - `upsert_subject_member` errors for unknown emails, so any user (by creating their own subject) can probe registration. Accepted for the $0 college scope; revisit with invite tokens if this goes public.
+
+## Lesson: Multi-table saves need one transactional RPC
+- **Trigger:** M3 maker saved question, variant and answer key in 3 sequential client writes; a mid-way failure left half-saved rows.
+- **Rule:** When one user action writes several rows that must agree, wrap them in a single plpgsql RPC (SECURITY INVOKER so RLS still applies; call DEFINER helpers inside).
+- **Added:** 2026-11-24
+
+## Lesson: Count metered AI calls before making them
+- **Trigger:** `/api/aqg/assist` only logged `aqg_runs` after success, so failures and parallel bursts bypassed the hourly quota.
+- **Rule:** Insert the metering row first (fail closed if it can't be written), then update its status.
+- **Added:** 2026-11-24
+
+## Lesson: Edge Functions must act as the caller, not service role, unless secret-gated
+- **Trigger:** `embed` used service role with an optional `sourceId`, letting any anon-key holder embed every subject's chunks.
+- **Rule:** Build a per-request client from the caller's `Authorization` header; reserve service role for secret-authenticated server-to-server actions (`sync_dw`).
+- **Added:** 2026-11-24
+
+## Lesson: Sanitizer configs must block remote-loading tags, not just scripts
+- **Trigger:** DOMPurify's html profile still allowed remote `<img>`, `<video>` etc. (tracking pixels from a malicious DOCX).
+- **Rule:** Keep only `data:image/` images and forbid media/embed tags in stored-document HTML.
+- **Added:** 2026-11-24
+
+## Lesson: Edge Functions called from browsers must answer OPTIONS with CORS headers before parsing the body
+- **Trigger:** `supabase.functions.invoke` failed ("Failed to send a request to the Edge Function"): the preflight `OPTIONS` hit `await req.json()` on an empty body, threw, and returned 500 with no CORS headers.
+- **Rule:** Handle `OPTIONS` first with `corsHeaders`, and attach `corsHeaders` to every response (200/400/401/405/500).
+- **Added:** 2026-11-24

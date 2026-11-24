@@ -2,7 +2,8 @@ import { z } from "zod";
 
 // ---------- providers ----------
 
-export type ProviderId = "nvidia-nim" | "openrouter" | "deepseek" | "gemini" | "openai" | "custom-https";
+export const PROVIDER_IDS = ["nvidia-nim", "openrouter", "deepseek", "gemini", "openai", "custom-https"] as const;
+export type ProviderId = (typeof PROVIDER_IDS)[number];
 export type ProviderConfig = { provider: ProviderId; baseUrl: string; apiKey: string; model: string };
 export type Byok = { provider: ProviderId; apiKey: string; model?: string; baseUrl?: string };
 
@@ -288,4 +289,56 @@ export function buildDrafts(items: unknown, pages: { pageNo: number; text: strin
     });
   });
   return drafts;
+}
+
+// ---------- request schemas + assist ----------
+
+const byokSchema = z.object({ provider: z.enum(PROVIDER_IDS), model: z.string().max(100).optional(), baseUrl: z.string().max(300).optional() }).strict();
+
+export const aqgRequestSchema = z.object({
+  quizId: z.uuid(),
+  sourceId: z.uuid(),
+  topic: z.string().max(200).optional(),
+  count: z.int().min(1).max(20),
+  sectionId: z.uuid().optional(),
+  byok: byokSchema.optional(),
+});
+export type AqgRequest = z.infer<typeof aqgRequestSchema>;
+
+export const assistRequestSchema = z.object({
+  questionId: z.uuid(),
+  kind: z.enum(["distractors", "scenario"]),
+  stem: z.string().min(1).max(1000),
+  answer: z.string().min(1).max(300),
+  context: z.string().max(4000).optional(),
+  byok: byokSchema.optional(),
+});
+
+export function buildAssistMessages(input: { kind: "distractors" | "scenario"; stem: string; answer: string; context?: string }): ChatMessage[] {
+  const task =
+    input.kind === "distractors"
+      ? 'Write 3 plausible but wrong answer options for the question. Never equal to the correct answer. Reply with JSON only: {"distractors": string[]}'
+      : 'Write a short real-world situation whose correct answer is the given answer, without naming the answer. Reply with JSON only: {"scenario": string}';
+  return [
+    { role: "system", content: `You help write quiz questions. Ground everything in the provided source context; do not use outside knowledge.\n${task}` },
+    { role: "user", content: `Question: ${input.stem}\nCorrect answer: ${input.answer}${input.context ? `\n\nSource context:\n${input.context}` : ""}` },
+  ];
+}
+
+export function parseAssist(kind: "distractors" | "scenario", content: string, answer?: string): { distractors: string[] } | { scenario: string } | null {
+  let raw: unknown;
+  try {
+    raw = parseJsonLoose(content);
+  } catch {
+    return null;
+  }
+  if (kind === "scenario") {
+    const r = z.object({ scenario: z.string().trim().min(1) }).safeParse(raw);
+    return r.success ? { scenario: r.data.scenario.slice(0, 1000) } : null;
+  }
+  const r = z.object({ distractors: z.array(z.string()) }).safeParse(raw);
+  if (!r.success) return null;
+  const seen = new Set([answer?.trim().toLowerCase()]);
+  const distractors = r.data.distractors.map((d) => d.trim()).filter((d) => d && !seen.has(d.toLowerCase()) && seen.add(d.toLowerCase())).slice(0, 3);
+  return distractors.length ? { distractors } : null;
 }

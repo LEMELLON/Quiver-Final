@@ -1363,6 +1363,16 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_quiz_answer_keys: {
+        Args: { p_quiz_id: string }
+        Returns: {
+          correct_answer_index: number
+          correct_answer_indices: number[]
+          expected_text_answers: string[]
+          grading_rubric: string
+          variant_id: string
+        }[]
+      }
       grade_attempt: {
         Args: {
           p_exam_level?: number
@@ -1406,6 +1416,22 @@ export type Database = {
           page_no: number
           similarity: number
         }[]
+      }
+      reorder_quiz: {
+        Args: { p_questions: Json; p_quiz_id: string; p_sections: Json }
+        Returns: undefined
+      }
+      save_question: {
+        Args: {
+          p_correct_answer_index?: number
+          p_correct_answer_indices?: number[]
+          p_expected_text_answers?: string[]
+          p_question: Json
+          p_question_id: string
+          p_variant: Json
+          p_variant_id: string
+        }
+        Returns: undefined
       }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }

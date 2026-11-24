@@ -34,7 +34,16 @@ async function secretMatches(given: string | null, expected: string): Promise<bo
   return diff === 0;
 }
 
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*", // auth is Bearer JWT, not cookies
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-dw-sync-secret",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (body: unknown, status = 200) => Response.json(body, { status, headers: corsHeaders });
+
 Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json({ ok: false, error: "Method not allowed" }, 405);
   try {
     const { action, sourceId, text, limit: rawLimit = 10 } = await req.json();
     const supabase = createClient(
@@ -50,21 +59,21 @@ Deno.serve(async (req) => {
         { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } }
       );
       const { data: { user } } = await userClient.auth.getUser();
-      if (!user) return Response.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+      if (!user) return json({ ok: false, error: "Unauthorized" }, 401);
 
       if (action === "embed_query") {
         if (typeof text !== "string" || !text.trim() || text.length > MAX_QUERY_CHARS) {
-          return Response.json(
+          return json(
             { ok: false, error: `text must be a non-empty string up to ${MAX_QUERY_CHARS} chars` },
-            { status: 400 }
+            400
           );
         }
         const embedding = await embedder().run(text, { mean_pool: true, normalize: true });
-        return Response.json({ ok: true, embedding });
+        return json({ ok: true, embedding });
       }
 
       if (typeof sourceId !== "string" || !UUID_RE.test(sourceId)) {
-        return Response.json({ ok: false, error: "sourceId must be a UUID" }, { status: 400 });
+        return json({ ok: false, error: "sourceId must be a UUID" }, 400);
       }
       const limit = Math.min(Math.max(Math.floor(Number(rawLimit)) || 10, 1), MAX_EMBED_LIMIT);
       const { data: chunks, error } = await userClient
@@ -85,18 +94,18 @@ Deno.serve(async (req) => {
         if (upErr) throw upErr;
         embedded++;
       }
-      return Response.json({ ok: true, embedded, remaining: embedded === limit });
+      return json({ ok: true, embedded, remaining: embedded === limit });
     }
 
     if (action === "sync_dw") {
       const dwUrl = Deno.env.get("WAREHOUSE_INGEST_URL");
       const dwSecret = Deno.env.get("DW_SYNC_SHARED_SECRET");
       if (!dwSecret || !(await secretMatches(req.headers.get("x-dw-sync-secret"), dwSecret))) {
-        return Response.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+        return json({ ok: false, error: "Unauthorized" }, 401);
       }
       const salt = Deno.env.get("DW_ANON_SALT");
       if (!dwUrl || !salt) {
-        return Response.json({ ok: false, error: "Warehouse sync env vars not configured" }, { status: 400 });
+        return json({ ok: false, error: "Warehouse sync env vars not configured" }, 400);
       }
 
       const [{ data: attempts }, { data: aqgRuns }, { data: events }] = await Promise.all([
@@ -141,15 +150,15 @@ Deno.serve(async (req) => {
         await supabase.from("feature_event_outbox").update({ dw_synced_at: now }).in("id", events.map((x) => x.id));
       }
 
-      return Response.json({
+      return json({
         ok: true,
         synced: { attempts: attempts?.length ?? 0, aqgRuns: aqgRuns?.length ?? 0, events: events?.length ?? 0 },
       });
     }
 
-    return Response.json({ ok: false, error: "Unknown action" }, { status: 400 });
+    return json({ ok: false, error: "Unknown action" }, 400);
   } catch (err) {
     console.error("embed-and-sync-dw failed:", err);
-    return Response.json({ ok: false, error: "Internal error" }, { status: 500 });
+    return json({ ok: false, error: "Internal error" }, 500);
   }
 });

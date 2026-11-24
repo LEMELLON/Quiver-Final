@@ -1,6 +1,6 @@
 import { BlobWriter, TextReader, ZipWriter } from "@zip.js/zip.js";
 import { describe, expect, it } from "vitest";
-import { chunkPages, extractDocument, pptxSlideText, ZipCapError } from "./index";
+import { chunkPages, sanitizeHtml, extractDocument, pptxSlideText, ZipCapError } from "./index";
 import { extractPptx } from "./pptx";
 import { openZip } from "./quiver-zip";
 
@@ -79,5 +79,11 @@ describe("zip guards", () => {
     await expect(extractDocument(new File(["x"], "a.exe"))).rejects.toThrow("unsupported");
     const big = { name: "a.txt", size: 51 * 1024 * 1024 } as File;
     await expect(extractDocument(big)).rejects.toThrow("exceeds");
+  });
+});
+
+describe("sanitizeHtml", () => {
+  it("throws a clear error without a DOM", () => {
+    expect(() => sanitizeHtml("<b>x</b>")).toThrow(/browser DOM/);
   });
 });
