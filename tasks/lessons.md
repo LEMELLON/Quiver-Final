@@ -62,3 +62,13 @@
 - **Trigger:** `grade_attempt` trusted `p_mode`/`p_exam_level`, so a client could claim "Exam Level 1" to dodge mastery effects, and had no one-attempt-per-question guard (skip to see the answer snippet, then regrade).
 - **Rule:** Derive rigor from the stored session row; enforce uniqueness with an index; keep definer RPCs the only writers (revoke table writes).
 - **Added:** 2026-11-24
+
+## Lesson: Owner shortcuts in RLS outlive membership
+- **Trigger:** `reviewers_rw` allowed `auth.uid() = owner_id` without a subject-role check, so anyone could create reviewers in foreign subjects and removed creators kept answer-bearing snapshots.
+- **Rule:** Subject-scoped rows must always require `has_subject_role`; `owner_id = auth.uid()` is an extra INSERT condition, never an alternative.
+- **Added:** 2026-11-24
+
+## Lesson: Async media setup needs a cancellation token
+- **Trigger:** Scanner assigned the camera stream after `await getUserMedia`, so Stop/unmount during the await left the camera on.
+- **Rule:** Bump a run counter on stop and re-check it after every await; release resources acquired by a stale run.
+- **Added:** 2026-11-24

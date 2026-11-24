@@ -204,3 +204,67 @@ describe("request schemas + assist", () => {
     expect(buildAssistMessages({ kind: "scenario", stem: "s", answer: "a" })).toHaveLength(2);
   });
 });
+
+import { buildDiagramMessages, diagramRequestSchema, parseMermaid, rankFigures } from "./index";
+
+describe("rankFigures", () => {
+  const pages = [{ pageNo: 1, text: "Mitochondria make ATP" }, { pageNo: 2, text: "Ribosomes" }, { pageNo: 3, text: "nothing" }];
+  it("weights caption 2x, ties by page then id, drops zero, limits", () => {
+    const figs = [
+      { id: "z", page_no: 2, caption: "ribosomes" },
+      { id: "b", page_no: 1, caption: null },
+      { id: "a", page_no: 1, caption: null },
+      { id: "c", page_no: 1, caption: "Mitochondria" },
+      { id: "n", page_no: 3, caption: "blank" },
+    ];
+    expect(rankFigures(figs, pages, ["mitochondria", "RIBOSOMES"])).toEqual(["c", "z", "a", "b"]);
+    expect(rankFigures(figs, pages, ["mitochondria", "ribosomes"], 2)).toEqual(["c", "z"]);
+  });
+});
+
+describe("diagram", () => {
+  const pages = [{ pageNo: 1, text: "The Cell contains a Nucleus and Mitochondria." }];
+  const wrap = (m: string) => JSON.stringify({ mermaid: m });
+  it("keeps grounded diagram", () => {
+    const r = parseMermaid(wrap('flowchart TD\nA["Cell"] --> B["Nucleus"]\nA --> C["Mitochondria"]'), pages);
+    expect(r).toMatchObject({ kept: 3, dropped: 0 });
+  });
+  it("drops ungrounded node and its edges", () => {
+    const r = parseMermaid(wrap('flowchart TD\nA["Cell"] --> B["Nucleus"]\nA --> C["Spaceship"]\nC --> B'), pages)!;
+    expect(r.mermaid).not.toContain("Spaceship");
+    expect(r.mermaid).not.toContain("C -->");
+    expect(r).toMatchObject({ kept: 2, dropped: 1 });
+  });
+  it("strips click and init lines", () => {
+    const r = parseMermaid(wrap('flowchart LR\n%%{init: {"x":1}}%%\nA["Cell"] --> B["Nucleus"]\nclick A href "http://x"\nstyle A fill:#f00'), pages)!;
+    expect(r.mermaid).toBe('flowchart LR\nA["Cell"] --> B["Nucleus"]');
+  });
+  it("keeps labels containing banned substrings, drops real directives", () => {
+    const p = [{ pageNo: 1, text: "recall x and lifestyle and Cell" }];
+    const keep = parseMermaid(wrap('flowchart TD\nA["recall x"] --> B["lifestyle"]'), p);
+    expect(keep).toMatchObject({ kept: 2, dropped: 0 });
+    for (const bad of ['A@{ img: "https://x" }', "A:::cls", 'CLICK A href "javascript:x"', "click A call fn()", "classDef x fill:#f00"]) {
+      const r = parseMermaid(wrap(`flowchart TD\nA["Cell"] --> B["Nucleus"]\n${bad}`), pages)!;
+      expect(r.mermaid).toBe('flowchart TD\nA["Cell"] --> B["Nucleus"]');
+    }
+  });
+  it("rejects bad header, too few nodes, junk", () => {
+    expect(parseMermaid(wrap('sequenceDiagram\nA->>B: hi'), pages)).toBeNull();
+    expect(parseMermaid(wrap('flowchart TD\nA["Cell"]'), pages)).toBeNull();
+    expect(parseMermaid("nope", pages)).toBeNull();
+  });
+  it("handles think-wrapped and fenced output", () => {
+    const out = '<think>hmm</think>```json\n' + wrap('graph TD\nA["Cell"] --> B["Nucleus"]') + "\n```";
+    expect(parseMermaid(out, pages)?.kept).toBe(2);
+  });
+  it("verifies labels via normalization (case and whitespace differ from source)", () => {
+    const r = parseMermaid(wrap('flowchart TD\nA["the   CELL"] --> B["  nUcLeUs "]'), pages);
+    expect(r).toMatchObject({ kept: 2, dropped: 0 });
+  });
+  it("schema + messages", () => {
+    const id = "123e4567-e89b-42d3-a456-426614174000";
+    expect(diagramRequestSchema.safeParse({ reviewerId: id, sourceId: id }).success).toBe(true);
+    expect(diagramRequestSchema.safeParse({ reviewerId: id, sourceId: id, byok: { provider: "openai", apiKey: "k" } }).success).toBe(false);
+    expect(buildDiagramMessages({ focus: "f", context: pages })[1]!.content).toContain("[Page 1]");
+  });
+});

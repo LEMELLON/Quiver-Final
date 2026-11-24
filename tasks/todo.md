@@ -29,8 +29,8 @@
 - [x] `test-architect` + `reviewer-auditor` -> `/ponytail-review` -> commit `feat(m4): multi-mode taker, live kahoot, and teaching assistant`
 
 ## M5 — FF3 Canva-Style Reviewer & QR Printable Exams
-- [ ] `web-builder` + `ai-ingest-engineer`: `/reviewer/[id]` asset tray + multi-page canvas (copy-on-write `override_payload`), AI layout/diagram suggest, flashcard sheet, QR exam + `jsQR` scanner
-- [ ] `test-architect` + `reviewer-auditor` -> `/ponytail-review` -> commit `feat(m5): reviewer canvas and qr printable exams`
+- [x] `web-builder` + `ai-ingest-engineer`: `/reviewer/[id]` asset tray + multi-page canvas (copy-on-write `override_payload`), AI layout/diagram suggest, flashcard sheet, QR exam + `jsQR` scanner
+- [x] `test-architect` + `reviewer-auditor` -> `/ponytail-review` -> commit `feat(m5): reviewer canvas and qr printable exams`
 
 ## M6 — FF5 Isolated Admin App, Data Warehouse Sync & Final Audit
 - [ ] `admin-dw-builder` + `db-architect`: `/api/dw/ingest` + `sync_dw` enrichment + dashboards (`v_top_features`, `v_learner_velocity`, `v_aqg_version_progress`) + AQG Inspector + Vercel configs
