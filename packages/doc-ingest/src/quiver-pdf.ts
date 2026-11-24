@@ -14,6 +14,7 @@ export interface PdfRun {
 
 export interface PdfDoc {
   pageCount: number;
+  pageSize(pageNo: number): Promise<{ width: number; height: number }>;
   textRuns(pageNo: number): Promise<PdfRun[]>;
   render(pageNo: number, canvas: HTMLCanvasElement, scale: number): Promise<void>;
   destroy(): Promise<void>;
@@ -43,6 +44,11 @@ export async function openPdf(data: Uint8Array, assetBase = "/pdf/"): Promise<Pd
   }
   return {
     pageCount: pdf.numPages,
+    async pageSize(pageNo) {
+      const page = await pdf.getPage(pageNo);
+      const vp = page.getViewport({ scale: 1 });
+      return { width: vp.width, height: vp.height };
+    },
     async textRuns(pageNo) {
       const page = await pdf.getPage(pageNo);
       const vp = page.getViewport({ scale: 1 });

@@ -25,7 +25,7 @@ export default async function MakerPage({ params }: { params: Promise<{ quizId: 
     supabase.from('quiz_sections').select('id, title, description').eq('quiz_id', quizId).order('sort_order'),
     supabase.from('questions').select('*, question_variants(*)').eq('quiz_id', quizId).order('sort_order'),
     supabase.rpc('get_quiz_answer_keys', { p_quiz_id: quizId }),
-    supabase.from('sources').select('id, filename, mime_type').eq('subject_id', quiz.subject_id).order('created_at'),
+    supabase.from('sources').select('id, filename, mime_type, storage_path').eq('subject_id', quiz.subject_id).order('created_at'),
     supabase.from('standalone_highlights').select('id, source_id, page_no, snippet').eq('user_id', user.id),
   ])
   // Only the first (initially active) source is loaded here; the client fetches others when the user switches.
