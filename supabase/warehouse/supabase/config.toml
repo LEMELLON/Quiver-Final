@@ -1,0 +1,16 @@
+﻿project_id = "quiver-admin-warehouse"
+
+[api]
+enabled = true
+port = 54325
+schemas = ["public", "dw", "admin_ops"]
+max_rows = 1000
+
+[db]
+port = 54326
+major_version = 17
+
+[auth]
+enabled = true
+site_url = "http://localhost:3001"
+enable_signup = false

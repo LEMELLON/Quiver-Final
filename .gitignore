@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build / Framework
+.next/
+out/
+dist/
+build/
+.turbo/
+.vercel/
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+
+# Supabase local temp
+supabase/.temp/
+supabase/.branches/
+
+# Logs & OS
+*.log
+npm-debug.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Supabase CLI link cache
+.temp/

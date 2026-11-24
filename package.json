@@ -1,0 +1,21 @@
+{
+  "name": "quiver",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.34.9",
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "typecheck": "turbo typecheck",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.6",
+    "turbo": "^2.11.13",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.1"
+  }
+}
