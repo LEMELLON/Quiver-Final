@@ -1,4 +1,4 @@
-﻿export type Json =
+export type Json =
   | string
   | number
   | boolean
@@ -211,6 +211,7 @@ export type Database = {
           host_user_id: string
           id: string
           pin_code: string
+          question_started_at: string | null
           quiz_id: string
           status: string
         }
@@ -222,6 +223,7 @@ export type Database = {
           host_user_id: string
           id?: string
           pin_code: string
+          question_started_at?: string | null
           quiz_id: string
           status?: string
         }
@@ -233,6 +235,7 @@ export type Database = {
           host_user_id?: string
           id?: string
           pin_code?: string
+          question_started_at?: string | null
           quiz_id?: string
           status?: string
         }
@@ -1363,6 +1366,17 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      advance_live_session: {
+        Args: { p_live_session_id: string }
+        Returns: Json
+      }
+      create_live_session: {
+        Args: { p_quiz_id: string; p_time_limit_s?: number }
+        Returns: Json
+      }
+      default_variant_id: { Args: { p_question_id: string }; Returns: string }
+      finish_session: { Args: { p_session_id: string }; Returns: Json }
+      get_live_question: { Args: { p_live_session_id: string }; Returns: Json }
       get_quiz_answer_keys: {
         Args: { p_quiz_id: string }
         Returns: {
@@ -1373,6 +1387,7 @@ export type Database = {
           variant_id: string
         }[]
       }
+      get_taker_quiz: { Args: { p_quiz_id: string }; Returns: Json }
       grade_attempt: {
         Args: {
           p_exam_level?: number
@@ -1381,6 +1396,7 @@ export type Database = {
           p_question_id: string
           p_selected_index?: number
           p_selected_indices?: number[]
+          p_self_correct?: boolean
           p_session_id: string
           p_text_answer?: string
           p_time_ms?: number
@@ -1392,6 +1408,15 @@ export type Database = {
         Args: { p_roles: string[]; p_subject_id: string }
         Returns: boolean
       }
+      import_quiz: {
+        Args: { p_payload: Json; p_subject_id: string }
+        Returns: string
+      }
+      is_live_member: { Args: { p_live_session_id: string }; Returns: boolean }
+      join_live_session: {
+        Args: { p_nickname: string; p_pin: string }
+        Returns: Json
+      }
       list_subject_members: {
         Args: { p_subject_id: string }
         Returns: {
@@ -1399,6 +1424,13 @@ export type Database = {
           email: string
           role: string
           user_id: string
+        }[]
+      }
+      live_question_order: {
+        Args: { p_quiz_id: string }
+        Returns: {
+          position: number
+          question_id: string
         }[]
       }
       match_source_chunks: {
@@ -1417,9 +1449,20 @@ export type Database = {
           similarity: number
         }[]
       }
+      quiz_question_order: {
+        Args: { p_quiz_id: string }
+        Returns: {
+          position: number
+          question_id: string
+        }[]
+      }
       reorder_quiz: {
         Args: { p_questions: Json; p_quiz_id: string; p_sections: Json }
         Returns: undefined
+      }
+      reveal_answer: {
+        Args: { p_question_id: string; p_session_id: string }
+        Returns: Json
       }
       save_question: {
         Args: {
@@ -1433,8 +1476,20 @@ export type Database = {
         }
         Returns: undefined
       }
+      set_question_retired: {
+        Args: { p_question_id: string; p_retired: boolean }
+        Returns: undefined
+      }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
+      start_quiz_session: {
+        Args: { p_exam_level?: number; p_mode: string; p_quiz_id: string }
+        Returns: string
+      }
+      submit_live_answer: {
+        Args: { p_live_session_id: string; p_selected_index: number }
+        Returns: Json
+      }
       upsert_subject_member: {
         Args: { p_email: string; p_role: string; p_subject_id: string }
         Returns: string
