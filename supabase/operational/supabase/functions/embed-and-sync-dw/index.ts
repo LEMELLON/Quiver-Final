@@ -1,0 +1,114 @@
+// Supabase Edge Function (Project 1 - Operational):
+// 1. action="embed": Generates free 384-dim embeddings via built-in Supabase.ai.Session('gte-small').
+// 2. action="sync_dw": Streams anonymized attempts, AQG runs, and feature events to Project 2 (Warehouse).
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+declare const Supabase: {
+  ai: {
+    Session: new (model: string) => {
+      run(input: string, opts?: { mean_pool?: boolean; normalize?: boolean }): Promise<number[]>;
+    };
+  };
+};
+
+async function sha256Hex(value: string): Promise<string> {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(buf))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+Deno.serve(async (req) => {
+  try {
+    const { action, sourceId, limit = 50 } = await req.json();
+    const supabase = createClient(
+      Deno.env.get("SUPABASE_URL") ?? "",
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? ""
+    );
+
+    if (action === "embed") {
+      const session = new Supabase.ai.Session("gte-small");
+      let query = supabase
+        .from("source_chunks")
+        .select("id, content")
+        .is("embedding", null)
+        .limit(limit);
+      if (sourceId) query = query.eq("source_id", sourceId);
+
+      const { data: chunks, error } = await query;
+      if (error) throw error;
+
+      let embedded = 0;
+      for (const chunk of chunks ?? []) {
+        const embedding = await session.run(chunk.content, { mean_pool: true, normalize: true });
+        const { error: upErr } = await supabase
+          .from("source_chunks")
+          .update({ embedding })
+          .eq("id", chunk.id);
+        if (upErr) throw upErr;
+        embedded++;
+      }
+      return Response.json({ ok: true, embedded });
+    }
+
+    if (action === "sync_dw") {
+      const dwUrl = Deno.env.get("WAREHOUSE_INGEST_URL");
+      const dwSecret = Deno.env.get("DW_SYNC_SHARED_SECRET");
+      const salt = Deno.env.get("DW_ANON_SALT") ?? "quiver-dw-salt";
+      if (!dwUrl || !dwSecret) {
+        return Response.json({ ok: false, error: "Warehouse sync env vars not configured" }, { status: 400 });
+      }
+
+      const [{ data: attempts }, { data: aqgRuns }, { data: events }] = await Promise.all([
+        supabase.from("question_attempts").select("*").is("dw_synced_at", null).limit(200),
+        supabase.from("aqg_runs").select("*, question_nlp_variables(*)").is("dw_synced_at", null).limit(50),
+        supabase.from("feature_event_outbox").select("*").is("dw_synced_at", null).limit(200),
+      ]);
+
+      const anonAttempts = await Promise.all(
+        (attempts ?? []).map(async (a) => ({
+          ...a,
+          user_hash: await sha256Hex(`${salt}:${a.user_id}`),
+          user_id: undefined,
+        }))
+      );
+      const anonEvents = await Promise.all(
+        (events ?? []).map(async (e) => ({
+          ...e,
+          user_hash: e.user_id ? await sha256Hex(`${salt}:${e.user_id}`) : "anon",
+          user_id: undefined,
+        }))
+      );
+
+      const res = await fetch(dwUrl, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-dw-sync-secret": dwSecret,
+        },
+        body: JSON.stringify({ attempts: anonAttempts, aqgRuns: aqgRuns ?? [], events: anonEvents }),
+      });
+      if (!res.ok) throw new Error(`Warehouse ingest failed: ${res.status}`);
+
+      const now = new Date().toISOString();
+      if (attempts?.length) {
+        await supabase.from("question_attempts").update({ dw_synced_at: now }).in("id", attempts.map((x) => x.id));
+      }
+      if (aqgRuns?.length) {
+        await supabase.from("aqg_runs").update({ dw_synced_at: now }).in("id", aqgRuns.map((x) => x.id));
+      }
+      if (events?.length) {
+        await supabase.from("feature_event_outbox").update({ dw_synced_at: now }).in("id", events.map((x) => x.id));
+      }
+
+      return Response.json({
+        ok: true,
+        synced: { attempts: attempts?.length ?? 0, aqgRuns: aqgRuns?.length ?? 0, events: events?.length ?? 0 },
+      });
+    }
+
+    return Response.json({ ok: false, error: "Unknown action" }, { status: 400 });
+  } catch (err) {
+    return Response.json({ ok: false, error: String(err) }, { status: 500 });
+  }
+});

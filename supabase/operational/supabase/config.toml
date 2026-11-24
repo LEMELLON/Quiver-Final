@@ -1,0 +1,21 @@
+﻿project_id = "quiver-operational"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 17
+
+[auth]
+enabled = true
+site_url = "http://localhost:3000"
+enable_signup = true
+additional_redirect_urls = ["http://localhost:3000/auth/callback"]
+
+[edge_runtime]
+enabled = true
+policy = "per_worker"
