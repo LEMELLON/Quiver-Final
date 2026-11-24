@@ -1,0 +1,30 @@
+{
+  "strictness": 2,
+  "commentTypes": ["logic", "syntax", "performance"],
+  "effort": "base",
+  "autoReview": ["open"],
+  "ignorePatterns": "node_modules/\n.next/\ndist/\n.turbo/\npnpm-lock.yaml\npackages/db/src/database.types*.ts\npackages/doc-ingest/reference/\n",
+  "instructions": "Enforce Ponytail minimalism (no bloat, dead code, or duplicated logic) and $0 free-tier architecture. Skip minor formatting nitpicks covered by ESLint.",
+  "rules": [
+    {
+      "scope": ["apps/web/**"],
+      "rule": "apps/web must connect ONLY to Operational Supabase (Project 1). Never import Project 2 clients or admin secrets. Reviewer edits (reviewer_elements.override_payload) must NEVER mutate questions or question_variants. Never query quiz_secrets directly from client components."
+    },
+    {
+      "scope": ["apps/admin/**"],
+      "rule": "apps/admin must connect ONLY to Admin/Warehouse Supabase (Project 2) and gate all routes on admin_ops.is_platform_admin(). /api/dw/ingest must use constant-time comparison for x-dw-sync-secret === DW_SYNC_SHARED_SECRET."
+    },
+    {
+      "scope": ["packages/ai-aqg/**"],
+      "rule": "Never infer AI provider from sk- prefix; require explicit provider selection. Never pass API keys in URL query params. Strip <think>...</think> blocks, validate JSON with Zod, and keep fetch injectable for deterministic mocked tests."
+    },
+    {
+      "scope": ["packages/doc-ingest/**"],
+      "rule": "Enforce streaming zip-bomb caps, <!DOCTYPE XXE rejection, pdfjs isEvalSupported: false, and DOMPurify sanitization on extracted HTML."
+    },
+    {
+      "scope": ["supabase/**/migrations/**"],
+      "rule": "Every table in public, dw, and admin_ops must have RLS enabled with explicit policies. quiz_secrets must stay revoked from anon and authenticated."
+    }
+  ]
+}

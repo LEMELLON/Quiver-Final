@@ -12,5 +12,6 @@ major_version = 17
 
 [auth]
 enabled = true
-site_url = "http://localhost:3001"
+site_url = "https://quiver-admin-swart.vercel.app"
 enable_signup = false
+additional_redirect_urls = ["http://localhost:3001/**", "https://quiver-admin-swart.vercel.app/**"]

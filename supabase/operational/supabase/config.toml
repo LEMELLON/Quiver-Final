@@ -12,9 +12,9 @@ major_version = 17
 
 [auth]
 enabled = true
-site_url = "http://localhost:3000"
+site_url = "https://quiver-web-five.vercel.app"
 enable_signup = true
-additional_redirect_urls = ["http://localhost:3000/auth/callback"]
+additional_redirect_urls = ["http://localhost:3000/auth/callback", "https://quiver-web-five.vercel.app/**"]
 
 [edge_runtime]
 enabled = true

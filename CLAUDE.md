@@ -23,9 +23,13 @@ Run `/ponytail-review` at every milestone gate before committing, and `/ponytail
 
 ## 3. Token & Context Hygiene
 - **NEVER** read, open, or copy files from the old prototype repo (`PersonalStuff/.../Quiver`). Everything worth keeping is in `docs/QUIVER_SPEC.md`, `packages/doc-ingest/reference/`, and `supabase/`.
-- Load `.claude/skills/` only as needed: `writing-plans`, `executing-plans`, `ui-design`, `skimmable`, `security-best-practices`, `llm-evaluation`, `systematic-debugging`, `agent-browser`, `github-actions-templates`.
+- Load `.claude/skills/` only as needed: `writing-plans`, `executing-plans`, `ui-design`, `skimmable`, `security-best-practices`, `llm-evaluation`, `systematic-debugging`, `agent-browser`, `github-actions-templates`, `babysit-pr`.
 
-## 4. Hard Architectural & $0 Free-Tier Invariants
+## 4. Tooling & Review Integrations
+- **Playwright MCP (`.mcp.json`)**: `test-architect` uses `@playwright/mcp` (`--isolated`) to verify rendered UI routes, console errors, and interactive flows locally.
+- **Greptile (`greptile.json` + `babysit-pr`)**: Configured with `effort: "base"` and `autoReview: ["open"]` (1 review per milestone PR = ~6/month, well inside the 50 free monthly credits).
+
+## 5. Hard Architectural & $0 Free-Tier Invariants
 1. **Zero-Cost College Project**: Strictly $0 free tiers (2 Supabase Free projects, Vercel/Cloudflare Pages Free, NVIDIA NIM / OpenRouter `:free` Cloud DeepSeek + BYOK, Supabase Edge Function `gte-small` free embeddings). No paid APIs or PC self-hosting.
 2. **Distributed 2-Project Supabase Isolation**: `apps/web` talks ONLY to Project 1 (`supabase/operational/`); `apps/admin` talks ONLY to Project 2 (`supabase/warehouse/`). Cross-DB sync runs strictly via `embed-and-sync-dw` with `DW_SYNC_SHARED_SECRET`.
 3. **Server-Side Answer Keys**: Graded/live modes never ship `correct_answer_index` / `correct_answer_indices` to clients; grading uses `public.grade_attempt()` RPC (`quiz_secrets.variant_answer_keys`).
