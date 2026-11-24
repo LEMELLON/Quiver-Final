@@ -1,49 +1,31 @@
 import {
   PROMPT_TEMPLATE_VERSION, assignSense, buildAqgMessages, buildDrafts, chatCompletion, parseJsonLoose, resolveProviders,
-  type Byok, type ProviderId,
+  aqgRequestSchema, type AqgRequest, type Byok,
 } from '@quiver/ai-aqg'
 import type { createOperationalServerClient } from '@quiver/db/operational'
 
 type Client = ReturnType<typeof createOperationalServerClient>
 
-export type AqgInput = {
-  quizId: string
-  sourceId: string
-  topic?: string
-  count: number
-  sectionId?: string
-  byok?: { provider: ProviderId; model?: string; baseUrl?: string }
-}
+export type AqgInput = AqgRequest
 export type AqgDeps = { supabase: Client; fetch: typeof fetch; env: Record<string, string | undefined> }
 export type AqgResult =
   | { ok: true; body: { runId: string; questionIds: string[]; verified: number; unverified: number } }
   | { ok: false; status: 400 | 403 | 429 | 500 | 502; error: string }
 
 const HOURLY_QUOTA = 20 // runs/hour per user on the shared (non-BYOK) provider
-const PROVIDERS: ProviderId[] = ['nvidia-nim', 'openrouter', 'deepseek', 'gemini', 'openai', 'custom-https']
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const str = (v: unknown, max: number) => typeof v === 'string' && v.length <= max
-const optStr = (v: unknown, max: number) => v === undefined || str(v, max)
+export const QUOTA_MSG = 'Hourly AI limit reached; add your own key (BYOK) or retry later'
 
-/** Boundary validation (zod is not a dependency of apps/web). Returns null when invalid. */
+/** Boundary validation. Returns null when invalid; unknown top-level fields are dropped. */
 export function parseAqgInput(raw: unknown): AqgInput | null {
-  if (typeof raw !== 'object' || raw === null) return null
-  const b = raw as Record<string, unknown>
-  const isUuid = (v: unknown): v is string => typeof v === 'string' && UUID.test(v)
-  if (!isUuid(b.quizId) || !isUuid(b.sourceId) || (b.sectionId !== undefined && !isUuid(b.sectionId))) return null
-  if (!optStr(b.topic, 200)) return null
-  if (!Number.isInteger(b.count) || (b.count as number) < 1 || (b.count as number) > 20) return null
-  let byok: AqgInput['byok']
-  if (b.byok !== undefined) {
-    const k = b.byok as Record<string, unknown> | null
-    if (typeof k !== 'object' || k === null || !PROVIDERS.includes(k.provider as ProviderId)) return null
-    if (!optStr(k.model, 100) || !optStr(k.baseUrl, 300)) return null
-    byok = { provider: k.provider as ProviderId, model: k.model as string | undefined, baseUrl: k.baseUrl as string | undefined }
-  }
-  return {
-    quizId: b.quizId, sourceId: b.sourceId, count: b.count as number, byok,
-    topic: b.topic as string | undefined, sectionId: b.sectionId as string | undefined,
-  }
+  const r = aqgRequestSchema.safeParse(raw)
+  return r.success ? r.data : null
+}
+
+/** True while the user is under the hourly shared-provider quota (aqg_runs rows in the last hour). */
+export async function underQuota(supabase: Client, userId: string): Promise<boolean> {
+  const { count } = await supabase.from('aqg_runs').select('id', { count: 'exact', head: true })
+    .eq('user_id', userId).gte('created_at', new Date(Date.now() - 3600_000).toISOString())
+  return (count ?? 0) < HOURLY_QUOTA
 }
 
 const fail = (status: 400 | 403 | 429 | 500 | 502, error: string): AqgResult => ({ ok: false, status, error })
@@ -51,14 +33,15 @@ const fail = (status: 400 | 403 | 429 | 500 | 502, error: string): AqgResult => 
 type Context = { pageNo: number; text: string }
 
 async function retrieve(supabase: Client, input: AqgInput, pages: Context[]) {
+  const query = input.topic?.trim() || 'key concepts'
   const { data: emb } = await supabase.functions.invoke('embed-and-sync-dw', {
-    body: { action: 'embed_query', text: input.topic?.trim() || 'key concepts' },
+    body: { action: 'embed_query', text: query },
   })
   if (emb?.ok && Array.isArray(emb.embedding)) {
     const { data } = await supabase.rpc('match_source_chunks', {
       p_source_id: input.sourceId,
       p_query_embedding: JSON.stringify(emb.embedding),
-      p_query_text: input.topic?.trim() || 'key concepts',
+      p_query_text: query,
       p_match_count: Math.min(input.count * 3, 24),
     })
     if (data?.length) {
@@ -86,11 +69,7 @@ export async function runAqg(deps: AqgDeps, userId: string, input: AqgInput, byo
     if (!data) return fail(400, 'Unknown section')
   }
   if (input.byok && !byokKey) return fail(400, 'Missing x-byok-key header')
-  if (!input.byok) {
-    const { count } = await supabase.from('aqg_runs').select('id', { count: 'exact', head: true })
-      .eq('user_id', userId).gte('created_at', new Date(Date.now() - 3600_000).toISOString())
-    if ((count ?? 0) >= HOURLY_QUOTA) return fail(429, 'Hourly AI limit reached; add your own key (BYOK) or retry later')
-  }
+  if (!input.byok && !(await underQuota(supabase, userId))) return fail(429, QUOTA_MSG)
 
   const { data: pageRows } = await supabase.from('source_pages').select('page_no, extracted_text').eq('source_id', input.sourceId).order('page_no')
   const pages = (pageRows ?? []).map((p) => ({ pageNo: p.page_no, text: p.extracted_text }))

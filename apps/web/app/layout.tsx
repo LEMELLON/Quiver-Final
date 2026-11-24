@@ -19,7 +19,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </form>
           )}
         </header>
-        <main className="mx-auto max-w-4xl p-6">{children}</main>
+        <main className="mx-auto max-w-4xl p-6 has-[[data-wide]]:max-w-none">{children}</main>
       </body>
     </html>
   )

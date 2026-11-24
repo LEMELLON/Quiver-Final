@@ -137,8 +137,8 @@ describe('parseAqgInput', () => {
     expect(parseAqgInput({ ...base, count: 5, byok: { provider: 'openai', model: 'm'.repeat(101) } })).toBeNull()
     expect(parseAqgInput({ ...base, count: 5, byok: { provider: 'custom-https', baseUrl: 'h'.repeat(301) } })).toBeNull()
     expect(parseAqgInput({ ...base, count: 5, byok: null })).toBeNull()
-    const out = parseAqgInput({ ...base, count: 5, admin: true, byok: { provider: 'openai', apiKey: KEY } })
-    expect(out).not.toHaveProperty('admin')
-    expect(JSON.stringify(out)).not.toContain(KEY)
+    expect(parseAqgInput({ ...base, count: 5, admin: true })).not.toHaveProperty('admin')
+    // The shared schema is strict on byok, so a body-borne apiKey is rejected outright.
+    expect(parseAqgInput({ ...base, count: 5, byok: { provider: 'openai', apiKey: KEY } })).toBeNull()
   })
 })

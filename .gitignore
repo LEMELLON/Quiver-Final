@@ -32,3 +32,6 @@ Thumbs.db
 # Generated parser assets (apps/web/scripts/copy-assets.mjs)
 apps/web/public/pdf/
 apps/web/public/ocr/
+
+# TypeScript incremental build info
+*.tsbuildinfo

@@ -39,8 +39,10 @@ function must<T extends { error: { message: string } | null }>(res: T, step: str
   return res
 }
 
-/** Writes a fully extracted source; on any failure removes the source row and uploaded objects. Returns the source id. */
-export async function ingestSource(input: IngestInput): Promise<string> {
+/** Writes a fully extracted source; on failure up to the figure uploads removes the source row and uploaded objects. An embed failure keeps the source. */
+export type IngestResult = { sourceId: string; embedded: true } | { sourceId: string; embedded: false; warning: string }
+
+export async function ingestSource(input: IngestInput): Promise<IngestResult> {
   const { supabase, userId, subjectId, topicId, file, extracted } = input
   const say = input.onProgress ?? (() => {})
   const sourceId = crypto.randomUUID()
@@ -91,20 +93,37 @@ export async function ingestSource(input: IngestInput): Promise<string> {
       must(await supabase.from('source_figures').insert({ source_id: sourceId, page_no: f.pageNo, storage_path: path }), 'insert figure')
     }
 
-    let embedded = 0
-    for (let round = 0; ; round++) {
-      if (round >= MAX_EMBED_ROUNDS) throw new Error('embedding did not finish')
-      say(`Embedding chunks (${embedded} done)...`)
-      const { data, error } = await supabase.functions.invoke('embed-and-sync-dw', { body: { action: 'embed', sourceId } })
-      if (error || !data?.ok) throw new Error(`embed: ${error?.message ?? data?.error ?? 'failed'}`)
-      embedded += Number(data.embedded) || 0
-      if (!data.remaining) break
-    }
-    return sourceId
   } catch (e) {
     // Best-effort: leave no half-ingested source behind.
     if (uploaded.length) await supabase.storage.from(BUCKET).remove(uploaded).catch(() => {})
     if (inserted) await supabase.from('sources').delete().eq('id', sourceId).then(undefined, () => {})
     throw e
+  }
+
+  // Embeddings are an enhancement: keep the source if indexing fails.
+  try {
+    await embedSource(supabase, sourceId, input.onProgress)
+    return { sourceId, embedded: true }
+  } catch (e) {
+    return { sourceId, embedded: false, warning: indexWarning(e) }
+  }
+}
+
+export const INDEX_WARNING = 'Saved, but search indexing failed — AI generation will use page text.'
+const indexWarning = (e: unknown) => {
+  const msg = e instanceof Error ? e.message : ''
+  return /Edge Function|fetch/i.test(msg) ? INDEX_WARNING : `${INDEX_WARNING} (${msg})`
+}
+
+/** Runs the embed Edge Function until no chunks remain. Safe to re-run: only embeds what is missing. */
+export async function embedSource(supabase: Client, sourceId: string, onProgress?: (msg: string) => void): Promise<void> {
+  let embedded = 0
+  for (let round = 0; ; round++) {
+    if (round >= MAX_EMBED_ROUNDS) throw new Error('embedding did not finish')
+    onProgress?.(`Embedding chunks (${embedded} done)...`)
+    const { data, error } = await supabase.functions.invoke('embed-and-sync-dw', { body: { action: 'embed', sourceId } })
+    if (error || !data?.ok) throw new Error(`embed: ${error?.message ?? data?.error ?? 'failed'}`)
+    embedded += Number(data.embedded) || 0
+    if (!data.remaining) return
   }
 }

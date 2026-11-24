@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  assignSense, blankInPlace, buildAqgMessages, buildDrafts, chatCompletion, parseJsonLoose, predicateStem,
+  aqgRequestSchema, assignSense, assistRequestSchema, buildAssistMessages, parseAssist, blankInPlace, buildAqgMessages, buildDrafts, chatCompletion, parseJsonLoose, predicateStem,
   resolveProviders, stripThink, verifyContainment, type ProviderConfig,
 } from "./index";
 
@@ -173,5 +173,34 @@ describe("buildDrafts", () => {
   it("prompt carries context and version", () => {
     const m = buildAqgMessages({ count: 3, context: [{ pageNo: 2, text: "abc" }] });
     expect(m[1]!.content).toContain("[Page 2]");
+  });
+});
+
+describe("request schemas + assist", () => {
+  const U = "00000000-0000-4000-8000-000000000001";
+  const base = { quizId: U, sourceId: U, count: 5 };
+  it("aqgRequestSchema", () => {
+    expect(aqgRequestSchema.safeParse(base).success).toBe(true);
+    expect(aqgRequestSchema.safeParse({ ...base, count: "5" }).success).toBe(false);
+    expect(aqgRequestSchema.safeParse({ ...base, count: 21 }).success).toBe(false);
+    expect(aqgRequestSchema.safeParse({ ...base, byok: null }).success).toBe(false);
+    expect(aqgRequestSchema.safeParse({ ...base, byok: { provider: "openai", apiKey: "k" } }).success).toBe(false);
+    expect(aqgRequestSchema.parse({ ...base, admin: true })).not.toHaveProperty("admin");
+  });
+  it("assistRequestSchema", () => {
+    const questionId = "11111111-1111-4111-8111-111111111111";
+    expect(assistRequestSchema.safeParse({ questionId, kind: "scenario", stem: "s", answer: "a" }).success).toBe(true);
+    expect(assistRequestSchema.safeParse({ kind: "scenario", stem: "s", answer: "a" }).success).toBe(false);
+    expect(assistRequestSchema.safeParse({ questionId: "nope", kind: "scenario", stem: "s", answer: "a" }).success).toBe(false);
+    expect(assistRequestSchema.safeParse({ questionId, kind: "x", stem: "s", answer: "a" }).success).toBe(false);
+    expect(assistRequestSchema.safeParse({ questionId, kind: "scenario", stem: "s", answer: "a", byok: { provider: "openai", apiKey: "k" } }).success).toBe(false);
+  });
+  it("parseAssist", () => {
+    const out = parseAssist("distractors", '<think>hm</think>```json\n{"distractors":["Cat","cat","Dog","Bird","Fish"]}\n```', "Dog");
+    expect(out).toEqual({ distractors: ["Cat", "Bird", "Fish"] });
+    expect(parseAssist("scenario", ' {"scenario":" A vet. "} ')).toEqual({ scenario: "A vet." });
+    expect(parseAssist("scenario", "nope")).toBeNull();
+    expect(parseAssist("distractors", '{"scenario":"x"}')).toBeNull();
+    expect(buildAssistMessages({ kind: "scenario", stem: "s", answer: "a" })).toHaveLength(2);
   });
 });

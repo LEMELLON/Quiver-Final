@@ -6,6 +6,20 @@ import { openPdf } from "./quiver-pdf";
 import { extractPptx, pptxSlideText } from "./pptx";
 import { readXlsx } from "./readXlsx";
 
+/** Browser-only: DOMPurify needs a DOM. Use on read for any stored formatted_html. Drops remote <img> (tracking pixels), keeps data:image. */
+export function sanitizeHtml(html: string): string {
+  if (typeof window === "undefined") throw new Error("sanitizeHtml needs a browser DOM");
+  const dropRemoteImg = (node: Element) => {
+    if (node.tagName === "IMG" && !(node.getAttribute("src") ?? "").toLowerCase().startsWith("data:image/")) node.remove();
+  };
+  DOMPurify.addHook("afterSanitizeAttributes", dropRemoteImg);
+  try {
+    return DOMPurify.sanitize(html, { USE_PROFILES: { html: true }, FORBID_TAGS: ["style", "form", "input", "video", "audio", "source", "track", "picture", "object", "embed", "iframe"], FORBID_ATTR: ["style", "srcset", "poster"] });
+  } finally {
+    DOMPurify.removeHook("afterSanitizeAttributes", dropRemoteImg);
+  }
+}
+
 export type ExtractedPage = { pageNo: number; text: string; html?: string };
 export type ExtractedFigure = { pageNo: number; name: string; mime: string; bytes: Uint8Array };
 export type Extracted = { pages: ExtractedPage[]; figures: ExtractedFigure[] };
@@ -45,10 +59,9 @@ export async function extractDocument(file: File, assets: { pdf?: string; ocr?: 
     case "pptx":
       return extractPptx(file);
     case "docx": {
-      if (typeof window === "undefined") throw new Error("DOCX extraction needs a browser DOM for sanitization");
       const buf = await file.arrayBuffer();
       const { html } = await docxToHtml(buf);
-      return single(await docxToText(buf), DOMPurify.sanitize(html));
+      return single(await docxToText(buf), sanitizeHtml(html));
     }
     case "xlsx": {
       const sheets = await readXlsx(file, { maxBytes: MAX_UPLOAD_BYTES });
