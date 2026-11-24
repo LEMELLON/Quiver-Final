@@ -3,6 +3,8 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { memberInput, quizInput, subjectInput, topicInput } from '@quiver/db'
 import { db } from '@/lib/db'
+import { buildSchedule } from '@/lib/ta'
+import { loadTa } from '@/lib/ta-data'
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? '')
 const isUuid = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s)
@@ -108,4 +110,34 @@ export async function removeMember(form: FormData) {
     .eq('subject_id', subjectId)
     .eq('user_id', uuid(form, 'userId'))
   finish(subjectPath(subjectId), error?.message)
+}
+
+// ---- FF2 Teaching Assistant ----
+export async function setRetired(form: FormData) {
+  const subjectId = uuid(form, 'subjectId')
+  const { error } = await (await db()).rpc('set_question_retired', {
+    p_question_id: uuid(form, 'questionId'),
+    p_retired: text(form, 'retired') === 'true',
+  })
+  finish(subjectPath(subjectId), error?.message)
+}
+
+// Recomputed server-side from the caller's own data so the client cannot inject schedule rows.
+export async function generateSchedule(form: FormData) {
+  const subjectId = uuid(form, 'subjectId')
+  const supabase = await db()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) redirect('/login')
+  const { quizzes, rows, pending } = await loadTa(supabase, subjectId)
+  const items = buildSchedule(rows, quizzes, pending, new Date())
+  if (items.length === 0) finish(subjectPath(subjectId))
+  const { error } = await supabase.from('study_schedule_items').insert(items.map((i) => ({ ...i, user_id: user.id })))
+  finish(subjectPath(subjectId), error?.message)
+}
+
+export async function setScheduleStatus(form: FormData) {
+  const status = text(form, 'status')
+  if (status !== 'completed' && status !== 'dismissed') finish(subjectPath(uuid(form, 'subjectId')), 'Invalid request')
+  const { error } = await (await db()).from('study_schedule_items').update({ status }).eq('id', uuid(form, 'itemId'))
+  finish(subjectPath(uuid(form, 'subjectId')), error?.message)
 }

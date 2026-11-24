@@ -3,7 +3,10 @@ import { notFound, redirect } from 'next/navigation'
 import { can, type Role } from '@quiver/db'
 import { db } from '@/lib/db'
 import { GenerateForm } from '@/components/generate-form'
+import { ImportQuiz } from '@/components/import-quiz'
+import { TaPanel } from '@/components/ta-panel'
 import { UploadSource } from '@/components/upload-source'
+import { loadTa } from '@/lib/ta-data'
 import {
   createQuiz, createTopic, deleteSubject, deleteTopic, removeMember, renameTopic, saveMember, updateSubject,
 } from '../../actions'
@@ -30,13 +33,14 @@ export default async function SubjectPage({
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
 
-  const [subject, me, topics, quizzes, sources, members] = await Promise.all([
+  const [subject, me, topics, quizzes, sources, members, ta] = await Promise.all([
     supabase.from('subjects').select('id, title, description').eq('id', subjectId).maybeSingle(),
     supabase.from('subject_members').select('role').eq('subject_id', subjectId).eq('user_id', user.id).maybeSingle(),
     supabase.from('topics').select('id, title').eq('subject_id', subjectId).order('sort_order'),
     supabase.from('quizzes').select('id, title, topic_id').eq('subject_id', subjectId).order('created_at'),
     supabase.from('sources').select('id, filename, mime_type, page_count').eq('subject_id', subjectId).order('created_at'),
     supabase.rpc('list_subject_members', { p_subject_id: subjectId }),
+    loadTa(supabase, subjectId),
   ])
   if (!subject.data || !me.data) notFound()
 
@@ -119,7 +123,7 @@ export default async function SubjectPage({
               <li key={q.id} className="flex flex-wrap items-center gap-x-4">
                 <span className="font-medium">{q.title}</span>
                 {q.topic_id && <span className="text-sm text-gray-700">{topicTitle.get(q.topic_id)}</span>}
-                <Link href={`/maker/${q.id}`} className="text-blue-700 underline">Edit</Link>
+                {canEdit && <Link href={`/maker/${q.id}`} className="text-blue-700 underline">Edit</Link>}
                 <Link href={`/taker/${q.id}`} className="text-blue-700 underline">Take</Link>
                 {canEdit && <GenerateForm quizId={q.id} sources={sources.data ?? []} />}
               </li>
@@ -143,7 +147,10 @@ export default async function SubjectPage({
             <button className="btn">Create quiz</button>
           </form>
         )}
+        {canEdit && <ImportQuiz subjectId={subjectId} userId={user.id} />}
       </section>
+
+      <TaPanel subjectId={subjectId} rows={ta.rows} questions={ta.questions} quizzes={ta.quizzes} pending={ta.pending} />
 
       <section className="card space-y-4">
         <h2 className="text-2xl font-semibold">Sources</h2>

@@ -57,3 +57,8 @@
 - **Trigger:** `supabase.functions.invoke` failed ("Failed to send a request to the Edge Function"): the preflight `OPTIONS` hit `await req.json()` on an empty body, threw, and returned 500 with no CORS headers.
 - **Rule:** Handle `OPTIONS` first with `corsHeaders`, and attach `corsHeaders` to every response (200/400/401/405/500).
 - **Added:** 2026-11-24
+
+## Lesson: Server-side grading must take mode from the session, not the caller
+- **Trigger:** `grade_attempt` trusted `p_mode`/`p_exam_level`, so a client could claim "Exam Level 1" to dodge mastery effects, and had no one-attempt-per-question guard (skip to see the answer snippet, then regrade).
+- **Rule:** Derive rigor from the stored session row; enforce uniqueness with an index; keep definer RPCs the only writers (revoke table writes).
+- **Added:** 2026-11-24

@@ -1,6 +1,8 @@
 import { notFound, redirect } from 'next/navigation'
+import { after } from 'next/server'
 import { can, type Role } from '@quiver/db'
 import { db } from '@/lib/db'
+import { track } from '@/lib/track'
 import type { Key, VariantType, StemStyle } from '@/lib/convert'
 import { MakerWorkspace } from '@/components/maker/workspace'
 import type { MakerData, MakerQuestion } from '@/components/maker/types'
@@ -16,6 +18,8 @@ export default async function MakerPage({ params }: { params: Promise<{ quizId: 
   const { data: member } = await supabase.from('subject_members').select('role').eq('subject_id', quiz.subject_id).eq('user_id', user.id).maybeSingle()
   if (!member) notFound()
   if (!can(member.role as Role, 'edit')) redirect(`/taker/${quizId}`) // M4 page; keys are never loaded for viewers
+
+  after(() => track(supabase, { userId: user.id, subjectId: quiz.subject_id, event: 'maker.open', route: `/maker/${quizId}` }))
 
   const [sections, questions, keys, sources, highlights] = await Promise.all([
     supabase.from('quiz_sections').select('id, title, description').eq('quiz_id', quizId).order('sort_order'),

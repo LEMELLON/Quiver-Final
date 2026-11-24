@@ -24,9 +24,9 @@
 - [x] `test-architect` + `reviewer-auditor` -> `/ponytail-review` -> commit `feat(m3): quiz maker two-pane editor`
 
 ## M4 — FF4 Multi-Mode Quiz Taker & FF2 Teaching Assistant
-- [ ] `db-architect` + `web-builder`: Hardening migration + `/taker/[quizId]` (Normal, Tiered, Kahoot solo, Flashcards, v2 JSON) + `/live/[pin]` Realtime + TA panel on subject page
-- [ ] GATE (from M2 review): viewers/takers must not read `questions.target_term`, `answer_snippet`, `source_snippet` via PostgREST (answers leak); expose a safe view/RPC for taker mode
-- [ ] `test-architect` + `reviewer-auditor` -> `/ponytail-review` -> commit `feat(m4): multi-mode taker, live kahoot, and teaching assistant`
+- [x] `db-architect` + `web-builder`: Hardening migration + `/taker/[quizId]` (Normal, Tiered, Kahoot solo, Flashcards, v2 JSON) + `/live/[pin]` Realtime + TA panel on subject page
+- [x] GATE (from M2 review): viewers/takers must not read `questions.target_term`, `answer_snippet`, `source_snippet` via PostgREST (answers leak); expose a safe view/RPC for taker mode
+- [x] `test-architect` + `reviewer-auditor` -> `/ponytail-review` -> commit `feat(m4): multi-mode taker, live kahoot, and teaching assistant`
 
 ## M5 — FF3 Canva-Style Reviewer & QR Printable Exams
 - [ ] `web-builder` + `ai-ingest-engineer`: `/reviewer/[id]` asset tray + multi-page canvas (copy-on-write `override_payload`), AI layout/diagram suggest, flashcard sheet, QR exam + `jsQR` scanner
