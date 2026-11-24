@@ -27,6 +27,8 @@ export type Chunk = { pageNo: number; chunkIndex: number; content: string; charS
 export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 
 export { chunkPages, pptxSlideText };
+export { openPdf, type PdfDoc, type PdfRun } from "./quiver-pdf";
+export { parsePptxVisual, parseSlideVisualXml, type PptxVisualSlide } from "./pptx-visual";
 export { ZipCapError } from "./quiver-zip";
 
 const IMAGE_MIME: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp" };

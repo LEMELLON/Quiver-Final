@@ -17,7 +17,7 @@ export type MakerQuestion = {
   variant: Variant
   key: Key
 }
-export type SourceInfo = { id: string; filename: string; mime_type: string }
+export type SourceInfo = { id: string; filename: string; mime_type: string; storage_path: string }
 export type PageInfo = { source_id: string; page_no: number; extracted_text: string; formatted_html: string | null }
 export type FigureInfo = { id: string; source_id: string; page_no: number; storage_path: string; caption: string | null }
 export type Highlight = { id: string; source_id: string; page_no: number; snippet: string }

@@ -1,5 +1,6 @@
 'use client'
 import { useState } from 'react'
+import { ArrowDown, ArrowUp, Check, Copy, Plus, Save, Trash2 } from 'lucide-react'
 import { PROVIDER_IDS } from '@quiver/ai-aqg'
 import { moveChoice, removeChoice } from '@/lib/choices'
 import { TYPE_LABEL, VARIANT_TYPES, convertVariant, type Key, type VariantType } from '@/lib/convert'
@@ -81,13 +82,13 @@ export function QuestionEditor({ q, onSave, onDelete, onDuplicate }: Props) {
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 @lg:grid-cols-[1fr_12rem]">
+      <div className="grid gap-3 @lg:grid-cols-[1fr_11rem]">
         <div>
-          <label htmlFor={id('stem')} className="mb-1 block text-sm font-medium">Question stem</label>
-          <textarea id={id('stem')} className="input" rows={3} value={d.stem} onChange={(e) => patch({ stem: e.target.value })} />
+          <label htmlFor={id('stem')} className="mb-1 block text-xs font-medium text-slate-600">Question stem</label>
+          <textarea id={id('stem')} className="input" rows={2} value={d.stem} onChange={(e) => patch({ stem: e.target.value })} />
         </div>
         <div>
-          <label htmlFor={id('type')} className="mb-1 block text-sm font-medium">Type</label>
+          <label htmlFor={id('type')} className="mb-1 block text-xs font-medium text-slate-600">Type</label>
           <select id={id('type')} className="input" value={d.type} onChange={(e) => changeType(e.target.value as VariantType)}>
             {VARIANT_TYPES.map((t) => <option key={t} value={t}>{TYPE_LABEL[t]}</option>)}
           </select>
@@ -96,97 +97,120 @@ export function QuestionEditor({ q, onSave, onDelete, onDuplicate }: Props) {
 
       {d.type === 'sentence' ? (
         <fieldset className="space-y-2">
-          <legend className="mb-1 text-sm font-medium">Accepted answers</legend>
+          <legend className="mb-1 text-xs font-medium text-slate-600">Accepted answers</legend>
           {texts.map((t, i) => (
             <div key={i} className="flex gap-2">
               <input aria-label={`Accepted answer ${i + 1}`} className="input" value={t} onChange={(e) => setTexts(texts.map((x, j) => (j === i ? e.target.value : x)))} />
-              <button type="button" className="btn" disabled={texts.length < 2} aria-label={`Remove accepted answer ${i + 1}`} onClick={() => setTexts(texts.filter((_, j) => j !== i))}>Remove</button>
+              <button type="button" className="btn-secondary px-2.5" disabled={texts.length < 2} aria-label={`Remove accepted answer ${i + 1}`} onClick={() => setTexts(texts.filter((_, j) => j !== i))}>
+                <Trash2 className="size-3.5" />
+              </button>
             </div>
           ))}
-          <button type="button" className="btn" onClick={() => setTexts([...texts, ''])}>Add accepted answer</button>
+          <button type="button" className="btn-secondary text-xs" onClick={() => setTexts([...texts, ''])}>
+            <Plus className="size-3.5" /> Add accepted answer
+          </button>
         </fieldset>
       ) : (
         <fieldset className="space-y-2">
-          <legend className="mb-1 text-sm font-medium">{d.type === 'checkbox' ? 'Choices (tick every correct one)' : 'Choices (select the correct one)'}</legend>
+          <legend className="mb-1 text-xs font-medium text-slate-600">{d.type === 'checkbox' ? 'Choices (tick every correct one)' : 'Choices (select the correct one)'}</legend>
           {d.choices.map((c, i) => (
-            <div key={i} className="flex flex-wrap items-center gap-2">
+            <div key={i} className="flex items-center gap-2">
               {d.type === 'checkbox' ? (
-                <input type="checkbox" className="size-5" aria-label={`Choice ${i + 1} is correct`} checked={d.key.indices?.includes(i) ?? false} onChange={() => toggleCorrect(i)} />
+                <input type="checkbox" className="size-4 accent-indigo-600" aria-label={`Choice ${i + 1} is correct`} checked={d.key.indices?.includes(i) ?? false} onChange={() => toggleCorrect(i)} />
               ) : (
-                <input type="radio" name={id('correct')} className="size-5" aria-label={`Choice ${i + 1} is correct`} checked={d.key.index === i} onChange={() => patch({ key: { index: i } })} />
+                <input type="radio" name={id('correct')} className="size-4 accent-indigo-600" aria-label={`Choice ${i + 1} is correct`} checked={d.key.index === i} onChange={() => patch({ key: { index: i } })} />
               )}
-              <input aria-label={`Choice ${i + 1} text`} className="input flex-1" value={c} readOnly={fixed} onChange={(e) => setChoice(i, e.target.value)} />
+              <input aria-label={`Choice ${i + 1} text`} className="input flex-1 py-1.5" value={c} readOnly={fixed} onChange={(e) => setChoice(i, e.target.value)} />
               {!fixed && (
-                <>
-                  <button type="button" className="btn" aria-label={`Move choice ${i + 1} up`} disabled={i === 0} onClick={() => patch(moveChoice(d, i, i - 1))}>Up</button>
-                  <button type="button" className="btn" aria-label={`Move choice ${i + 1} down`} disabled={i === d.choices.length - 1} onClick={() => patch(moveChoice(d, i, i + 1))}>Down</button>
-                  <button type="button" className="btn" aria-label={`Remove choice ${i + 1}`} title={removeChoice(d, i).reason} disabled={d.choices.length <= 2 || !!removeChoice(d, i).reason} onClick={() => patch(removeChoice(d, i))}>Remove</button>
-                </>
+                <div className="flex gap-1">
+                  <button type="button" className="btn-secondary p-1.5" aria-label={`Move choice ${i + 1} up`} disabled={i === 0} onClick={() => patch(moveChoice(d, i, i - 1))}><ArrowUp className="size-3.5" /></button>
+                  <button type="button" className="btn-secondary p-1.5" aria-label={`Move choice ${i + 1} down`} disabled={i === d.choices.length - 1} onClick={() => patch(moveChoice(d, i, i + 1))}><ArrowDown className="size-3.5" /></button>
+                  <button type="button" className="btn-secondary p-1.5 text-rose-600" aria-label={`Remove choice ${i + 1}`} title={removeChoice(d, i).reason} disabled={d.choices.length <= 2 || !!removeChoice(d, i).reason} onClick={() => patch(removeChoice(d, i))}><Trash2 className="size-3.5" /></button>
+                </div>
               )}
             </div>
           ))}
-          {!fixed && <button type="button" className="btn" onClick={() => patch({ choices: [...d.choices, ''] })}>Add choice</button>}
+          {!fixed && (
+            <button type="button" className="btn-secondary text-xs" onClick={() => patch({ choices: [...d.choices, ''] })}>
+              <Plus className="size-3.5" /> Add choice
+            </button>
+          )}
         </fieldset>
       )}
 
-      <div className="grid gap-4 @lg:grid-cols-3">
-        <div>
-          <label htmlFor={id('tier')} className="mb-1 block text-sm font-medium">Tier</label>
-          <select id={id('tier')} className="input" value={d.tier} onChange={(e) => patch({ tier: Number(e.target.value) })}>
-            {[1, 2, 3].map((t) => <option key={t} value={t}>Tier {t}</option>)}
-          </select>
-        </div>
-        <div>
-          <label htmlFor={id('page')} className="mb-1 block text-sm font-medium">Source page</label>
-          <input id={id('page')} type="number" min={1} className="input" value={d.source_page} onChange={(e) => patch({ source_page: Math.max(1, Number(e.target.value) || 1) })} />
-        </div>
-        <div>
-          <label htmlFor={id('term')} className="mb-1 block text-sm font-medium">Target term</label>
-          <input id={id('term')} className="input" value={d.target_term} onChange={(e) => patch({ target_term: e.target.value })} />
-        </div>
-      </div>
-      {([['source_snippet', 'Source snippet (yellow)'], ['question_snippet', 'Question snippet (blue)'], ['answer_snippet', 'Answer snippet (green)']] as const).map(([f, label]) => (
-        <div key={f}>
-          <label htmlFor={id(f)} className="mb-1 block text-sm font-medium">{label}</label>
-          <textarea id={id(f)} className="input" rows={2} value={d[f]} onChange={(e) => patch({ [f]: e.target.value })} />
-        </div>
-      ))}
-
-      <div className="flex flex-wrap items-start gap-2">
-        <button type="button" className="btn" disabled={busy} onClick={save}>{busy ? 'Working...' : 'Save'}</button>
-        <details className="rounded-md border border-gray-300 bg-white">
-          <summary className="cursor-pointer px-3 py-2 text-sm font-semibold">Duplicate as</summary>
-          <div className="space-y-2 p-3">
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" className="size-4" checked={useAi} onChange={(e) => setUseAi(e.target.checked)} /> with AI (distractors / scenario)
-            </label>
-            {useAi && (
-              <div className="space-y-2">
-                <label htmlFor={id('ai-prov')} className="block text-sm font-medium">Your provider (optional)</label>
-                <select id={id('ai-prov')} className="input" value={ai.provider} onChange={(e) => setAi({ ...ai, provider: e.target.value })}>
-                  <option value="">Default</option>
-                  {PROVIDER_IDS.map((p) => <option key={p} value={p}>{p}</option>)}
-                </select>
-                <label htmlFor={id('ai-key')} className="block text-sm font-medium">API key</label>
-                <input id={id('ai-key')} type="password" autoComplete="off" className="input" value={ai.apiKey} onChange={(e) => setAi({ ...ai, apiKey: e.target.value })} />
-              </div>
-            )}
-            <div className="flex flex-wrap gap-2">
-              {VARIANT_TYPES.map((t) => <button key={t} type="button" className="btn" disabled={busy} onClick={() => duplicate(t)}>{TYPE_LABEL[t]}</button>)}
+      <details className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+        <summary className="cursor-pointer text-xs font-semibold text-slate-600">Source grounding &amp; tier metadata</summary>
+        <div className="mt-3 space-y-3">
+          <div className="grid gap-3 @lg:grid-cols-3">
+            <div>
+              <label htmlFor={id('tier')} className="mb-1 block text-xs font-medium text-slate-600">Tier</label>
+              <select id={id('tier')} className="input py-1.5 text-xs" value={d.tier} onChange={(e) => patch({ tier: Number(e.target.value) })}>
+                {[1, 2, 3].map((t) => <option key={t} value={t}>Tier {t}</option>)}
+              </select>
+            </div>
+            <div>
+              <label htmlFor={id('page')} className="mb-1 block text-xs font-medium text-slate-600">Source page</label>
+              <input id={id('page')} type="number" min={1} className="input py-1.5 text-xs" value={d.source_page} onChange={(e) => patch({ source_page: Math.max(1, Number(e.target.value) || 1) })} />
+            </div>
+            <div>
+              <label htmlFor={id('term')} className="mb-1 block text-xs font-medium text-slate-600">Target term</label>
+              <input id={id('term')} className="input py-1.5 text-xs" value={d.target_term} onChange={(e) => patch({ target_term: e.target.value })} />
             </div>
           </div>
-        </details>
+          {([['source_snippet', 'Source snippet (yellow)'], ['question_snippet', 'Question snippet (indigo)'], ['answer_snippet', 'Answer snippet (emerald)']] as const).map(([f, label]) => (
+            <div key={f}>
+              <label htmlFor={id(f)} className="mb-1 block text-xs font-medium text-slate-600">{label}</label>
+              <textarea id={id(f)} className="input text-xs" rows={2} value={d[f]} onChange={(e) => patch({ [f]: e.target.value })} />
+            </div>
+          ))}
+        </div>
+      </details>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+        <div className="flex flex-wrap items-start gap-2">
+          <button type="button" className="btn text-xs" disabled={busy} onClick={save}>
+            {saved ? <Check className="size-3.5" /> : <Save className="size-3.5" />}
+            {busy ? 'Working...' : saved ? 'Saved' : 'Save'}
+          </button>
+          <details className="rounded-lg border border-slate-300 bg-white">
+            <summary className="flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700">
+              <Copy className="size-3.5" /> Duplicate as
+            </summary>
+            <div className="space-y-2 border-t border-slate-100 p-3">
+              <label className="flex items-center gap-2 text-xs">
+                <input type="checkbox" className="size-4 accent-indigo-600" checked={useAi} onChange={(e) => setUseAi(e.target.checked)} /> with AI (distractors / scenario)
+              </label>
+              {useAi && (
+                <div className="space-y-2">
+                  <label htmlFor={id('ai-prov')} className="block text-xs font-medium">Your provider (optional)</label>
+                  <select id={id('ai-prov')} className="input py-1 text-xs" value={ai.provider} onChange={(e) => setAi({ ...ai, provider: e.target.value })}>
+                    <option value="">Default</option>
+                    {PROVIDER_IDS.map((p) => <option key={p} value={p}>{p}</option>)}
+                  </select>
+                  <label htmlFor={id('ai-key')} className="block text-xs font-medium">API key</label>
+                  <input id={id('ai-key')} type="password" autoComplete="off" className="input py-1 text-xs" value={ai.apiKey} onChange={(e) => setAi({ ...ai, apiKey: e.target.value })} />
+                </div>
+              )}
+              <div className="flex flex-wrap gap-1.5">
+                {VARIANT_TYPES.map((t) => <button key={t} type="button" className="btn-secondary px-2.5 py-1 text-xs" disabled={busy} onClick={() => duplicate(t)}>{TYPE_LABEL[t]}</button>)}
+              </div>
+            </div>
+          </details>
+        </div>
+
         {confirmDelete ? (
-          <>
-            <button type="button" className="btn bg-red-700 hover:bg-red-800" disabled={busy} onClick={() => run(onDelete)}>Confirm delete</button>
-            <button type="button" className="btn" onClick={() => setConfirmDelete(false)}>Cancel</button>
-          </>
+          <div className="flex gap-1.5">
+            <button type="button" className="btn-danger text-xs" disabled={busy} onClick={() => run(onDelete)}>Confirm delete</button>
+            <button type="button" className="btn-secondary text-xs" onClick={() => setConfirmDelete(false)}>Cancel</button>
+          </div>
         ) : (
-          <button type="button" className="btn bg-red-700 hover:bg-red-800" onClick={() => setConfirmDelete(true)}>Delete</button>
+          <button type="button" className="btn-secondary text-xs text-rose-600 hover:bg-rose-50 hover:text-rose-700" onClick={() => setConfirmDelete(true)}>
+            <Trash2 className="size-3.5" /> Delete
+          </button>
         )}
       </div>
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-      <p role="status" aria-live="polite" className="text-sm text-gray-700">{saved && 'Saved.'}</p>
+      {error && <p role="alert" className="text-xs font-medium text-rose-700">{error}</p>}
+      <p role="status" aria-live="polite" className="sr-only">{saved && 'Saved.'}</p>
     </div>
   )
 }
