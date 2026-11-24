@@ -35,3 +35,6 @@ apps/web/public/ocr/
 
 # TypeScript incremental build info
 *.tsbuildinfo
+
+.vercel
+.env*
