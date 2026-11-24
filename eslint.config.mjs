@@ -10,6 +10,6 @@ const config = [
   { settings: { next: { rootDir: ["apps/web/", "apps/admin/"] } } },
   { files: ["apps/web/**"], rules: forbid("@quiver/db/warehouse") },
   { files: ["apps/admin/**"], rules: forbid("@quiver/db/operational") },
-  { ignores: ["**/.next/**", "**/node_modules/**", "**/next-env.d.ts", "packages/db/src/*.types.ts"] },
+  { ignores: ["**/.next/**", "**/node_modules/**", "**/next-env.d.ts", "packages/db/src/*.types.ts", "apps/web/public/pdf/**", "apps/web/public/ocr/**"] },
 ];
 export default config;

@@ -6,11 +6,16 @@
     "dev": "next dev -p 3000",
     "build": "next build",
     "start": "next start -p 3000",
-    "typecheck": "next typegen && tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit",
+    "predev": "node scripts/copy-assets.mjs",
+    "prebuild": "node scripts/copy-assets.mjs"
   },
   "dependencies": {
+    "@quiver/ai-aqg": "workspace:*",
     "@quiver/db": "workspace:*",
+    "@quiver/doc-ingest": "workspace:*",
     "@supabase/ssr": "^0.12.7",
+    "@tesseract.js-data/eng": "^1.0.0",
     "next": "16.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1"

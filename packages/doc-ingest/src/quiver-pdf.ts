@@ -1,4 +1,4 @@
-// Audited wrapper over pdfjs-dist. Enforces isEvalSupported: false (CVE-2024-4367),
+// Audited wrapper over pdfjs-dist. pdfjs 6 dropped the isEvalSupported option (no eval path; CVE-2024-4367 n/a). Enforces
 // enableXfa: false, page/pixel caps, and normalized [x, y, w, h] textRuns.
 import * as pdfjs from "pdfjs-dist";
 
@@ -24,7 +24,6 @@ export async function openPdf(data: Uint8Array, assetBase = "/pdf/"): Promise<Pd
   pdfjs.GlobalWorkerOptions.workerSrc = `${assetBase}pdf.worker.mjs`;
   const task = pdfjs.getDocument({
     data,
-    isEvalSupported: false,
     enableXfa: false,
     cMapUrl: `${assetBase}cmaps/`,
     cMapPacked: true,

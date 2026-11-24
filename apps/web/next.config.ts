@@ -7,5 +7,5 @@ try {
   // Absent on Vercel: env comes from the dashboard.
 }
 
-const config: NextConfig = { transpilePackages: ['@quiver/db'] }
+const config: NextConfig = { transpilePackages: ['@quiver/db', '@quiver/ai-aqg', '@quiver/doc-ingest'] }
 export default config
