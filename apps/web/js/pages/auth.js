@@ -86,7 +86,8 @@ form?.addEventListener('submit', async (e) => {
       if (data?.user && data?.session) {
         await supabase
           .from('profiles')
-          .upsert({ id: data.user.id, display_name: displayName || usernameSlug }, { onConflict: 'id' });
+          .update({ display_name: displayName || usernameSlug })
+          .eq('id', data.user.id);
         await logFeatureEvent('auth_signup', null, { method: rawId.includes('@') ? 'email' : 'username' });
         toast('Account created!', 'success');
         window.location.replace(getSafeNext());
