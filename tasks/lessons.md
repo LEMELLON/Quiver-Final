@@ -82,3 +82,13 @@
 - **Trigger:** Next 16 left `%3A` encoded in `/aqg/[version]`, so the page queried the encoded string and found nothing.
 - **Rule:** Decode once with try/catch (`parseVersionParam`), notFound on failure, and re-encode when building links.
 - **Added:** 2026-11-24
+
+## Lesson: Lint config must follow the framework swap
+- **Trigger:** Apps moved from Next to vanilla JS, but root `eslint.config.mjs` still extended `eslint-config-next`, so `eslint .` crashed resolving `next/dist/compiled/babel/eslint-parser`.
+- **Rule:** When removing a framework, drop its ESLint preset in the same change and declare the replacement plugins (`@eslint/js`, `typescript-eslint`, `globals`) explicitly; pnpm doesn't expose transitive deps.
+- **Added:** 2026-11-25
+
+## Lesson: Shared "everyone is a member" subjects turn member-visibility rules into a user directory
+- **Trigger:** The sample subject enrolled every user as viewer; `list_subject_members`, `subject_members_select`, and `profiles_select_comember` let viewers see co-members, so any user could list all emails.
+- **Rule:** Before mass-enrolling users into one row, re-check every policy/RPC that keys visibility on co-membership; restrict member enumeration for that row to owners/editors.
+- **Added:** 2026-11-25

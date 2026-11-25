@@ -35,3 +35,12 @@
 ## M6 — FF5 Isolated Admin App, Data Warehouse Sync & Final Audit
 - [x] `admin-dw-builder` + `db-architect`: `/api/dw/ingest` + `sync_dw` enrichment + dashboards (`v_top_features`, `v_learner_velocity`, `v_aqg_version_progress`) + AQG Inspector + Vercel configs
 - [x] `test-architect` + `reviewer-auditor` -> `/ponytail-audit` -> commit `feat(m6): isolated admin portal and warehouse analytics`
+
+## M7 — Scope Cut: Taker Rework, Live Removal, DB Cleanup (2026-11-25)
+Decisions (user): keep Lessons hub (lessons = quiz sections), Exam Levels L1–L4 with system-suggested level from mastery, per-question stats (server-backed), in-play elapsed timer; adjustable Kahoot solo timer; keep Quiver flashcards (server reveal + FSRS). CUT live multiplayer Kahoot + streak points. No offline-only features (Quiz Code, local JSON, localStorage).
+Security: L1 "correct first" ordering done server-side; L1 sessions are practice (no mastery effect) — keys never shipped.
+- [x] `db-architect`: removable sample subject seed (3 quizzes x 10 questions, fixed UUID, one-file removal) + migration dropping live_* tables/RPCs/realtime; level-aware taker RPC + suggested level + per-question stats RPC; check sync_dw/DW refs to live
+- [x] `web-builder` A: taker.js — lessons hub, L1–L4 + suggestion, stats view, elapsed timer, adjustable Kahoot timer, no streak, use start_quiz_session/finish_session RPCs (fix 0011 permission bug)
+- [x] `web-builder` B: delete live.html/live.js + nav/links; scan.js quiz_sessions → RPCs; remove top-level Quiz Maker entry (quizzes created only inside a subject)
+- [x] `test-architect` + `reviewer-auditor` -> `/ponytail-review` -> update docs/QUIVER_SPEC.md FF4 -> commit `feat(m7): ...`
+- [x] `debugger`: root `eslint .` broken (stale `eslint-config-next` after vanilla switch)

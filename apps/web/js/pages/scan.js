@@ -272,17 +272,13 @@ async function handleSubmitAndGrade() {
   btn.disabled = true;
   btn.textContent = 'Grading...';
 
-  const { data: session, error: sessErr } = await state.supabase
-    .from('quiz_sessions')
-    .insert({
-      user_id: state.user.id,
-      quiz_id: state.exam.quiz_id,
-      mode: 'qr_exam',
-    })
-    .select('id')
-    .single();
+  const { data: sessionId, error: sessErr } = await state.supabase.rpc('start_quiz_session', {
+    p_quiz_id: state.exam.quiz_id,
+    p_mode: 'qr_exam',
+    p_exam_level: null,
+  });
 
-  if (sessErr || !session) {
+  if (sessErr || !sessionId) {
     toast(sessErr?.message || 'Failed to create quiz session', 'error');
     btn.disabled = false;
     btn.textContent = 'Submit & Grade Exam';
@@ -298,7 +294,7 @@ async function handleSubmitAndGrade() {
     const isSkipped = Boolean(resp.skipped);
 
     const { data: res, error: gradeErr } = await state.supabase.rpc('grade_attempt', {
-      p_session_id: session.id,
+      p_session_id: sessionId,
       p_question_id: it.question_id,
       p_variant_id: v.id,
       p_mode: 'qr_exam',
@@ -331,17 +327,9 @@ async function handleSubmitAndGrade() {
 
   const total = items.length || 1;
   const accuracy = Number((correctCount / total).toFixed(4));
-  const elapsedSeconds = Math.max(1, Math.round((Date.now() - (state.startedAt || Date.now())) / 1000));
 
-  await state.supabase
-    .from('quiz_sessions')
-    .update({
-      score: correctCount,
-      accuracy,
-      elapsed_seconds: elapsedSeconds,
-      completed_at: new Date().toISOString(),
-    })
-    .eq('id', session.id);
+  const { error: finErr } = await state.supabase.rpc('finish_session', { p_session_id: sessionId });
+  if (finErr) toast(finErr.message || 'Could not finalize session.', 'error');
 
   $('graderSummaryBar').classList.remove('hidden');
   $('graderScoreText').textContent = `${correctCount} / ${items.length} Correct`;
@@ -350,7 +338,7 @@ async function handleSubmitAndGrade() {
 
   logFeatureEvent('qr_exam_graded', null, {
     exam_id: state.exam.exam_id,
-    session_id: session.id,
+    session_id: sessionId,
     score: correctCount,
     total: items.length,
   });

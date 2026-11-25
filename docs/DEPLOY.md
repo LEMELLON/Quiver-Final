@@ -4,7 +4,7 @@
 
 ## 1. Deploy `apps/admin` first (its URL is needed by the Edge Function)
 1. Vercel -> **Add New -> Project** -> import the repo.
-2. **Root Directory**: `apps/admin`. Keep "Include source files outside of the Root Directory" enabled (needed for `packages/db`). Framework is Next.js; `apps/admin/vercel.json` pins it. Vercel detects pnpm from `packageManager` in the root `package.json` and the root lockfile.
+2. **Root Directory**: `apps/admin`. Keep "Include source files outside of the Root Directory" enabled (needed for `packages/db`). There is no framework (vanilla HTML/CSS/JS); `apps/admin/vercel.json` pins `"framework": null`. Vercel detects pnpm from `packageManager` in the root `package.json` and the root lockfile.
 3. **Environment Variables** (Project 2 only):
    - `NEXT_PUBLIC_ADMIN_SUPABASE_URL`
    - `NEXT_PUBLIC_ADMIN_SUPABASE_ANON_KEY`
@@ -47,3 +47,6 @@ Create it in Project 2 as described in [SUPABASE_SETUP.md Step 3](SUPABASE_SETUP
 ## 7. Smoke test
 - `curl -i -X POST https://<admin-domain>/api/dw/ingest` -> `401`.
 - Run **Data Warehouse Sync** in the Actions tab, then check "Sync status" on the admin dashboard.
+
+## 8. Removing the sample subject
+Run `supabase/operational/supabase/remove_sample_subject.sql` in the Project 1 SQL editor (deletes the seeded "Computer Systems Security (Sample)" subject and stops new users auto-joining it).

@@ -4,7 +4,6 @@
 
 import { applyHighlights } from './highlighter.js';
 
-const EMU_PER_INCH = 914400;
 const DEFAULT_SLIDE_W = 12192000; // 13.333 in (16:9)
 const DEFAULT_SLIDE_H = 6858000;  // 7.5 in
 

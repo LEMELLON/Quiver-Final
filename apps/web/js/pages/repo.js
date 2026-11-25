@@ -409,7 +409,6 @@ function renderQuizzes() {
           <div class="thumb-hover-actions" style="flex-wrap:wrap;padding:12px;">
             ${canEdit() ? `<a class="btn btn-sm" href="/maker.html?quizId=${esc(q.id)}">Maker</a>` : ''}
             <a class="btn btn-primary btn-sm" href="/taker.html?quizId=${esc(q.id)}">Take</a>
-            <a class="btn btn-violet btn-sm" href="/live.html?hostQuizId=${esc(q.id)}">Live</a>
           </div>
         </div>
         <div class="thumb-meta">
