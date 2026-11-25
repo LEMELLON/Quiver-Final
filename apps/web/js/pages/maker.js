@@ -35,7 +35,7 @@ function cacheDom() {
     'layoutRoot', 'sourcePane', 'sourcePanelToggleBtn', 'sourceList',
     'sourceDivider', 'pane1Divider', 'pane2Divider',
     'quizTitleInput', 'questionCountBadge', 'saveStatus',
-    'openAqgModalBtn', 'exportJsonBtn', 'takeQuizLink',
+    'openAqgModalBtn', 'takeQuizLink',
     'sectionsBar', 'addSectionBtn', 'questionNav', 'activeEditor', 'emptyQuestionsState',
     'addQuestionBtn', 'moveUpBtn', 'moveDownBtn', 'deleteQuestionBtn',
     'pane2PageLabel', 'syncHighlightsBtn', 'docTextViewport', 'docTextContainer',
@@ -190,7 +190,8 @@ function hydrateQuestion(q, idx) {
 }
 
 function populateAqgSources() {
-  dom.aqgSourceSelect.innerHTML = '<option value="">All Subject Sources (Hybrid RAG)</option>';
+  // The server retrieves per source (match_source_chunks), so a source is required.
+  dom.aqgSourceSelect.innerHTML = state.sources.length ? '' : '<option value="">Upload a source first</option>';
   state.sources.forEach((s) => {
     const opt = document.createElement('option');
     opt.value = s.id;
@@ -392,7 +393,7 @@ function renderActiveEditor() {
           <label class="field-label" for="edStem" style="margin:0;">Question Stem</label>
           <button id="edAiAssistBtn" type="button" class="btn btn-violet btn-sm">✦ AI Assist</button>
         </div>
-        <textarea id="edStem" class="input-base" rows="3" placeholder="Enter question stem…">${esc(v.question_text || '')}</textarea>
+        <textarea id="edStem" class="input-base" rows="3" placeholder="${vType === 'situational' ? 'Describe the scenario, then ask what to do…' : 'Enter question stem…'}">${esc(v.question_text || '')}</textarea>
       </div>
 
       <div id="edAnswerArea" style="margin-bottom:12px;">
@@ -443,7 +444,7 @@ function renderAnswerEditorHtml(vType, choices, key) {
     `;
   }
 
-  if (vType === 'sentence' || vType === 'situational') {
+  if (vType === 'sentence') {
     const expected = Array.isArray(key.expected_text_answers) ? key.expected_text_answers.join('\n') : '';
     return `
       <label class="field-label" for="edExpectedText">Expected Answer(s) (one per line)</label>
@@ -453,7 +454,7 @@ function renderAnswerEditorHtml(vType, choices, key) {
 
   const isMulti = vType === 'checkbox';
   const safeChoices = choices.length ? choices : ['', '', '', ''];
-  const correctIdx = Number(key.correct_answer_index ?? 0);
+  const correctIdx = key.correct_answer_index == null ? -1 : Number(key.correct_answer_index);
   const correctIndices = new Set(Array.isArray(key.correct_answer_indices) ? key.correct_answer_indices : []);
 
   return `
@@ -507,7 +508,7 @@ function bindEditorEvents(q) {
       key.correct_answer_index = checked ? Number(checked.value) : 0;
       key.correct_answer_indices = null;
       key.expected_text_answers = null;
-    } else if (v.variant_type === 'sentence' || v.variant_type === 'situational') {
+    } else if (v.variant_type === 'sentence') {
       v.choices = [];
       const raw = document.getElementById('edExpectedText')?.value || '';
       key.expected_text_answers = raw.split('\n').map((s) => s.trim()).filter(Boolean);
@@ -521,7 +522,7 @@ function bindEditorEvents(q) {
         key.correct_answer_index = null;
       } else {
         const checked = document.querySelector('input[name="correctChoice"]:checked');
-        key.correct_answer_index = checked ? Number(checked.value) : 0;
+        key.correct_answer_index = checked ? Number(checked.value) : null;
         key.correct_answer_indices = null;
       }
       key.expected_text_answers = null;
@@ -532,7 +533,7 @@ function bindEditorEvents(q) {
     syncFromDom();
     if (q.defaultVariant.variant_type === 'true_false') {
       q.defaultVariant.choices = ['True', 'False'];
-    } else if ((q.defaultVariant.variant_type === 'mcq' || q.defaultVariant.variant_type === 'checkbox') && (!q.defaultVariant.choices || q.defaultVariant.choices.length < 2)) {
+    } else if (['mcq', 'checkbox', 'situational'].includes(q.defaultVariant.variant_type) && (!q.defaultVariant.choices || q.defaultVariant.choices.length < 2)) {
       q.defaultVariant.choices = ['', '', '', ''];
     }
     renderActiveEditor();
@@ -1007,6 +1008,10 @@ async function handleAqgSubmit(e) {
   e.preventDefault();
   const query = dom.aqgQueryInput.value.trim();
   if (!query) return;
+  if (!dom.aqgSourceSelect.value) {
+    toast('Select a source to generate from', 'error');
+    return;
+  }
 
   dom.runAqgBtn.disabled = true;
   dom.aqgStatusMsg.classList.remove('hidden');
@@ -1023,7 +1028,7 @@ async function handleAqgSubmit(e) {
       body: JSON.stringify({
         quizId: state.quizId,
         subjectId: state.quiz.subject_id,
-        sourceId: dom.aqgSourceSelect.value || undefined,
+        sourceId: dom.aqgSourceSelect.value,
         query,
         count: Number(dom.aqgCountInput.value) || 5,
         questionType: dom.aqgTypeSelect.value,
@@ -1040,7 +1045,7 @@ async function handleAqgSubmit(e) {
     }
 
     closeModal('aqgModal');
-    toast(`Generated ${data.generatedCount ?? data.questions?.length ?? 'new'} question(s)`, 'success');
+    toast(`Generated ${data.questionIds?.length ?? 0} question(s)`, 'success');
     logFeatureEvent('aqg_generate', state.quiz.subject_id, { quiz_id: state.quizId });
     await loadStudioData();
   } catch (err) {
@@ -1091,53 +1096,6 @@ async function runAiAssist(q) {
   } finally {
     if (btn) btn.disabled = false;
   }
-}
-
-/* -------------------- Export v2 JSON -------------------- */
-
-function exportV2Json() {
-  const payload = {
-    formatVersion: 2,
-    exportedAt: new Date().toISOString(),
-    quiz: {
-      id: state.quiz.id,
-      title: state.quiz.title,
-      description: state.quiz.description || '',
-      sections: state.sections.map((s) => ({
-        id: s.id,
-        title: s.title,
-        sort_order: s.sort_order,
-      })),
-      questions: state.questions.map((q, idx) => ({
-        id: q.id,
-        sort_order: idx,
-        section_id: q.section_id || null,
-        source_id: q.source_id || null,
-        source_page: q.source_page || 1,
-        tier: q.tier || 1,
-        verification_status: q.verification_status || 'unclassified',
-        target_term: q.target_term || '',
-        source_snippet: q.source_snippet || '',
-        question_snippet: q.question_snippet || '',
-        answer_snippet: q.answer_snippet || '',
-        variant_type: q.defaultVariant.variant_type,
-        question_text: q.defaultVariant.question_text,
-        choices: q.defaultVariant.choices || [],
-        correct_answer_index: q.answerKey.correct_answer_index ?? null,
-        correct_answer_indices: q.answerKey.correct_answer_indices ?? null,
-        expected_text_answers: q.answerKey.expected_text_answers ?? null,
-      })),
-    },
-  };
-
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${(state.quiz.title || 'quiz').replace(/[^a-z0-9_-]+/gi, '_')}.v2.json`;
-  a.click();
-  URL.revokeObjectURL(url);
-  toast('Exported v2 JSON', 'success');
 }
 
 /* -------------------- Floating Selection Toolbar (Pane 2 & Pane 3) -------------------- */
@@ -1366,7 +1324,6 @@ function bindGlobalEvents() {
   dom.closeAqgModalBtn.addEventListener('click', () => closeModal('aqgModal'));
   dom.cancelAqgBtn.addEventListener('click', () => closeModal('aqgModal'));
   dom.aqgForm.addEventListener('submit', handleAqgSubmit);
-  dom.exportJsonBtn.addEventListener('click', exportV2Json);
 }
 
 init();

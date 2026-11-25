@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error plain JS module without types
-import { formatMmSs, kahootPoints, originalIndex, sortStats } from "./taker-utils.js";
+import { formatDuration, formatMmSs, kahootPoints, originalIndex, sortStats } from "./taker-utils.js";
 
 describe("taker-utils", () => {
   it("formats mm:ss", () => {
@@ -45,5 +45,13 @@ describe("taker-utils", () => {
     ];
     expect(sortStats(r, "slowest").map((x: { idx: number }) => x.idx)).toEqual([0, 2]);
     expect(r[0].idx).toBe(2);
+  });
+});
+
+describe("formatDuration", () => {
+  it("shows one-decimal seconds under a minute, mm:ss above", () => {
+    expect(formatDuration(4_250)).toBe("4.2s");
+    expect(formatDuration(0)).toBe("0.0s");
+    expect(formatDuration(65_900)).toBe("01:05");
   });
 });

@@ -35,7 +35,7 @@ export async function requireAdmin() {
 
   if (error || !session) {
     window.location.replace('/login.html');
-    throw new Error('Not authenticated');
+    return new Promise(() => {}); // never resolves: page halts while redirecting, no uncaught error
   }
 
   const { data: admin, error: adminErr } = await supabase
@@ -48,7 +48,7 @@ export async function requireAdmin() {
   if (adminErr || !admin) {
     await supabase.auth.signOut();
     window.location.replace('/login.html?error=unauthorized');
-    throw new Error('Unauthorized');
+    return new Promise(() => {});
   }
 
   return { supabase, session, user: session.user, admin };

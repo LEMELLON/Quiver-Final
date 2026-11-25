@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { resolveAi, providerErrorMessage } from './_ai.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const VALID_VARIANT_TYPES = new Set(['mcq', 'true_false', 'checkbox', 'sentence', 'situational']);
@@ -82,12 +83,15 @@ export default async function handler(req, res) {
     quizId,
     sourceId,
     sectionId = null,
-    topic = '',
+    topic: reqTopic = '',
+    query = '',
     count = 5,
     byok = null,
-    provider = 'openrouter',
+    apiKey: bodyKey = null,
+    provider = '',
     model: reqModel = '',
   } = body || {};
+  const topic = reqTopic || query;
 
   if (!UUID_RE.test(String(quizId || '')) || !UUID_RE.test(String(sourceId || ''))) {
     return res.status(400).json({ error: 'Valid quizId and sourceId UUIDs are required' });
@@ -100,7 +104,14 @@ export default async function handler(req, res) {
   const byokHeader = req.headers['x-byok-key'];
   const byokKey = typeof byokHeader === 'string' && byokHeader.trim()
     ? byokHeader.trim()
-    : (typeof byok === 'string' && byok.trim() ? byok.trim() : '');
+    : [byok, bodyKey].find((k) => typeof k === 'string' && k.trim())?.trim() || '';
+
+  let ai;
+  try {
+    ai = resolveAi(process.env, { byokKey, provider, model: reqModel });
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
 
   // Verify quiz access & subject membership (owner/editor)
   const { data: quiz, error: quizErr } = await supabase
@@ -176,13 +187,10 @@ export default async function handler(req, res) {
     : allPages.slice(0, 3).map((p) => `[Page ${p.page_no}]\n${p.extracted_text.slice(0, 2200)}`);
 
   const contextText = contextBlocks.join('\n\n---\n\n').slice(0, 14000);
-  const apiKey = byokKey || process.env.AI_API_KEY || '';
+  const { apiKey, baseUrl, modelId } = ai;
   if (!apiKey) {
     return res.status(500).json({ error: 'AI_API_KEY is not configured and no x-byok-key was provided' });
   }
-
-  const baseUrl = (process.env.AI_BASE_URL || 'https://openrouter.ai/api/v1').replace(/\/+$/, '');
-  const modelId = String(reqModel || process.env.AI_DEFAULT_MODEL || 'openrouter/free').trim();
 
   const systemPrompt = [
     'You are an expert educational assessment designer creating grounded quiz questions.',
@@ -239,7 +247,7 @@ export default async function handler(req, res) {
     const aiJson = await aiRes.json();
     if (!aiRes.ok) {
       return res.status(502).json({
-        error: aiJson?.error?.message || `AI provider error (${aiRes.status})`,
+        error: providerErrorMessage(ai, aiRes.status, aiJson),
       });
     }
     rawAiContent = aiJson?.choices?.[0]?.message?.content || '';
@@ -267,7 +275,7 @@ export default async function handler(req, res) {
       quiz_id: quizId,
       user_id: user.id,
       generation_version: 'v2-rag',
-      provider: String(provider || 'openrouter').slice(0, 40),
+      provider: String(ai.provider).slice(0, 40),
       model_id: modelId.slice(0, 120),
       prompt_template_version: 'aqg-grounded-1',
       retrieved_chunk_ids: retrievedChunks.map((c) => c.id).filter(Boolean),

@@ -10,6 +10,7 @@
    - `NEXT_PUBLIC_ADMIN_SUPABASE_ANON_KEY`
    - `ADMIN_SUPABASE_SERVICE_ROLE_KEY` (server-only; never prefix with `NEXT_PUBLIC_`)
    - `DW_SYNC_SHARED_SECRET` (same value as in the Edge Function and GitHub)
+   - `ADMIN_BRIDGE_URL` (Project 1 `admin-bridge` Edge Function URL; `/api/admin-bridge` returns 500 "not configured" without it)
 4. Deploy. Note the domain, e.g. `https://quiver-admin.vercel.app`.
 
 ## 2. Deploy `apps/web`
