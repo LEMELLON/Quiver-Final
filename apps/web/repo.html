@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Repository — Quiver</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/theme.css" />
+  <link rel="stylesheet" href="/css/components.css" />
+  <style>
+    .repo-layout {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 20px;
+      display: grid;
+      grid-template-columns: 260px minmax(0, 1fr) 320px;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 1120px) {
+      .repo-layout {
+        grid-template-columns: 240px minmax(0, 1fr);
+      }
+      .repo-sidebar-right {
+        grid-column: 1 / -1;
+      }
+    }
+    @media (max-width: 760px) {
+      .repo-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+    .panel-pad {
+      padding: 16px;
+    }
+    .sec-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .sec-title {
+      margin: 0;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--amber);
+    }
+    .subject-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .subject-item {
+      width: 100%;
+      text-align: left;
+      background: var(--card);
+      border: 1px solid var(--edge);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .subject-item:hover {
+      background: var(--card-hover);
+      border-color: var(--edge-bright);
+    }
+    .subject-item.active {
+      border-color: var(--amber);
+      background: rgba(245, 185, 66, 0.09);
+    }
+    .topic-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 16px;
+    }
+    .topic-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--edge);
+      background: var(--card);
+      font-size: 0.8rem;
+      color: var(--mute);
+    }
+    .topic-pill.active {
+      border-color: var(--amber);
+      color: var(--amber);
+      background: rgba(245, 185, 66, 0.1);
+    }
+    .item-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+      gap: 12px;
+    }
+    .item-card {
+      background: var(--card);
+      border: 1px solid var(--edge);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .item-card-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: auto;
+    }
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .stat-box {
+      background: var(--card);
+      border: 1px solid var(--edge);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+    }
+    .stat-val {
+      font-family: var(--font-mono);
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .stat-lbl {
+      font-size: 0.72rem;
+      color: var(--mute);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .progress-bar-track {
+      width: 100%;
+      height: 8px;
+      background: var(--input-bg);
+      border: 1px solid var(--edge);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--amber), var(--violet));
+      transition: width 0.2s ease;
+    }
+    .stack-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .row-between {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+  <header id="appNav"></header>
+
+  <main class="repo-layout">
+    <!-- Left Column: Subjects -->
+    <aside class="panel panel-pad">
+      <div class="sec-head">
+        <h2 class="sec-title">Subjects</h2>
+        <button id="newSubjectBtn" class="btn btn-primary btn-sm" type="button">+ New</button>
+      </div>
+      <div id="subjectsList" class="subject-list">
+        <p class="text-mute" style="font-size:0.85rem;">Loading subjects...</p>
+      </div>
+    </aside>
+
+    <!-- Center Column: Active Subject Workspace -->
+    <section id="workspaceMain" style="display:flex;flex-direction:column;gap:18px;">
+      <div id="emptySubjectState" class="card hidden">
+        <h2 style="margin:0 0 8px;">Welcome to your Quiver Repository</h2>
+        <p class="text-mute" style="margin:0 0 14px;">Create a subject on the left to upload study sources, build quizzes, and design reviewers.</p>
+        <button id="emptyNewSubjectBtn" class="btn btn-primary" type="button">+ Create First Subject</button>
+      </div>
+
+      <div id="activeSubjectPanel" class="hidden" style="display:flex;flex-direction:column;gap:18px;">
+        <!-- Subject Header -->
+        <div class="card">
+          <div class="row-between" style="flex-wrap:wrap;gap:12px;">
+            <div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <h1 id="subjectTitle" style="margin:0;font-size:1.4rem;">Subject</h1>
+                <span id="subjectRoleBadge" class="badge badge-amber">owner</span>
+              </div>
+              <p id="subjectDesc" class="text-mute" style="margin:4px 0 0;font-size:0.9rem;"></p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button id="membersBtn" class="btn btn-sm" type="button">Members</button>
+              <button id="editSubjectBtn" class="btn btn-sm" type="button">Edit</button>
+              <button id="deleteSubjectBtn" class="btn btn-danger btn-sm" type="button">Delete</button>
+            </div>
+          </div>
+
+          <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--edge);">
+            <div class="row-between" style="margin-bottom:8px;">
+              <span class="field-label" style="margin:0;">Topics</span>
+              <button id="newTopicBtn" class="btn btn-ghost btn-sm" type="button">+ Add Topic</button>
+            </div>
+            <div id="topicsBar" class="topic-pills"></div>
+          </div>
+        </div>
+
+        <!-- Sources Section -->
+        <div class="card">
+          <div class="sec-head" style="flex-wrap:wrap;">
+            <h2 class="sec-title">Study Sources (PDF / PPTX / DOCX / TXT / OCR)</h2>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <input id="sourceFileInput" type="file" accept=".pdf,.pptx,.docx,.txt,.md,.png,.jpg,.jpeg,.webp" class="hidden" />
+              <button id="uploadSourceBtn" class="btn btn-primary btn-sm" type="button">+ Upload Source</button>
+            </div>
+          </div>
+          <div id="ingestProgressBox" class="hidden" style="margin-bottom:14px;">
+            <div class="row-between" style="margin-bottom:6px;font-size:0.82rem;">
+              <span id="ingestProgressText" class="text-amber">Processing...</span>
+              <span id="ingestProgressPct" class="font-mono text-mute">0%</span>
+            </div>
+            <div class="progress-bar-track">
+              <div id="ingestProgressBar" class="progress-bar-fill"></div>
+            </div>
+          </div>
+          <div id="sourcesGrid" class="item-grid"></div>
+        </div>
+
+        <!-- Quizzes Section -->
+        <div class="card">
+          <div class="sec-head" style="flex-wrap:wrap;">
+            <h2 class="sec-title">Quizzes</h2>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <input id="importQuizInput" type="file" accept=".json,application/json" class="hidden" />
+              <button id="importQuizBtn" class="btn btn-sm" type="button">Import v2 JSON</button>
+              <button id="newQuizBtn" class="btn btn-primary btn-sm" type="button">+ New Quiz</button>
+            </div>
+          </div>
+          <div id="quizzesGrid" class="item-grid"></div>
+        </div>
+
+        <!-- Reviewers Section -->
+        <div class="card">
+          <div class="sec-head" style="flex-wrap:wrap;">
+            <h2 class="sec-title">Reviewers &amp; Printable Exams</h2>
+            <button id="newReviewerBtn" class="btn btn-violet btn-sm" type="button">+ New Reviewer</button>
+          </div>
+          <div id="reviewersGrid" class="item-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: FSRS Teaching Assistant Sidebar -->
+    <aside class="panel panel-pad repo-sidebar-right">
+      <div class="sec-head">
+        <h2 class="sec-title">FSRS Teaching Assistant</h2>
+        <span class="badge badge-violet">Memory</span>
+      </div>
+
+      <div class="stat-grid">
+        <div class="stat-box">
+          <div id="statDueCount" class="stat-val text-amber">0</div>
+          <div class="stat-lbl">Due Now</div>
+        </div>
+        <div class="stat-box">
+          <div id="statTrackedCount" class="stat-val">0</div>
+          <div class="stat-lbl">Tracked Qs</div>
+        </div>
+        <div class="stat-box">
+          <div id="statAccuracy" class="stat-val text-success">—</div>
+          <div class="stat-lbl">Mastery Acc.</div>
+        </div>
+        <div class="stat-box">
+          <div id="statRetireCount" class="stat-val text-violet">0</div>
+          <div class="stat-lbl">Ready to Retire</div>
+        </div>
+      </div>
+
+      <div style="margin-bottom:18px;">
+        <div class="row-between" style="margin-bottom:8px;">
+          <span class="field-label" style="margin:0;">Due Queue</span>
+        </div>
+        <div id="fsrsDueList" class="stack-list">
+          <p class="text-mute" style="font-size:0.82rem;">No due items yet.</p>
+        </div>
+      </div>
+
+      <div>
+        <div class="row-between" style="margin-bottom:8px;">
+          <span class="field-label" style="margin:0;">Study Schedule</span>
+          <button id="addScheduleBtn" class="btn btn-ghost btn-sm" type="button">+ Plan</button>
+        </div>
+        <div id="scheduleList" class="stack-list">
+          <p class="text-mute" style="font-size:0.82rem;">No scheduled reviews.</p>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Subject Modal -->
+  <div id="subjectModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="subjectModalTitle" class="modal-title">New Subject</h3>
+        <button class="icon-btn btn-sm" data-close-modal="subjectModal" type="button">Close</button>
+      </div>
+      <form id="subjectForm" style="display:flex;flex-direction:column;gap:12px;">
+        <div>
+          <label class="field-label" for="subjectTitleInput">Title</label>
+          <input id="subjectTitleInput" class="input-base" type="text" required maxlength="120" placeholder="e.g. Organic Chemistry II" />
+        </div>
+        <div>
+          <label class="field-label" for="subjectDescInput">Description</label>
+          <textarea id="subjectDescInput" class="input-base" maxlength="500" placeholder="Optional course notes or syllabus focus"></textarea>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+          <button class="btn btn-ghost" data-close-modal="subjectModal" type="button">Cancel</button>
+          <button class="btn btn-primary" type="submit">Save Subject</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Members Modal -->
+  <div id="membersModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 class="modal-title">Subject Members</h3>
+        <button class="icon-btn btn-sm" data-close-modal="membersModal" type="button">Close</button>
+      </div>
+      <form id="memberInviteForm" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
+        <input id="memberEmailInput" class="input-base" style="flex:1;min-width:180px;" type="text" placeholder="Username or email" required />
+        <select id="memberRoleSelect" class="input-base" style="width:120px;">
+          <option value="editor">Editor</option>
+          <option value="viewer">Viewer</option>
+          <option value="owner">Owner</option>
+        </select>
+        <button class="btn btn-primary btn-sm" type="submit">Invite / Update</button>
+      </form>
+      <div id="membersList" class="stack-list"></div>
+    </div>
+  </div>
+
+  <!-- Generic Create Modal (Topic / Quiz / Reviewer / Schedule) -->
+  <div id="quickCreateModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="quickCreateTitle" class="modal-title">Create</h3>
+        <button class="icon-btn btn-sm" data-close-modal="quickCreateModal" type="button">Close</button>
+      </div>
+      <form id="quickCreateForm" style="display:flex;flex-direction:column;gap:12px;">
+        <div>
+          <label id="quickCreateLabel1" class="field-label" for="quickCreateInput1">Title</label>
+          <input id="quickCreateInput1" class="input-base" type="text" required maxlength="200" />
+        </div>
+        <div id="quickCreateGroup2" class="hidden">
+          <label id="quickCreateLabel2" class="field-label" for="quickCreateInput2">Details</label>
+          <input id="quickCreateInput2" class="input-base" type="text" maxlength="500" />
+        </div>
+        <div id="quickCreateSelectGroup" class="hidden">
+          <label id="quickCreateSelectLabel" class="field-label" for="quickCreateSelect">Mode</label>
+          <select id="quickCreateSelect" class="input-base"></select>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+          <button class="btn btn-ghost" data-close-modal="quickCreateModal" type="button">Cancel</button>
+          <button class="btn btn-primary" type="submit">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="/js/pages/repo.js"></script>
+</body>
+</html>
