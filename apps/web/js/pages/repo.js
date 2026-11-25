@@ -595,14 +595,13 @@ function wireEvents() {
       if (error) return toast(error.message, 'error');
       toast('Subject updated', 'success');
     } else {
-      const { data, error } = await supabase
+      const newId = crypto.randomUUID();
+      const { error } = await supabase
         .from('subjects')
-        .insert({ owner_id: currentUser.id, title, description })
-        .select('id')
-        .single();
+        .insert({ id: newId, owner_id: currentUser.id, title, description });
       if (error) return toast(error.message, 'error');
-      activeSubjectId = data.id;
-      await logFeatureEvent('subject_created', data.id, { title });
+      activeSubjectId = newId;
+      await logFeatureEvent('subject_created', newId, { title });
       toast('Subject created', 'success');
     }
     closeModal('subjectModal');
