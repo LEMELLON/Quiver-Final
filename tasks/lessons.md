@@ -92,3 +92,8 @@
 - **Trigger:** The sample subject enrolled every user as viewer; `list_subject_members`, `subject_members_select`, and `profiles_select_comember` let viewers see co-members, so any user could list all emails.
 - **Rule:** Before mass-enrolling users into one row, re-check every policy/RPC that keys visibility on co-membership; restrict member enumeration for that row to owners/editors.
 - **Added:** 2026-11-25
+
+## Lesson: Client/server request shapes and BYOK routing must be contract-tested
+- **Trigger:** Maker AQG sent `query`/`apiKey`/optional `sourceId`, but `/api/aqg` read `topic`/`byok` and required a UUID `sourceId` (400). BYOK keys were also posted to the server's `AI_BASE_URL` regardless of the selected provider. Separately, the server `AI_API_KEY` got `{"error":"Request path cannot be relayed"}` from openrouter.ai for every model (key/account-level, not URL).
+- **Rule:** Never offer a UI option the endpoint can't serve (retrieval RPC is per-source). Resolve provider base URL from the explicit provider choice (`apps/web/api/_ai.js`), prefix provider host in 502 messages, and test handler validation with mocked supabase-js.
+- **Added:** 2026-11-25

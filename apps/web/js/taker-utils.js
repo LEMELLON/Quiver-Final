@@ -5,6 +5,12 @@ export function formatMmSs(ms) {
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 }
 
+// Short answers read as seconds ("4.2s"); a minute or more falls back to mm:ss.
+export function formatDuration(ms) {
+  const n = Number(ms) || 0;
+  return n < 60_000 ? `${(Math.floor(Math.max(0, n) / 100) / 10).toFixed(1)}s` : formatMmSs(n);
+}
+
 // rows: { idx, wrong, avg_time_ms|null }. Returns a new array; 'default' keeps quiz order.
 export function sortStats(rows, mode) {
   const out = [...rows];

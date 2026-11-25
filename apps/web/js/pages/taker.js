@@ -1,6 +1,6 @@
 import { getSupabase, requireAuth, logFeatureEvent } from '../supabase.js';
 import { esc, getParam, toast, formatRelative, renderNav } from '../ui.js';
-import { formatMmSs, sortStats, kahootPoints, originalIndex } from '../taker-utils.js';
+import { formatMmSs, formatDuration, sortStats, kahootPoints, originalIndex } from '../taker-utils.js';
 
 const KAHOOT_SHAPES = ['▲', '◆', '●', '■'];
 const EXAM_LEVELS = [
@@ -424,7 +424,7 @@ async function renderStats(sort = 'default') {
             .map(
               (r) => `<tr>
                 <td>${esc(r.text)}</td><td>${r.seen}</td><td>${r.correct}</td><td>${r.wrong}</td><td>${r.skipped}</td>
-                <td>${r.avg_time_ms == null ? '–' : formatMmSs(r.avg_time_ms)}</td>
+                <td>${r.avg_time_ms == null ? '–' : formatDuration(r.avg_time_ms)}</td>
                 <td>${result[r.last_result] || '–'}</td>
               </tr>`
             )
@@ -547,9 +547,9 @@ function renderHud(extraBadgesHtml = '') {
       </div>
       <button type="button" id="quitSessionBtn" class="btn btn-ghost btn-sm">Exit to Modes</button>
     </div>
-    <div class="progress-track">
+    ${state.mode === 'kahoot_solo' ? '' : `<div class="progress-track">
       <div class="progress-fill" style="width: ${pct}%;"></div>
-    </div>`;
+    </div>`}`;
 }
 
 function bindQuitButton() {
@@ -1033,22 +1033,13 @@ async function finishQuizSession() {
   stopTimer();
   const elapsedSeconds = Math.max(0, Math.round((Date.now() - state.startedAtMs) / 1000));
 
-  let summary = null;
-  const { data, error } = await state.supabase.rpc('finish_session', { p_session_id: state.sessionId });
-  if (error) {
-    toast(error.message || 'Could not finalize session.', 'error');
-  } else {
-    summary = data;
-  }
+  const { error } = await state.supabase.rpc('finish_session', { p_session_id: state.sessionId });
+  if (error) toast(error.message || 'Could not finalize session.', 'error');
 
+  // One definition for the whole screen: correct / presented (skips count as not correct).
   const total = state.results.length;
-  const correct = summary?.score ?? state.results.filter((r) => r.is_correct).length;
-  const accuracyPct =
-    summary?.accuracy != null
-      ? Math.round(Number(summary.accuracy) * 100)
-      : total > 0
-      ? Math.round((correct / total) * 100)
-      : 0;
+  const correct = state.results.filter((r) => r.is_correct).length;
+  const accuracyPct = total > 0 ? Math.round((correct / total) * 100) : 0;
 
   logFeatureEvent('quiz_session_completed', state.quiz.subject_id, {
     quiz_id: state.quizId,
