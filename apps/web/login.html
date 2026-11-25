@@ -3,10 +3,11 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Log In — Quiver</title>
+  <title>Log In — Quiver Studio</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%233366ff'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='700' font-size='18'>Q</text></svg>" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/theme.css" />
   <link rel="stylesheet" href="/css/components.css" />
   <style>
@@ -16,21 +17,24 @@
       align-items: center;
       justify-content: center;
       padding: 24px 16px;
+      background:
+        radial-gradient(ellipse 60% 45% at 50% 0%, rgba(51, 102, 255, 0.12), transparent 70%),
+        #16181c;
     }
     .auth-card {
       width: 100%;
       max-width: 420px;
-      background: var(--panel);
-      border: 1px solid var(--edge);
-      border-radius: var(--radius-lg);
+      background: #1c1e24;
+      border: 1px solid #262932;
+      border-radius: 14px;
       padding: 32px 28px;
       box-shadow: var(--shadow-lg);
     }
     .auth-head {
       display: flex;
       align-items: center;
-      gap: 10px;
-      margin-bottom: 18px;
+      gap: 12px;
+      margin-bottom: 20px;
     }
     .auth-form {
       display: flex;
@@ -38,22 +42,31 @@
       gap: 14px;
     }
     .auth-error {
-      background: rgba(239, 87, 101, 0.12);
-      border: 1px solid rgba(239, 87, 101, 0.4);
-      color: #fda4af;
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.38);
+      color: #fca5a5;
       padding: 10px 12px;
-      border-radius: var(--radius-sm);
+      border-radius: 8px;
       font-size: 0.85rem;
     }
     .auth-foot {
-      margin-top: 18px;
+      margin-top: 20px;
       padding-top: 16px;
-      border-top: 1px solid var(--edge);
+      border-top: 1px solid #262932;
       display: flex;
       justify-content: space-between;
       align-items: center;
       font-size: 0.85rem;
-      color: var(--mute);
+      color: var(--text-secondary);
+    }
+    .auth-link {
+      color: var(--accent);
+      font-weight: 600;
+      font-size: 0.85rem;
+    }
+    .auth-link:hover {
+      color: var(--accent-hover);
+      text-decoration: underline;
     }
   </style>
 </head>
@@ -63,7 +76,7 @@
       <div class="auth-head">
         <a href="/index.html" class="q-logo" aria-label="Quiver Home">Q</a>
         <div>
-          <h1 style="margin:0;font-size:1.25rem;">Log in to Quiver</h1>
+          <h1 style="margin:0;font-size:1.25rem;font-weight:700;letter-spacing:-0.01em;">Log in to Quiver</h1>
           <p class="text-mute" style="margin:2px 0 0;font-size:0.84rem;">Use your username or email</p>
         </div>
       </div>
@@ -78,12 +91,12 @@
           <label class="field-label" for="authPassword">Password</label>
           <input id="authPassword" class="input-base" type="password" autocomplete="current-password" placeholder="Enter your password" required />
         </div>
-        <button id="authSubmitBtn" class="btn btn-primary" type="submit" style="width:100%;margin-top:4px;">Log In</button>
+        <button id="authSubmitBtn" class="btn btn-primary" type="submit" style="width:100%;margin-top:4px;padding:10px 16px;">Log In</button>
       </form>
 
       <div class="auth-foot">
         <span>New to Quiver?</span>
-        <a class="text-amber font-mono" style="font-size:0.78rem;" href="/signup.html">Create account &rarr;</a>
+        <a class="auth-link" href="/signup.html">Create account &rarr;</a>
       </div>
     </section>
   </main>

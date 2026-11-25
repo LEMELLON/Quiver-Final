@@ -4,39 +4,57 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Platform Management — Quiver Admin DW</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%233366ff'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='700' font-size='18'>Q</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/admin.css" />
 </head>
 <body>
-  <header id="admin-nav" class="admin-nav"></header>
+  <div class="admin-shell">
+    <aside id="adminSidebar" class="admin-sidebar" aria-label="Admin Sidebar"></aside>
+    <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
 
-  <main class="admin-main">
-    <div class="page-header">
-      <div>
-        <h1 class="page-title">Operational Control Plane</h1>
-        <p class="page-subtitle">Manage Project 1 users, subjects, quizzes, and inspect Project 2 admin audit logs</p>
-      </div>
-      <div id="role-notice" class="card-meta"></div>
+    <div class="admin-workspace">
+      <header class="mobile-topbar">
+        <button id="mobile-nav-toggle" type="button" class="sidebar-collapse-btn" aria-label="Open menu"></button>
+        <span style="font-weight:700;font-size:14px;">Quiver Admin DW</span>
+        <span style="width:28px;"></span>
+      </header>
+
+      <main class="admin-main">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Operational Control Plane</h1>
+            <p class="page-subtitle">Manage Project 1 users, subjects, quizzes, and inspect Project 2 admin audit logs</p>
+          </div>
+          <div id="role-notice" class="card-meta"></div>
+        </div>
+
+        <section class="card">
+          <div class="toolbar" style="margin-bottom:16px;">
+            <div class="tabs" id="manage-tabs">
+              <button type="button" class="tab-btn active" data-tab="users">Users</button>
+              <button type="button" class="tab-btn" data-tab="subjects">Subjects</button>
+              <button type="button" class="tab-btn" data-tab="quizzes">Quizzes</button>
+              <button type="button" class="tab-btn" data-tab="audit">Audit Logs</button>
+            </div>
+            <div class="search-box">
+              <input id="search-input" class="input" type="search" placeholder="Filter current view..." />
+              <button id="refresh-btn" type="button" class="btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                <span>Refresh</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="table-container" class="table-wrap">
+            <div class="empty-state">Loading...</div>
+          </div>
+        </section>
+      </main>
     </div>
-
-    <section class="card">
-      <div class="toolbar" style="margin-bottom:16px;">
-        <div class="tabs" id="manage-tabs">
-          <button type="button" class="tab-btn active" data-tab="users">Users</button>
-          <button type="button" class="tab-btn" data-tab="subjects">Subjects</button>
-          <button type="button" class="tab-btn" data-tab="quizzes">Quizzes</button>
-          <button type="button" class="tab-btn" data-tab="audit">Audit Logs</button>
-        </div>
-        <div class="search-box">
-          <input id="search-input" class="input" type="search" placeholder="Filter current view..." />
-          <button id="refresh-btn" type="button" class="btn">Refresh</button>
-        </div>
-      </div>
-
-      <div id="table-container" class="table-wrap">
-        <div class="empty-state">Loading...</div>
-      </div>
-    </section>
-  </main>
+  </div>
 
   <div id="confirm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card">

@@ -1,9 +1,9 @@
-/* Quiver Multi-Pane Quiz Maker Studio (FF1 + FF6) */
+/* Quiver Multi-Pane Quiz Maker Studio — Roblox Studio × Linear Dark Studio */
 
 html, body {
   height: 100%;
-  background: var(--void);
-  color: var(--ink);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
 }
 
 .maker-body {
@@ -11,15 +11,15 @@ html, body {
   flex-direction: column;
   height: 100vh;
   overflow: hidden;
+  background: var(--bg-canvas);
 }
 
 /* Top Bar */
 .maker-topbar {
-  height: 56px;
+  height: var(--topbar-h);
   flex-shrink: 0;
-  background: rgba(18, 24, 33, 0.96);
-  backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--edge);
+  background: var(--bg-sidebar);
+  border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -43,12 +43,10 @@ html, body {
 }
 
 .maker-eyebrow {
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--mute);
-  line-height: 1;
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  line-height: 1.1;
 }
 
 .maker-title-input {
@@ -57,49 +55,53 @@ html, body {
   border-radius: var(--radius-sm);
   padding: 2px 6px;
   margin-left: -6px;
-  margin-top: 2px;
-  font-size: 0.95rem;
+  margin-top: 1px;
+  font-size: 0.94rem;
   font-weight: 600;
-  color: var(--ink);
+  color: var(--text-primary);
   width: 240px;
   max-width: 34vw;
   text-overflow: ellipsis;
+  transition: border-color 0.14s, background 0.14s;
 }
 
 .maker-title-input:hover {
-  border-color: var(--edge);
+  border-color: var(--border);
 }
 
 .maker-title-input:focus {
   outline: none;
-  background: var(--input-bg);
-  border-color: var(--amber);
+  background: var(--bg-input);
+  border-color: var(--accent);
 }
 
 .save-pill {
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  padding: 4px 9px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 4px 10px;
   border-radius: 999px;
-  border: 1px solid var(--edge);
-  background: var(--input-bg);
-  color: var(--mute);
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+  color: var(--text-secondary);
   white-space: nowrap;
 }
 
 .save-pill.saving {
-  color: var(--amber);
-  border-color: rgba(245, 185, 66, 0.45);
+  color: #fbbf24;
+  border-color: rgba(245, 158, 11, 0.4);
+  background: rgba(245, 158, 11, 0.1);
 }
 
 .save-pill.saved {
-  color: #6ee7b7;
+  color: #86efac;
   border-color: rgba(34, 197, 94, 0.4);
+  background: rgba(34, 197, 94, 0.1);
 }
 
 .save-pill.error {
-  color: #fda4af;
-  border-color: rgba(239, 87, 101, 0.45);
+  color: #fca5a5;
+  border-color: rgba(239, 68, 68, 0.45);
+  background: rgba(239, 68, 68, 0.12);
 }
 
 /* 4-Column Resizable Studio Grid */
@@ -108,7 +110,7 @@ html, body {
   min-height: 0;
   display: grid;
   grid-template-columns:
-    var(--source-w, 220px)
+    var(--source-w, 224px)
     6px
     var(--pane1-w, minmax(340px, 1.15fr))
     6px
@@ -118,15 +120,16 @@ html, body {
   gap: 0;
   padding: 10px 12px;
   overflow: hidden;
+  background: var(--bg-canvas);
 }
 
 .maker-layout.source-collapsed {
-  --source-w: 78px;
+  --source-w: 74px;
 }
 
 .studio-pane {
-  background: var(--panel);
-  border: 1px solid var(--edge);
+  background: var(--bg-sidebar);
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
   display: flex;
   flex-direction: column;
@@ -137,21 +140,19 @@ html, body {
 
 .pane-header {
   flex-shrink: 0;
-  border-bottom: 1px solid var(--edge);
-  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  padding: 10px 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  background: rgba(15, 21, 29, 0.55);
+  background: rgba(28, 30, 36, 0.55);
 }
 
 .pane-title {
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--mute);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-primary);
   margin: 0;
   white-space: nowrap;
   overflow: hidden;
@@ -162,7 +163,7 @@ html, body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 12px;
+  padding: 14px;
 }
 
 /* Resize Dividers */
@@ -182,13 +183,13 @@ html, body {
   width: 2px;
   height: 36px;
   border-radius: 2px;
-  background: var(--edge);
+  background: var(--border);
   transition: background 0.15s, height 0.15s;
 }
 
 .pane-divider:hover::after,
 .pane-divider.dragging::after {
-  background: var(--amber);
+  background: var(--accent);
   height: 72px;
 }
 
@@ -202,42 +203,48 @@ html, body {
 .source-item {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 8px;
-  border-radius: var(--radius-sm);
-  background: var(--input-bg);
-  border: 1px solid var(--edge);
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
   cursor: pointer;
   text-align: left;
   width: 100%;
-  transition: border-color 0.15s, background 0.15s;
+  transition: border-color 0.14s, background 0.14s;
 }
 
 .source-item:hover {
-  border-color: var(--edge-bright);
-  background: var(--card-hover);
+  border-color: var(--border-hover);
+  background: var(--bg-card-hover);
 }
 
 .source-item.active {
-  border-color: var(--amber);
-  background: rgba(245, 185, 66, 0.08);
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .source-badge-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-sm);
-  background: var(--card);
-  border: 1px solid var(--edge);
+  width: 34px;
+  height: 34px;
+  border-radius: 7px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: center;
   font-family: var(--font-mono);
   font-size: 0.65rem;
   font-weight: 700;
-  color: var(--amber);
+  color: var(--accent);
   flex-shrink: 0;
   text-transform: uppercase;
+}
+
+.source-item.active .source-badge-icon {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
 }
 
 .source-item-meta {
@@ -256,18 +263,17 @@ html, body {
 }
 
 .source-item-name {
-  font-size: 0.8rem;
+  font-size: 0.82rem;
   font-weight: 500;
-  color: var(--ink);
+  color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .source-item-sub {
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
-  color: var(--mute);
+  font-size: 0.7rem;
+  color: var(--text-muted);
   margin-top: 2px;
 }
 
@@ -277,31 +283,37 @@ html, body {
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--edge);
-  background: var(--input-bg);
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-input);
 }
 
 .section-chip {
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  padding: 4px 9px;
+  font-size: 0.74rem;
+  font-weight: 500;
+  padding: 4px 10px;
   border-radius: 999px;
-  border: 1px solid var(--edge);
-  background: var(--card);
-  color: var(--mute);
-  transition: border-color 0.15s, color 0.15s;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  transition: border-color 0.14s, color 0.14s, background 0.14s;
+}
+
+.section-chip:hover {
+  border-color: var(--border-hover);
+  color: var(--text-primary);
 }
 
 .section-chip.active {
-  border-color: var(--violet);
-  color: #ddd6fe;
-  background: rgba(139, 123, 240, 0.16);
+  border-color: var(--accent);
+  color: #fff;
+  background: var(--accent);
+  font-weight: 600;
 }
 
 .question-nav-wrap {
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--edge);
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -310,50 +322,55 @@ html, body {
 .question-nav-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 6px;
 }
 
 .q-chip {
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  font-weight: 700;
-  padding: 4px 8px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--edge);
-  background: var(--input-bg);
-  color: var(--mute);
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 5px 9px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+  color: var(--text-secondary);
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
+  transition: border-color 0.14s, color 0.14s, background 0.14s;
 }
 
 .q-chip:hover {
-  border-color: var(--edge-bright);
-  color: var(--ink);
+  border-color: var(--border-hover);
+  color: var(--text-primary);
+  background: var(--bg-card-hover);
 }
 
 .q-chip.active {
-  border-color: var(--amber);
-  background: rgba(245, 185, 66, 0.14);
-  color: var(--amber);
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
 }
 
 .q-chip .q-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--mute);
+  background: var(--text-muted);
+}
+
+.q-chip.active .q-dot {
+  background: #fff;
 }
 
 .q-chip.verified .q-dot { background: var(--success); }
 .q-chip.unverified .q-dot { background: var(--danger); }
 
 .editor-card {
-  background: var(--card);
-  border: 1px solid var(--edge);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  padding: 14px;
-  margin-bottom: 12px;
+  padding: 16px;
+  margin-bottom: 14px;
 }
 
 .editor-grid-2 {
@@ -377,7 +394,7 @@ html, body {
 
 .choice-row input[type="radio"],
 .choice-row input[type="checkbox"] {
-  accent-color: var(--amber);
+  accent-color: var(--accent);
   width: 16px;
   height: 16px;
   cursor: pointer;
@@ -385,7 +402,7 @@ html, body {
 }
 
 .snippet-slot {
-  border-left: 3px solid var(--edge);
+  border-left: 3px solid var(--border);
   padding-left: 10px;
   margin-bottom: 10px;
 }
@@ -398,7 +415,7 @@ html, body {
 .doc-text-container {
   font-size: 0.92rem;
   line-height: 1.7;
-  color: var(--ink);
+  color: var(--text-primary);
   user-select: text;
   white-space: pre-wrap;
   word-break: break-word;
@@ -407,9 +424,10 @@ html, body {
 .doc-text-container h1,
 .doc-text-container h2,
 .doc-text-container h3 {
-  color: var(--amber);
+  color: var(--text-primary);
   margin: 0.8em 0 0.35em;
   line-height: 1.3;
+  font-weight: 700;
 }
 
 .doc-text-container p {
@@ -427,33 +445,38 @@ html, body {
 .page-input-num {
   width: 52px;
   text-align: center;
-  background: var(--input-bg);
-  border: 1px solid var(--edge);
-  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 6px;
   padding: 4px 6px;
   font-family: var(--font-mono);
-  font-size: 0.78rem;
-  color: var(--ink);
+  font-size: 0.76rem;
+  color: var(--text-primary);
+}
+
+.page-input-num:focus {
+  outline: none;
+  border-color: var(--accent);
 }
 
 .sync-beacon {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  color: var(--amber);
-  background: rgba(245, 185, 66, 0.1);
-  border: 1px solid rgba(245, 185, 66, 0.35);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #93c5fd;
+  background: var(--accent-soft);
+  border: 1px solid rgba(51, 102, 255, 0.35);
   border-radius: 999px;
-  padding: 3px 9px;
+  padding: 3px 10px;
 }
 
 .sync-beacon-dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--amber);
+  background: var(--accent);
   animation: beaconPulse 1.6s ease-in-out infinite;
 }
 
@@ -464,23 +487,23 @@ html, body {
 
 .pane3-qnav {
   flex-shrink: 0;
-  border-bottom: 1px solid var(--edge);
-  padding: 7px 12px;
+  border-bottom: 1px solid var(--border);
+  padding: 8px 14px;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  background: rgba(15, 21, 29, 0.4);
+  background: var(--bg-input);
 }
 
 .visual-viewport {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 16px;
+  padding: 18px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  background: #090d12;
+  background: #0e1014;
 }
 
 /* PDF Stage & TextLayer */
@@ -516,7 +539,7 @@ html, body {
 }
 
 .pdf-text-layer ::selection {
-  background: rgba(245, 185, 66, 0.45);
+  background: rgba(51, 102, 255, 0.45);
 }
 
 .pdf-highlight-layer {
@@ -533,10 +556,10 @@ html, body {
   cursor: pointer;
 }
 
-.pdf-hl-box.hl-source { background: rgba(245, 185, 66, 0.34); border-bottom: 2px solid var(--amber); }
-.pdf-hl-box.hl-question { background: rgba(139, 123, 240, 0.34); border-bottom: 2px solid var(--violet); }
-.pdf-hl-box.hl-answer { background: rgba(34, 197, 94, 0.3); border-bottom: 2px solid var(--success); }
-.pdf-hl-box.hl-standalone { background: rgba(34, 211, 238, 0.28); border-bottom: 2px solid var(--cyan); }
+.pdf-hl-box.hl-source { background: rgba(245, 158, 11, 0.32); border-bottom: 2px solid var(--amber); }
+.pdf-hl-box.hl-question { background: rgba(124, 92, 255, 0.32); border-bottom: 2px solid var(--violet); }
+.pdf-hl-box.hl-answer { background: rgba(34, 197, 94, 0.28); border-bottom: 2px solid var(--success); }
+.pdf-hl-box.hl-standalone { background: rgba(6, 182, 212, 0.28); border-bottom: 2px solid var(--cyan); }
 
 /* PPTX 16:9 Stage */
 .pptx-stage-wrap {
@@ -602,17 +625,17 @@ html, body {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 5px;
-  background: var(--panel);
-  border: 1px solid var(--edge-bright);
+  gap: 6px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-hover);
   border-radius: var(--radius-md);
-  padding: 6px;
+  padding: 6px 8px;
   box-shadow: var(--shadow-lg);
 }
 
 .selection-toolbar .btn {
-  padding: 5px 9px;
-  font-size: 0.68rem;
+  padding: 5px 10px;
+  font-size: 0.74rem;
 }
 
 /* Responsive fallback on narrow screens */

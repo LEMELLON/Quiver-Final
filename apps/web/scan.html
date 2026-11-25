@@ -3,99 +3,108 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#111214" />
   <title>Quiver — QR Exam Scanner &amp; OMR Grader</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%233366ff'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='700' font-size='18'>Q</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/theme.css" />
   <link rel="stylesheet" href="/css/components.css" />
   <link rel="stylesheet" href="/css/reviewer.css" />
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
 </head>
 <body>
-  <header id="appNav"></header>
-
-  <main class="container">
-    <div class="picker-header">
-      <div>
-        <h1 class="picker-title">QR Exam Scanner &amp; OMR Grader</h1>
-        <p class="text-mute" style="margin: 0;">Scan a printed Quiver exam QR code, verify its integrity hash, and grade OMR bubble responses.</p>
-      </div>
-      <a class="btn btn-ghost" href="/reviewer.html">Back to Reviewer Studio</a>
-    </div>
-
-    <div class="scan-layout">
-      <!-- Left: 3 QR Input Modes -->
-      <section class="card" style="display: flex; flex-direction: column; gap: 16px;">
-        <h2 style="margin: 0; font-size: 1rem;">1. Scan or Load Exam</h2>
-
-        <!-- Live Camera -->
-        <div>
-          <div class="scan-video-box">
-            <video id="scanVideo" playsinline muted class="hidden"></video>
-            <div id="scanReticle" class="scan-reticle hidden"></div>
-            <span id="scanCamPlaceholder" class="text-mute" style="font-size: 0.85rem; padding: 16px; text-align: center;">
-              Camera inactive. Click Start Camera to scan a printed QR code.
-            </span>
+  <div class="studio-shell">
+    <aside id="appSidebar"></aside>
+    <div class="studio-main">
+      <header id="appTopbar"></header>
+      <main class="studio-content">
+        <div class="picker-header">
+          <div>
+            <h1 class="picker-title">QR Exam Scanner &amp; OMR Grader</h1>
+            <p class="text-mute" style="margin: 0;">Scan a printed Quiver exam QR code, verify its integrity hash, and grade OMR bubble responses.</p>
           </div>
-          <canvas id="scanCanvas" class="hidden"></canvas>
-          <div style="display: flex; gap: 8px; margin-top: 10px;">
-            <button id="startCamBtn" type="button" class="btn btn-primary btn-sm">Start Camera</button>
-            <button id="stopCamBtn" type="button" class="btn btn-ghost btn-sm" disabled>Stop Camera</button>
-          </div>
+          <a class="btn btn-ghost" href="/reviewer.html">Back to Reviewer Studio</a>
         </div>
 
-        <hr style="border: 0; border-top: 1px solid var(--edge); margin: 0;" />
+        <div class="scan-layout">
+          <!-- Left: 3 QR Input Modes -->
+          <section class="card" style="display: flex; flex-direction: column; gap: 16px;">
+            <h2 style="margin: 0; font-size: 1rem;">1. Scan or Load Exam</h2>
 
-        <!-- Upload QR Image -->
-        <div>
-          <label class="field-label" for="qrImageInput">Upload QR Image</label>
-          <input id="qrImageInput" class="input-base" type="file" accept="image/*" />
-        </div>
-
-        <hr style="border: 0; border-top: 1px solid var(--edge); margin: 0;" />
-
-        <!-- Manual Exam ID or QR JSON -->
-        <form id="manualExamForm" style="display: flex; flex-direction: column; gap: 8px;">
-          <label class="field-label" for="manualExamInput">Manual Exam ID or QR JSON</label>
-          <textarea id="manualExamInput" class="input-base" rows="2" placeholder='Paste Exam UUID or {"e":"...","h":"..."}'></textarea>
-          <button type="submit" class="btn">Load Exam</button>
-        </form>
-      </section>
-
-      <!-- Right: Exam Verification & Interactive OMR Bubble Grader -->
-      <section class="card">
-        <div id="graderEmpty" class="text-mute">
-          Scan a QR code, upload a QR image, or enter an Exam ID to load the interactive OMR bubble grader.
-        </div>
-
-        <div id="graderPanel" class="hidden">
-          <div id="examWarningBanner" class="scan-warning-banner hidden"></div>
-
-          <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px;">
+            <!-- Live Camera -->
             <div>
-              <h2 id="examTitleDisplay" style="margin: 0 0 4px; font-size: 1.2rem;">Exam</h2>
-              <div class="font-mono text-mute" style="font-size: 0.76rem;">
-                Exam ID: <span id="examIdDisplay"></span> &bull; Hash: <span id="examHashDisplay"></span>
+              <div class="scan-video-box">
+                <video id="scanVideo" playsinline muted class="hidden"></video>
+                <div id="scanReticle" class="scan-reticle hidden"></div>
+                <span id="scanCamPlaceholder" class="text-mute" style="font-size: 0.85rem; padding: 16px; text-align: center;">
+                  Camera inactive. Click Start Camera to scan a printed QR code.
+                </span>
+              </div>
+              <canvas id="scanCanvas" class="hidden"></canvas>
+              <div style="display: flex; gap: 8px; margin-top: 10px;">
+                <button id="startCamBtn" type="button" class="btn btn-primary btn-sm">Start Camera</button>
+                <button id="stopCamBtn" type="button" class="btn btn-ghost btn-sm" disabled>Stop Camera</button>
               </div>
             </div>
-            <span id="examStatusBadge" class="badge badge-success">Verified</span>
-          </div>
 
-          <div id="graderSummaryBar" class="grader-summary-bar hidden">
+            <hr style="border: 0; border-top: 1px solid var(--border); margin: 0;" />
+
+            <!-- Upload QR Image -->
             <div>
-              <div class="field-label" style="margin-bottom: 2px;">QR Exam Result</div>
-              <div id="graderScoreText" style="font-size: 1.3rem; font-weight: 700;"></div>
+              <label class="field-label" for="qrImageInput">Upload QR Image</label>
+              <input id="qrImageInput" class="input-base" type="file" accept="image/*" />
             </div>
-            <span id="graderAccuracyBadge" class="badge badge-amber"></span>
-          </div>
 
-          <div id="omrGraderList" style="display: flex; flex-direction: column; gap: 12px;"></div>
+            <hr style="border: 0; border-top: 1px solid var(--border); margin: 0;" />
 
-          <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px;">
-            <button id="submitGradeBtn" type="button" class="btn btn-primary">Submit &amp; Grade Exam</button>
-          </div>
+            <!-- Manual Exam ID or QR JSON -->
+            <form id="manualExamForm" style="display: flex; flex-direction: column; gap: 8px;">
+              <label class="field-label" for="manualExamInput">Manual Exam ID or QR JSON</label>
+              <textarea id="manualExamInput" class="input-base" rows="2" placeholder='Paste Exam UUID or {"e":"...","h":"..."}'></textarea>
+              <button type="submit" class="btn">Load Exam</button>
+            </form>
+          </section>
+
+          <!-- Right: Exam Verification & Interactive OMR Bubble Grader -->
+          <section class="card">
+            <div id="graderEmpty" class="text-mute">
+              Scan a QR code, upload a QR image, or enter an Exam ID to load the interactive OMR bubble grader.
+            </div>
+
+            <div id="graderPanel" class="hidden">
+              <div id="examWarningBanner" class="scan-warning-banner hidden"></div>
+
+              <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px;">
+                <div>
+                  <h2 id="examTitleDisplay" style="margin: 0 0 4px; font-size: 1.2rem;">Exam</h2>
+                  <div class="font-mono text-mute" style="font-size: 0.76rem;">
+                    Exam ID: <span id="examIdDisplay"></span> &bull; Hash: <span id="examHashDisplay"></span>
+                  </div>
+                </div>
+                <span id="examStatusBadge" class="badge badge-success">Verified</span>
+              </div>
+
+              <div id="graderSummaryBar" class="grader-summary-bar hidden">
+                <div>
+                  <div class="field-label" style="margin-bottom: 2px;">QR Exam Result</div>
+                  <div id="graderScoreText" style="font-size: 1.3rem; font-weight: 700;"></div>
+                </div>
+                <span id="graderAccuracyBadge" class="badge badge-amber"></span>
+              </div>
+
+              <div id="omrGraderList" style="display: flex; flex-direction: column; gap: 12px;"></div>
+
+              <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px;">
+                <button id="submitGradeBtn" type="button" class="btn btn-primary">Submit &amp; Grade Exam</button>
+              </div>
+            </div>
+          </section>
         </div>
-      </section>
+      </main>
     </div>
-  </main>
+  </div>
 
   <script type="module" src="/js/pages/scan.js"></script>
 </body>
