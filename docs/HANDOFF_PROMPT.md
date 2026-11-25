@@ -67,7 +67,7 @@ Execute Milestone 3:
 
 ---
 
-## Milestone 4: FF4 Multi-Mode Quiz Taker (Normal, Tiered, Live Kahoot, Flashcards) & FF2 TA
+## Milestone 4: FF4 Multi-Mode Quiz Taker (Normal, Tiered, Kahoot Solo, Flashcards) & FF2 TA
 ```text
 Load skills: writing-plans, executing-plans, ui-design, agent-browser.
 
@@ -75,7 +75,7 @@ Execute Milestone 4:
 1. Build /taker/[quizId] mode hub in apps/web:
    - Normal Quiz (sectioned chronological quiz, review before submit, source-highlighted explanations).
    - Tiered Mastery Mode (Tier 1 -> 2 -> 3 & Exam Levels 1 -> 4).
-   - Kahoot Solo & Live Multiplayer (/live/[pin] Host Lobby + Player Controller via Supabase Realtime live_sessions/live_participants, speed + streak scoring).
+   - Kahoot Solo (adjustable 5-60 s timer, default 20; points = 500 + 500 x speed). Live multiplayer (/live/[pin], Realtime, streak scoring) was removed in M7.
    - 3D Flashcards (active recall).
    - Wire all graded modes to public.grade_attempt() RPC (server-side grading + FSRS mastery update).
    - Support formatVersion: 2 JSON import/export compatibility.

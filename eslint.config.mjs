@@ -1,15 +1,16 @@
-import nextVitals from "eslint-config-next/core-web-vitals";
-import nextTs from "eslint-config-next/typescript";
+import js from "@eslint/js";
+import globals from "globals";
+import tseslint from "typescript-eslint";
 
 // Invariant: apps/web talks only to Project 1, apps/admin only to Project 2
 const forbid = (path) => ({ "no-restricted-imports": ["error", { paths: [{ name: path, message: "Cross-project DB access is forbidden (CLAUDE.md §4.2)." }] }] });
 
-const config = [
-  ...nextVitals,
-  ...nextTs,
-  { settings: { next: { rootDir: ["apps/web/", "apps/admin/"] } } },
+export default [
+  { ignores: ["**/node_modules/**", "**/.turbo/**", "**/.vercel/**", "packages/db/src/*.types.ts", "packages/doc-ingest/reference/**", "apps/*/vendor/**"] },
+  js.configs.recommended,
+  ...tseslint.configs.recommended,
+  { files: ["apps/*/js/**/*.js"], languageOptions: { sourceType: "module", globals: globals.browser } },
+  { files: ["apps/*/api/**/*.js", "packages/**", "supabase/**"], languageOptions: { globals: { ...globals.node, ...globals.browser } } },
   { files: ["apps/web/**"], rules: forbid("@quiver/db/warehouse") },
   { files: ["apps/admin/**"], rules: forbid("@quiver/db/operational") },
-  { ignores: ["**/.next/**", "**/node_modules/**", "**/next-env.d.ts", "packages/db/src/*.types.ts", "apps/web/public/pdf/**", "apps/web/public/ocr/**"] },
 ];
-export default config;

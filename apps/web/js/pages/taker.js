@@ -1,8 +1,15 @@
 import { getSupabase, requireAuth, logFeatureEvent } from '../supabase.js';
 import { esc, getParam, toast, formatRelative, renderNav } from '../ui.js';
+import { formatMmSs, sortStats, kahootPoints, originalIndex } from '../taker-utils.js';
 
 const KAHOOT_SHAPES = ['▲', '◆', '●', '■'];
-const KAHOOT_TIME_S = 20;
+const EXAM_LEVELS = [
+  { n: 1, name: 'L1 Practice', desc: 'Answer shown first. Does not affect mastery.' },
+  { n: 2, name: 'L2 Shuffled choices', desc: 'Answer choices are shuffled.' },
+  { n: 3, name: 'L3 Shuffled questions', desc: 'Questions and choices are both shuffled.' },
+  { n: 4, name: 'L4 Rephrased', desc: 'Shuffled, with rephrased question wording.' },
+];
+const SUGGEST_WHY = 'Based on your past accuracy on these lessons.';
 
 const state = {
   user: null,
@@ -14,6 +21,9 @@ const state = {
   mode: null, // 'normal' | 'kahoot_solo' | 'flashcard' | 'tiered'
   sessionId: null,
   examLevel: null,
+  selectedSections: new Set(),
+  kahootSeconds: 20,
+  config: null, // { mode, level } of the last started session, for Retry
   queue: [],
   index: 0,
   results: [],
@@ -21,10 +31,7 @@ const state = {
   questionStartedAtMs: 0,
   // Kahoot solo state
   kahootScore: 0,
-  streak: 0,
-  maxStreak: 0,
   timerInterval: null,
-  secondsLeft: KAHOOT_TIME_S,
   // Question interaction state
   answered: false,
   selectedIndex: null,
@@ -32,8 +39,6 @@ const state = {
   revealed: null,
   isFlipped: false,
   // Tiered mastery tracking
-  tieredAllDone: false,
-  tierTransitionFrom: null,
 };
 
 const app = () => document.getElementById('takerApp');
@@ -52,6 +57,27 @@ function getTierCounts(questions) {
     counts[t] = (counts[t] || 0) + 1;
   }
   return counts;
+}
+
+function sectionCount(sectionId) {
+  return state.questions.filter((q) => q.section_id === sectionId).length;
+}
+
+// null = whole quiz (no sections, or every playable lesson selected; also keeps unsectioned questions).
+function sectionArg() {
+  const playable = state.sections.filter((s) => sectionCount(s.id) > 0);
+  if (!playable.length || state.selectedSections.size === playable.length) return null;
+  return [...state.selectedSections];
+}
+
+function selectedQuestions() {
+  const ids = sectionArg();
+  return ids ? state.questions.filter((q) => ids.includes(q.section_id)) : state.questions;
+}
+
+function isKahootEligible(q) {
+  const n = q.variant?.choices?.length ?? 0;
+  return ['mcq', 'true_false', 'situational'].includes(q.variant?.variant_type) && n >= 2 && n <= 4;
 }
 
 function getSectionTitle(sectionId) {
@@ -97,9 +123,9 @@ async function renderQuizPicker() {
     app().innerHTML = `
       <div class="card">
         <h2 class="taker-title">No Quizzes Yet</h2>
-        <p class="taker-subtitle">Create or import a quiz in the Quiz Maker or Repository first.</p>
+        <p class="taker-subtitle">Create a quiz inside a subject first.</p>
         <div style="margin-top: 16px;">
-          <a class="btn btn-primary" href="/maker.html">Go to Quiz Maker</a>
+          <a class="btn btn-primary" href="/repo.html">Create a quiz inside a subject</a>
         </div>
       </div>`;
     return;
@@ -111,7 +137,6 @@ async function renderQuizPicker() {
         <h1 class="taker-title">Quiz Taker</h1>
         <p class="taker-subtitle">Pick a quiz to launch Normal Exam, Kahoot Solo, Flashcards (FSRS), or Tiered Mastery.</p>
       </div>
-      <a class="btn btn-ghost" href="/live.html">Join / Host Live Kahoot</a>
     </div>
     <div class="quiz-picker-grid">
       ${quizzes
@@ -128,7 +153,6 @@ async function renderQuizPicker() {
             </div>
             <div class="quiz-pick-actions">
               <a class="btn btn-primary btn-sm" href="/taker.html?quizId=${encodeURIComponent(q.id)}">Choose Mode</a>
-              <a class="btn btn-violet btn-sm" href="/live.html?hostQuizId=${encodeURIComponent(q.id)}">Host Live</a>
             </div>
           </article>`
         )
@@ -155,6 +179,7 @@ async function loadQuizAndShowHub(quizId) {
   state.quiz = data.quiz;
   state.sections = Array.isArray(data.sections) ? data.sections : [];
   state.questions = Array.isArray(data.questions) ? data.questions : [];
+  state.selectedSections = new Set(state.sections.filter((s) => sectionCount(s.id) > 0).map((s) => s.id));
 
   renderModeHub();
 }
@@ -162,13 +187,26 @@ async function loadQuizAndShowHub(quizId) {
 function renderModeHub() {
   stopTimer();
   const tiers = getTierCounts(state.questions);
-  const kahootEligible = state.questions.filter(
-    (q) =>
-      ['mcq', 'true_false', 'situational'].includes(q.variant?.variant_type) &&
-      Array.isArray(q.variant?.choices) &&
-      q.variant.choices.length >= 2 &&
-      q.variant.choices.length <= 4
-  );
+
+  const lessonsHtml = state.sections.length
+    ? `<h2 class="section-title">Lessons</h2>
+       <div class="lesson-toolbar">
+         <button type="button" id="selectAllBtn" class="btn btn-ghost btn-sm">Select All</button>
+         <button type="button" id="clearAllBtn" class="btn btn-ghost btn-sm">Clear</button>
+         <span id="selectionSummary" class="text-mute font-mono" style="font-size:0.78rem;" role="status"></span>
+       </div>
+       <div class="lesson-grid">
+         ${state.sections
+           .map((s) => {
+             const n = sectionCount(s.id);
+             return `<button type="button" class="lesson-card" data-section="${esc(s.id)}" aria-pressed="false" ${n === 0 ? 'disabled' : ''}>
+               <span class="lesson-card-title">${esc(s.title || 'Untitled lesson')}</span>
+               <span class="lesson-card-count">${n === 0 ? 'No questions' : `${n} question${n === 1 ? '' : 's'}`}</span>
+             </button>`;
+           })
+           .join('')}
+       </div>`
+    : '';
 
   app().innerHTML = `
     <div class="taker-header">
@@ -183,37 +221,39 @@ function renderModeHub() {
         <p class="taker-subtitle">${esc(state.quiz.description || 'Select a study or exam mode below.')}</p>
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" id="statsBtn" class="btn btn-sm">Question Stats</button>
         <a class="btn btn-ghost btn-sm" href="/taker.html">All Quizzes</a>
-        <a class="btn btn-violet btn-sm" href="/live.html?hostQuizId=${encodeURIComponent(state.quizId)}">Host Live Kahoot</a>
       </div>
     </div>
 
     ${
       state.questions.length === 0
-        ? `<div class="card"><p class="text-mute">This quiz has no questions yet. Add questions in the Quiz Maker first.</p></div>`
-        : `<div class="mode-hub-grid">
+        ? `<div class="card"><p class="text-mute">This quiz has no questions yet. Add questions inside its subject first.</p></div>`
+        : `${lessonsHtml}
+          <h2 class="section-title">Mode</h2>
+          <div class="mode-hub-grid" style="margin-top:0;">
             <button type="button" class="card card-hover mode-card mode-normal" data-mode="normal">
               <div>
                 <div class="mode-card-icon">01</div>
-                <h2 class="mode-card-title" style="margin-top:12px;">Normal Exam</h2>
-                <p class="mode-card-desc">All ${state.questions.length} questions in order. Supports MCQ, True/False, Checkbox, Situational, and Sentence answers.</p>
+                <h3 class="mode-card-title" style="margin-top:12px;">Normal Exam</h3>
+                <p class="mode-card-desc">Choose an exam level L1–L4. Supports MCQ, True/False, Checkbox, Situational, and Sentence answers.</p>
               </div>
               <span class="btn btn-primary btn-sm">Start Normal Exam</span>
             </button>
 
-            <button type="button" class="card card-hover mode-card mode-kahoot" data-mode="kahoot_solo" ${kahootEligible.length === 0 ? 'disabled' : ''}>
+            <button type="button" class="card card-hover mode-card mode-kahoot" data-mode="kahoot_solo">
               <div>
                 <div class="mode-card-icon">⚡</div>
-                <h2 class="mode-card-title" style="margin-top:12px;">Kahoot Solo</h2>
-                <p class="mode-card-desc">Fast-paced 2x2 color tiles with a 20s countdown timer, streak multiplier, and speed points (${kahootEligible.length} eligible).</p>
+                <h3 class="mode-card-title" style="margin-top:12px;">Kahoot Solo</h3>
+                <p class="mode-card-desc">Fast-paced color tiles with an adjustable countdown and speed points (<span id="kahootEligibleCount">0</span> eligible).</p>
               </div>
-              <span class="btn btn-sm" style="border-color:var(--k-red); color:#ff8e99;">${kahootEligible.length === 0 ? 'No 2–4 Choice Questions' : 'Start Kahoot Solo'}</span>
+              <span class="btn btn-sm" style="border-color:var(--k-red); color:#ff8e99;">Start Kahoot Solo</span>
             </button>
 
             <button type="button" class="card card-hover mode-card mode-flashcard" data-mode="flashcard">
               <div>
                 <div class="mode-card-icon">↻</div>
-                <h2 class="mode-card-title" style="margin-top:12px;">Flashcards (FSRS)</h2>
+                <h3 class="mode-card-title" style="margin-top:12px;">Flashcards (FSRS)</h3>
                 <p class="mode-card-desc">3D flip cards with server-verified answer reveal and Missed / Got It self-grading synced to FSRS spaced repetition.</p>
               </div>
               <span class="btn btn-violet btn-sm">Start Flashcards</span>
@@ -222,83 +262,233 @@ function renderModeHub() {
             <button type="button" class="card card-hover mode-card mode-tiered" data-mode="tiered">
               <div>
                 <div class="mode-card-icon">T1→3</div>
-                <h2 class="mode-card-title" style="margin-top:12px;">Tiered Mastery</h2>
-                <p class="mode-card-desc">Progressive mastery: Tier 1 familiarization → Tier 2 application → Tier 3 synthesis. Tier 2 & 3 update FSRS mastery.</p>
+                <h3 class="mode-card-title" style="margin-top:12px;">Tiered Mastery</h3>
+                <p class="mode-card-desc">Progressive mastery: Tier 1 familiarization → Tier 2 application → Tier 3 synthesis. All tiers update FSRS mastery.</p>
               </div>
               <span class="btn btn-sm" style="border-color:var(--cyan); color:var(--cyan);">Start Tiered Mastery</span>
             </button>
           </div>`
     }`;
 
+  document.getElementById('statsBtn').addEventListener('click', () => renderStats());
+  if (state.questions.length === 0) return;
+
+  const refresh = () => {
+    app()
+      .querySelectorAll('.lesson-card[data-section]')
+      .forEach((b) => b.setAttribute('aria-pressed', String(state.selectedSections.has(b.dataset.section))));
+    const qs = selectedQuestions();
+    const kahootN = qs.filter(isKahootEligible).length;
+    const summary = document.getElementById('selectionSummary');
+    if (summary) summary.textContent = `${state.selectedSections.size} lesson(s) · ${qs.length} questions selected`;
+    document.getElementById('kahootEligibleCount').textContent = String(kahootN);
+    app()
+      .querySelectorAll('.mode-card[data-mode]')
+      .forEach((b) => {
+        b.disabled = qs.length === 0 || (b.dataset.mode === 'kahoot_solo' && kahootN === 0);
+      });
+  };
+
+  app()
+    .querySelectorAll('.lesson-card[data-section]')
+    .forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.section;
+        if (state.selectedSections.has(id)) state.selectedSections.delete(id);
+        else state.selectedSections.add(id);
+        refresh();
+      });
+    });
+  document.getElementById('selectAllBtn')?.addEventListener('click', () => {
+    state.selectedSections = new Set(state.sections.filter((s) => sectionCount(s.id) > 0).map((s) => s.id));
+    refresh();
+  });
+  document.getElementById('clearAllBtn')?.addEventListener('click', () => {
+    state.selectedSections = new Set();
+    refresh();
+  });
   app()
     .querySelectorAll('.mode-card[data-mode]')
     .forEach((btn) => {
-      btn.addEventListener('click', () => startMode(btn.dataset.mode));
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.mode;
+        if (mode === 'normal') renderLevelSetup();
+        else if (mode === 'kahoot_solo') renderKahootSetup();
+        else startMode(mode, null);
+      });
     });
+  refresh();
 }
 
-async function startMode(mode) {
+function setupShell(title, bodyHtml) {
+  app().innerHTML = `
+    <div class="taker-header">
+      <div>
+        <h1 class="taker-title">${esc(title)}</h1>
+        <p class="taker-subtitle">${esc(state.quiz.title || 'Untitled Quiz')} · ${selectedQuestions().length} questions</p>
+      </div>
+      <button type="button" id="setupBackBtn" class="btn btn-ghost btn-sm">Back</button>
+    </div>
+    <section class="card setup-panel">${bodyHtml}</section>`;
+  document.getElementById('setupBackBtn').addEventListener('click', renderModeHub);
+}
+
+async function renderLevelSetup() {
+  setupShell('Choose Exam Level', '<p class="text-mute font-mono">Checking your mastery…</p>');
+  const { data, error } = await state.supabase.rpc('suggest_exam_level', {
+    p_quiz_id: state.quizId,
+    p_section_ids: sectionArg(),
+  });
+  const suggested = error ? null : Number(data);
+  const selected = suggested || 1;
+
+  document.querySelector('.setup-panel').innerHTML = `
+    ${suggested ? `<p class="text-mute" style="margin:0;">Suggested: <strong>L${suggested}</strong>. ${esc(SUGGEST_WHY)} You can pick any level.</p>` : ''}
+    <fieldset class="level-grid">
+      <legend class="sr-only">Exam level</legend>
+      ${EXAM_LEVELS.map(
+        (l) => `<label class="level-card">
+          <input type="radio" name="examLevel" value="${l.n}" ${l.n === selected ? 'checked' : ''} />
+          <span class="level-card-title">${esc(l.name)}${l.n === suggested ? ' <span class="badge badge-success">Suggested</span>' : ''}</span>
+          <span class="level-card-desc">${esc(l.desc)}</span>
+        </label>`
+      ).join('')}
+    </fieldset>
+    <div><button type="button" id="startLevelBtn" class="btn btn-primary">Start Exam</button></div>`;
+  document.getElementById('startLevelBtn').addEventListener('click', () => {
+    startMode('normal', Number(document.querySelector('input[name="examLevel"]:checked').value));
+  });
+}
+
+function renderKahootSetup() {
+  setupShell(
+    'Kahoot Solo',
+    `<label class="field-label" for="kahootSecondsInput">Time per question: <span id="kahootSecondsOut" class="font-mono">${state.kahootSeconds}s</span></label>
+     <input id="kahootSecondsInput" type="range" min="5" max="60" step="5" value="${state.kahootSeconds}" />
+     <p class="text-mute" style="margin:0; font-size:0.84rem;">Points = 500 + up to 500 for speed.</p>
+     <div><button type="button" id="startKahootBtn" class="btn btn-primary">Start Kahoot Solo</button></div>`
+  );
+  const input = document.getElementById('kahootSecondsInput');
+  input.addEventListener('input', () => {
+    state.kahootSeconds = Number(input.value);
+    document.getElementById('kahootSecondsOut').textContent = `${state.kahootSeconds}s`;
+  });
+  document.getElementById('startKahootBtn').addEventListener('click', () => startMode('kahoot_solo', null));
+}
+
+async function renderStats(sort = 'default') {
+  if (!state.statsRows) {
+    app().innerHTML = `<div class="card"><p class="text-mute font-mono">Loading stats…</p></div>`;
+    const { data, error } = await state.supabase.rpc('get_question_stats', { p_quiz_id: state.quizId });
+    if (error) {
+      toast(error.message || 'Failed to load stats.', 'error');
+      renderModeHub();
+      return;
+    }
+    const byId = new Map((data || []).map((r) => [r.question_id, r]));
+    state.statsRows = state.questions.map((q, idx) => ({
+      idx,
+      text: q.variant?.question_text || '',
+      seen: 0,
+      correct: 0,
+      wrong: 0,
+      skipped: 0,
+      avg_time_ms: null,
+      last_result: null,
+      ...byId.get(q.id),
+    }));
+  }
+  const rows = sortStats(state.statsRows, sort);
+  const result = { correct: 'Correct', wrong: 'Wrong', skipped: 'Skipped' };
+  app().innerHTML = `
+    <div class="taker-header">
+      <div>
+        <h1 class="taker-title">Question Stats</h1>
+        <p class="taker-subtitle">${esc(state.quiz.title || 'Untitled Quiz')} · your history, saved on the server.</p>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <label for="statsSort" class="text-mute" style="font-size:0.8rem;">Sort</label>
+        <select id="statsSort" class="input-base" style="width:auto;">
+          <option value="default" ${sort === 'default' ? 'selected' : ''}>Default</option>
+          <option value="wrong" ${sort === 'wrong' ? 'selected' : ''}>Most Wrong</option>
+          <option value="slowest" ${sort === 'slowest' ? 'selected' : ''}>Slowest</option>
+        </select>
+        <button type="button" id="statsBackBtn" class="btn btn-ghost btn-sm">Back</button>
+      </div>
+    </div>
+    <section class="card stats-wrap">
+      <table class="stats-table">
+        <thead><tr><th scope="col">Question</th><th scope="col">Seen</th><th scope="col">Correct</th><th scope="col">Wrong</th><th scope="col">Skipped</th><th scope="col">Avg time</th><th scope="col">Last</th></tr></thead>
+        <tbody>
+          ${rows
+            .map(
+              (r) => `<tr>
+                <td>${esc(r.text)}</td><td>${r.seen}</td><td>${r.correct}</td><td>${r.wrong}</td><td>${r.skipped}</td>
+                <td>${r.avg_time_ms == null ? '–' : formatMmSs(r.avg_time_ms)}</td>
+                <td>${result[r.last_result] || '–'}</td>
+              </tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>
+    </section>`;
+  document.getElementById('statsSort').addEventListener('change', (e) => renderStats(e.target.value));
+  document.getElementById('statsBackBtn').addEventListener('click', renderModeHub);
+}
+
+async function startMode(mode, level) {
   stopTimer();
+  state.config = { mode, level };
   state.mode = mode;
+  state.examLevel = level;
   state.results = [];
   state.index = 0;
   state.kahootScore = 0;
-  state.streak = 0;
-  state.maxStreak = 0;
   state.answered = false;
   state.selectedIndex = null;
   state.selectedIndices = new Set();
   state.revealed = null;
   state.isFlipped = false;
-  state.tierTransitionFrom = null;
+  state.statsRows = null; // stale after new attempts
 
-  if (mode === 'kahoot_solo') {
-    state.queue = state.questions.filter(
-      (q) =>
-        ['mcq', 'true_false', 'situational'].includes(q.variant?.variant_type) &&
-        Array.isArray(q.variant?.choices) &&
-        q.variant.choices.length >= 2 &&
-        q.variant.choices.length <= 4
-    );
-    state.examLevel = null;
-  } else if (mode === 'tiered') {
-    const sorted = [...state.questions].sort((a, b) => (Number(a.tier) || 1) - (Number(b.tier) || 1));
-    state.queue = sorted;
-    state.examLevel = Number(sorted[0]?.tier) || 1;
-  } else {
-    state.queue = [...state.questions];
-    state.examLevel = null;
+  const { data: sessionId, error } = await state.supabase.rpc('start_quiz_session', {
+    p_quiz_id: state.quizId,
+    p_mode: mode,
+    p_exam_level: level,
+    p_section_ids: sectionArg(),
+  });
+  if (error || !sessionId) {
+    toast(error?.message || 'Failed to start quiz session.', 'error');
+    return;
   }
+  state.sessionId = sessionId;
 
-  if (state.queue.length === 0) {
+  // Server orders questions/choices for the session's level and sections.
+  const { data, error: loadErr } = await state.supabase.rpc('get_taker_quiz', {
+    p_quiz_id: state.quizId,
+    p_session_id: sessionId,
+  });
+  if (loadErr || !data) {
+    toast(loadErr?.message || 'Failed to load session questions.', 'error');
+    return;
+  }
+  let queue = Array.isArray(data.questions) ? data.questions : [];
+  if (mode === 'kahoot_solo') queue = queue.filter(isKahootEligible);
+  if (mode === 'tiered') queue = [...queue].sort((a, b) => (Number(a.tier) || 1) - (Number(b.tier) || 1));
+  state.queue = queue;
+
+  if (queue.length === 0) {
     toast('No eligible questions for this mode.', 'error');
     return;
   }
 
-  const { data: sessionRow, error } = await state.supabase
-    .from('quiz_sessions')
-    .insert({
-      user_id: state.user.id,
-      quiz_id: state.quizId,
-      mode,
-      exam_level: state.examLevel,
-    })
-    .select('id')
-    .single();
-
-  if (error || !sessionRow) {
-    toast(error?.message || 'Failed to start quiz session.', 'error');
-    return;
-  }
-
-  state.sessionId = sessionRow.id;
   state.startedAtMs = Date.now();
-
   logFeatureEvent('quiz_session_started', state.quiz.subject_id, {
     quiz_id: state.quizId,
     session_id: state.sessionId,
     mode,
-    question_count: state.queue.length,
+    exam_level: level,
+    question_count: queue.length,
   });
 
   renderCurrentQuestion();
@@ -326,15 +516,23 @@ function renderCurrentQuestion() {
   } else {
     renderStandardQuestion(q);
   }
+  if (state.mode !== 'kahoot_solo') startElapsedTick();
+}
+
+function startElapsedTick() {
+  state.timerInterval = setInterval(() => {
+    const el = document.getElementById('elapsedBadge');
+    if (el) el.textContent = `⏱ ${formatMmSs(Date.now() - state.startedAtMs)}`;
+  }, 500);
 }
 
 function renderHud(extraBadgesHtml = '') {
   const pct = Math.round((state.index / state.queue.length) * 100);
   const modeLabels = {
-    normal: 'Normal Exam',
+    normal: `Normal Exam · L${state.examLevel}`,
     kahoot_solo: 'Kahoot Solo',
     flashcard: 'Flashcards (FSRS)',
-    tiered: `Tiered Mastery · Tier ${state.examLevel || 1}`,
+    tiered: `Tiered Mastery · Tier ${Number(state.queue[state.index]?.tier) || 1}`,
   };
   const correctCount = state.results.filter((r) => r.is_correct).length;
 
@@ -344,6 +542,7 @@ function renderHud(extraBadgesHtml = '') {
         <span class="badge badge-amber">${esc(modeLabels[state.mode] || state.mode)}</span>
         <span class="badge">Q ${state.index + 1} / ${state.queue.length}</span>
         <span class="badge badge-success">Correct: ${correctCount}</span>
+        ${state.mode === 'kahoot_solo' ? '' : `<span id="elapsedBadge" class="badge" style="font-variant-numeric:tabular-nums;">⏱ ${formatMmSs(Date.now() - state.startedAtMs)}</span>`}
         ${extraBadgesHtml}
       </div>
       <button type="button" id="quitSessionBtn" class="btn btn-ghost btn-sm">Exit to Modes</button>
@@ -419,7 +618,7 @@ function renderStandardQuestion(q) {
       </div>
       <h2 class="question-stem">${esc(v.question_text || '')}</h2>
       ${inputHtml}
-      <div id="feedbackSlot"></div>
+      <div id="feedbackSlot" aria-live="polite"></div>
       <div class="runner-actions">
         <button type="button" id="skipQuestionBtn" class="btn btn-ghost">Skip</button>
         <div style="display:flex; gap:10px;">
@@ -508,9 +707,10 @@ async function submitStandardAttempt(q, isSkipped) {
     p_question_id: q.id,
     p_variant_id: v.id,
     p_mode: state.mode,
-    p_exam_level: state.examLevel,
-    p_selected_index: !isSkipped && ['mcq', 'true_false', 'situational'].includes(vType) ? state.selectedIndex : null,
-    p_selected_indices: !isSkipped && vType === 'checkbox' ? Array.from(state.selectedIndices) : null,
+    p_selected_index:
+      !isSkipped && ['mcq', 'true_false', 'situational'].includes(vType) ? originalIndex(v, state.selectedIndex) : null,
+    p_selected_indices:
+      !isSkipped && vType === 'checkbox' ? Array.from(state.selectedIndices, (i) => originalIndex(v, i)) : null,
     p_text_answer: !isSkipped && vType === 'sentence' ? textAnswer : null,
     p_is_skipped: isSkipped,
     p_time_ms: timeMs,
@@ -568,19 +768,12 @@ async function submitStandardAttempt(q, isSkipped) {
   nextBtn.textContent = state.index + 1 >= state.queue.length ? 'View Results →' : 'Next Question →';
 }
 
-async function advanceStandardQuestion() {
+function advanceStandardQuestion() {
+  const prevTier = Number(state.queue[state.index].tier) || 1;
   state.index += 1;
   if (state.mode === 'tiered' && state.index < state.queue.length) {
     const nextTier = Number(state.queue[state.index].tier) || 1;
-    if (nextTier !== state.examLevel) {
-      const prevTier = state.examLevel;
-      state.examLevel = nextTier;
-      await state.supabase
-        .from('quiz_sessions')
-        .update({ exam_level: nextTier })
-        .eq('id', state.sessionId);
-      toast(`Tier ${prevTier} complete! Advancing to Tier ${nextTier}.`, 'success');
-    }
+    if (nextTier !== prevTier) toast(`Tier ${prevTier} complete! Advancing to Tier ${nextTier}.`, 'success');
   }
   renderCurrentQuestion();
 }
@@ -588,13 +781,12 @@ async function advanceStandardQuestion() {
 function renderKahootSoloQuestion(q) {
   const v = q.variant || {};
   const choices = Array.isArray(v.choices) ? v.choices.slice(0, 4) : [];
-  state.secondsLeft = KAHOOT_TIME_S;
+  const limitS = state.kahootSeconds;
 
   app().innerHTML = `
     ${renderHud(`
       <span class="badge badge-amber">Score: ${state.kahootScore}</span>
-      <span class="badge badge-violet">Streak: ${state.streak}🔥</span>
-      <span id="kahootTimerBadge" class="badge">⏱ ${KAHOOT_TIME_S}s</span>
+      <span id="kahootTimerBadge" class="badge">⏱ ${limitS}s</span>
     `)}
     <div class="timer-track">
       <div id="kahootTimerBar" class="timer-fill" style="width: 100%;"></div>
@@ -612,9 +804,9 @@ function renderKahootSoloQuestion(q) {
           )
           .join('')}
       </div>
-      <div id="feedbackSlot"></div>
+      <div id="feedbackSlot" aria-live="polite"></div>
       <div class="runner-actions">
-        <span class="text-mute font-mono" style="font-size:0.78rem;">20s per question · Speed + streak bonus</span>
+        <span class="text-mute font-mono" style="font-size:0.78rem;">${state.kahootSeconds}s per question · Speed points</span>
         <button type="button" id="nextKahootBtn" class="btn btn-primary hidden">Next Question →</button>
       </div>
     </section>`;
@@ -634,12 +826,11 @@ function renderKahootSoloQuestion(q) {
 
   state.timerInterval = setInterval(() => {
     const elapsedS = (Date.now() - state.questionStartedAtMs) / 1000;
-    const rem = Math.max(0, KAHOOT_TIME_S - elapsedS);
-    state.secondsLeft = rem;
+    const rem = Math.max(0, limitS - elapsedS);
     const badge = document.getElementById('kahootTimerBadge');
     const bar = document.getElementById('kahootTimerBar');
     if (badge) badge.textContent = `⏱ ${Math.ceil(rem)}s`;
-    if (bar) bar.style.width = `${Math.max(0, (rem / KAHOOT_TIME_S) * 100)}%`;
+    if (bar) bar.style.width = `${Math.max(0, (rem / limitS) * 100)}%`;
 
     if (rem <= 0 && !state.answered) {
       stopTimer();
@@ -653,7 +844,7 @@ async function submitKahootSoloAnswer(q, selectedIdx, timedOut) {
   stopTimer();
   state.answered = true;
 
-  const timeMs = Math.min(KAHOOT_TIME_S * 1000, Math.max(0, Date.now() - state.questionStartedAtMs));
+  const timeMs = Math.min(state.kahootSeconds * 1000, Math.max(0, Date.now() - state.questionStartedAtMs));
   app()
     .querySelectorAll('.k-tile')
     .forEach((btn) => {
@@ -671,8 +862,7 @@ async function submitKahootSoloAnswer(q, selectedIdx, timedOut) {
     p_question_id: q.id,
     p_variant_id: q.variant.id,
     p_mode: 'kahoot_solo',
-    p_exam_level: null,
-    p_selected_index: timedOut ? null : selectedIdx,
+    p_selected_index: timedOut ? null : originalIndex(q.variant, selectedIdx),
     p_selected_indices: null,
     p_text_answer: null,
     p_is_skipped: timedOut,
@@ -682,20 +872,19 @@ async function submitKahootSoloAnswer(q, selectedIdx, timedOut) {
 
   if (error) {
     toast(error.message || 'Failed to grade answer.', 'error');
+    state.answered = false;
+    app()
+      .querySelectorAll('.k-tile')
+      .forEach((btn) => {
+        btn.disabled = false;
+        btn.classList.remove('chosen', 'dimmed');
+      });
     return;
   }
 
   const isCorrect = Boolean(data.is_correct);
-  let gained = 0;
-  if (isCorrect) {
-    state.streak += 1;
-    state.maxStreak = Math.max(state.maxStreak, state.streak);
-    const speedRatio = Math.max(0, 1 - timeMs / (KAHOOT_TIME_S * 1000));
-    gained = Math.round(500 + 500 * speedRatio) + 100 * Math.min(state.streak - 1, 5);
-    state.kahootScore += gained;
-  } else {
-    state.streak = 0;
-  }
+  const gained = isCorrect ? kahootPoints(timeMs, state.kahootSeconds) : 0;
+  state.kahootScore += gained;
 
   state.results.push({
     question: q,
@@ -713,9 +902,9 @@ async function submitKahootSoloAnswer(q, selectedIdx, timedOut) {
     <div class="feedback-banner ${timedOut ? '' : isCorrect ? 'is-correct' : 'is-wrong'}">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
         <strong class="${timedOut ? 'text-mute' : isCorrect ? 'text-success' : 'text-danger'}">
-          ${timedOut ? "Time's up!" : isCorrect ? `Correct! +${gained} pts` : 'Wrong answer · Streak reset'}
+          ${timedOut ? "Time's up!" : isCorrect ? `Correct! +${gained} pts` : 'Wrong answer'}
         </strong>
-        <span class="font-mono text-amber">Total: ${state.kahootScore} pts · Streak: ${state.streak}🔥</span>
+        <span class="font-mono text-amber">Total: ${state.kahootScore} pts</span>
       </div>
       ${data.answer_snippet ? `<p style="margin:8px 0 0; font-size:0.9rem;">${esc(data.answer_snippet)}</p>` : ''}
     </div>`;
@@ -808,7 +997,6 @@ async function submitFlashcardGrade(q, gotIt) {
     p_question_id: q.id,
     p_variant_id: q.variant.id,
     p_mode: 'flashcard',
-    p_exam_level: null,
     p_selected_index: null,
     p_selected_indices: null,
     p_text_answer: null,
@@ -893,14 +1081,14 @@ async function finishQuizSession() {
         <div class="stat-label">Accuracy</div>
       </div>
       <div class="stat-box">
-        <div class="stat-value">${elapsedSeconds}s</div>
+        <div class="stat-value">${formatMmSs(elapsedSeconds * 1000)}</div>
         <div class="stat-label">Elapsed</div>
       </div>
       ${
         state.mode === 'kahoot_solo'
           ? `<div class="stat-box">
                <div class="stat-value">${state.kahootScore}</div>
-               <div class="stat-label">Kahoot Points (Max ${state.maxStreak}🔥)</div>
+               <div class="stat-label">Kahoot Points</div>
              </div>`
           : ''
       }
@@ -930,7 +1118,7 @@ async function finishQuizSession() {
       </div>
     </section>`;
 
-  document.getElementById('retryModeBtn').addEventListener('click', () => startMode(state.mode));
+  document.getElementById('retryModeBtn').addEventListener('click', () => startMode(state.config.mode, state.config.level));
   document.getElementById('chooseModeBtn').addEventListener('click', () => renderModeHub());
 }
 

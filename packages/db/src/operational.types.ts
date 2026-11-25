@@ -157,105 +157,6 @@ export type Database = {
         }
         Relationships: []
       }
-      live_participants: {
-        Row: {
-          current_streak: number
-          id: string
-          joined_at: string
-          live_session_id: string
-          nickname: string
-          score: number
-          user_id: string | null
-        }
-        Insert: {
-          current_streak?: number
-          id?: string
-          joined_at?: string
-          live_session_id: string
-          nickname: string
-          score?: number
-          user_id?: string | null
-        }
-        Update: {
-          current_streak?: number
-          id?: string
-          joined_at?: string
-          live_session_id?: string
-          nickname?: string
-          score?: number
-          user_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "live_participants_live_session_id_fkey"
-            columns: ["live_session_id"]
-            isOneToOne: false
-            referencedRelation: "live_sessions"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "live_participants_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      live_sessions: {
-        Row: {
-          config_json: Json
-          created_at: string
-          current_question_index: number
-          ended_at: string | null
-          host_user_id: string
-          id: string
-          pin_code: string
-          question_started_at: string | null
-          quiz_id: string
-          status: string
-        }
-        Insert: {
-          config_json?: Json
-          created_at?: string
-          current_question_index?: number
-          ended_at?: string | null
-          host_user_id: string
-          id?: string
-          pin_code: string
-          question_started_at?: string | null
-          quiz_id: string
-          status?: string
-        }
-        Update: {
-          config_json?: Json
-          created_at?: string
-          current_question_index?: number
-          ended_at?: string | null
-          host_user_id?: string
-          id?: string
-          pin_code?: string
-          question_started_at?: string | null
-          quiz_id?: string
-          status?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "live_sessions_host_user_id_fkey"
-            columns: ["host_user_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "live_sessions_quiz_id_fkey"
-            columns: ["quiz_id"]
-            isOneToOne: false
-            referencedRelation: "quizzes"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       printable_exams: {
         Row: {
           answer_sheet_layout: Json
@@ -650,7 +551,7 @@ export type Database = {
           elapsed_seconds: number
           exam_level: number | null
           id: string
-          live_session_id: string | null
+          section_ids: string[] | null
           mode: string
           quiz_id: string
           score: number
@@ -663,7 +564,7 @@ export type Database = {
           elapsed_seconds?: number
           exam_level?: number | null
           id?: string
-          live_session_id?: string | null
+          section_ids?: string[] | null
           mode: string
           quiz_id: string
           score?: number
@@ -676,20 +577,13 @@ export type Database = {
           elapsed_seconds?: number
           exam_level?: number | null
           id?: string
-          live_session_id?: string | null
+          section_ids?: string[] | null
           mode?: string
           quiz_id?: string
           score?: number
           user_id?: string
         }
         Relationships: [
-          {
-            foreignKeyName: "quiz_sessions_live_session_id_fkey"
-            columns: ["live_session_id"]
-            isOneToOne: false
-            referencedRelation: "live_sessions"
-            referencedColumns: ["id"]
-          },
           {
             foreignKeyName: "quiz_sessions_quiz_id_fkey"
             columns: ["quiz_id"]
@@ -1369,14 +1263,6 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      advance_live_session: {
-        Args: { p_live_session_id: string }
-        Returns: Json
-      }
-      create_live_session: {
-        Args: { p_quiz_id: string; p_time_limit_s?: number }
-        Returns: Json
-      }
       create_printable_exam: {
         Args: {
           p_question_ids: string[]
@@ -1391,7 +1277,6 @@ export type Database = {
         Returns: Json
       }
       finish_session: { Args: { p_session_id: string }; Returns: Json }
-      get_live_question: { Args: { p_live_session_id: string }; Returns: Json }
       get_printable_exam: { Args: { p_exam_id: string }; Returns: Json }
       get_quiz_answer_keys: {
         Args: { p_quiz_id: string }
@@ -1403,7 +1288,11 @@ export type Database = {
           variant_id: string
         }[]
       }
-      get_taker_quiz: { Args: { p_quiz_id: string }; Returns: Json }
+      get_question_stats: { Args: { p_quiz_id: string }; Returns: Json }
+      get_taker_quiz: {
+        Args: { p_quiz_id: string; p_session_id?: string }
+        Returns: Json
+      }
       grade_attempt: {
         Args: {
           p_exam_level?: number
@@ -1428,11 +1317,6 @@ export type Database = {
         Args: { p_payload: Json; p_subject_id: string }
         Returns: string
       }
-      is_live_member: { Args: { p_live_session_id: string }; Returns: boolean }
-      join_live_session: {
-        Args: { p_nickname: string; p_pin: string }
-        Returns: Json
-      }
       list_subject_members: {
         Args: { p_subject_id: string }
         Returns: {
@@ -1440,13 +1324,6 @@ export type Database = {
           email: string
           role: string
           user_id: string
-        }[]
-      }
-      live_question_order: {
-        Args: { p_quiz_id: string }
-        Returns: {
-          position: number
-          question_id: string
         }[]
       }
       match_source_chunks: {
@@ -1499,12 +1376,17 @@ export type Database = {
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
       start_quiz_session: {
-        Args: { p_exam_level?: number; p_mode: string; p_quiz_id: string }
+        Args: {
+          p_exam_level?: number
+          p_mode: string
+          p_quiz_id: string
+          p_section_ids?: string[]
+        }
         Returns: string
       }
-      submit_live_answer: {
-        Args: { p_live_session_id: string; p_selected_index: number }
-        Returns: Json
+      suggest_exam_level: {
+        Args: { p_quiz_id: string; p_section_ids?: string[] }
+        Returns: number
       }
       upsert_subject_member: {
         Args: { p_email: string; p_role: string; p_subject_id: string }
