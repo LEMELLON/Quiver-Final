@@ -3,19 +3,30 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#111214" />
   <title>Quiver — Live Multiplayer Kahoot</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%233366ff'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='700' font-size='18'>Q</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/theme.css" />
   <link rel="stylesheet" href="/css/components.css" />
   <link rel="stylesheet" href="/css/taker.css" />
 </head>
 <body>
-  <header id="appNav"></header>
-
-  <main id="liveApp" class="taker-shell">
-    <div class="card">
-      <p class="text-mute font-mono">Loading Live Kahoot…</p>
+  <div class="studio-shell">
+    <aside id="appSidebar"></aside>
+    <div class="studio-main">
+      <header id="appTopbar"></header>
+      <main class="studio-content">
+        <div id="liveApp" class="taker-shell">
+          <div class="card">
+            <p class="text-mute">Loading Live Kahoot…</p>
+          </div>
+        </div>
+      </main>
     </div>
-  </main>
+  </div>
 
   <script type="module" src="/js/pages/live.js"></script>
 </body>

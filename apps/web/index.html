@@ -3,14 +3,15 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Quiver — Grounded Study &amp; Assessment Studio</title>
+  <title>Quiver Studio — Grounded Study &amp; Assessment Studio</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%233366ff'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='700' font-size='18'>Q</text></svg>" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/theme.css" />
   <link rel="stylesheet" href="/css/components.css" />
   <style>
-    .hero-wrap {
+    .landing-wrap {
       min-height: 100vh;
       display: flex;
       flex-direction: column;
@@ -18,99 +19,108 @@
       align-items: center;
       padding: 32px 20px;
       background:
-        radial-gradient(ellipse 70% 50% at 50% 0%, rgba(245, 185, 66, 0.08), transparent 70%),
-        radial-gradient(ellipse 60% 45% at 85% 90%, rgba(139, 123, 240, 0.08), transparent 70%),
-        var(--void);
+        radial-gradient(ellipse 65% 45% at 50% 0%, rgba(51, 102, 255, 0.14), transparent 70%),
+        radial-gradient(ellipse 55% 40% at 85% 90%, rgba(124, 92, 255, 0.1), transparent 70%),
+        #16181c;
     }
-    .hero-card {
-      max-width: 760px;
+    .landing-card {
+      max-width: 820px;
       width: 100%;
-      background: var(--panel);
-      border: 1px solid var(--edge);
-      border-radius: var(--radius-lg);
+      background: #1c1e24;
+      border: 1px solid #262932;
+      border-radius: 14px;
       padding: 40px 36px;
       box-shadow: var(--shadow-lg);
     }
-    .hero-brand {
+    .landing-brand {
       display: inline-flex;
       align-items: center;
-      gap: 12px;
-      margin-bottom: 24px;
+      gap: 10px;
+      margin-bottom: 22px;
+      font-weight: 700;
+      font-size: 1rem;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
     }
-    .hero-title {
-      font-size: clamp(1.8rem, 4vw, 2.6rem);
+    .landing-title {
+      font-size: clamp(1.85rem, 4vw, 2.55rem);
+      font-weight: 700;
       line-height: 1.15;
       margin: 0 0 14px;
       letter-spacing: -0.025em;
+      color: #fff;
     }
-    .hero-sub {
-      color: var(--mute);
-      font-size: 1.02rem;
+    .landing-sub {
+      color: var(--text-secondary);
+      font-size: 0.98rem;
+      line-height: 1.55;
       margin: 0 0 28px;
       max-width: 60ch;
     }
-    .hero-actions {
+    .landing-actions {
       display: flex;
       flex-wrap: wrap;
-      gap: 12px;
-      margin-bottom: 28px;
+      gap: 10px;
+      margin-bottom: 30px;
     }
-    .hero-grid {
+    .landing-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
       gap: 12px;
-      border-top: 1px solid var(--edge);
+      border-top: 1px solid #262932;
       padding-top: 24px;
     }
-    .hero-feat {
-      background: var(--card);
-      border: 1px solid var(--edge);
-      border-radius: var(--radius-md);
-      padding: 14px 16px;
+    .landing-feat {
+      background: #14161a;
+      border: 1px solid #262932;
+      border-radius: 10px;
+      padding: 16px;
     }
-    .hero-feat h3 {
+    .landing-feat h3 {
       margin: 0 0 6px;
-      font-family: var(--font-mono);
-      font-size: 0.78rem;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--amber);
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text-primary);
     }
-    .hero-feat p {
+    .landing-feat p {
       margin: 0;
-      font-size: 0.86rem;
-      color: var(--mute);
+      font-size: 0.84rem;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+    @media (max-width: 600px) {
+      .landing-card { padding: 28px 20px; }
     }
   </style>
 </head>
 <body>
-  <main id="heroMain" class="hero-wrap hidden">
-    <section class="hero-card">
-      <div class="hero-brand">
+  <main id="heroMain" class="landing-wrap hidden">
+    <section class="landing-card">
+      <div class="landing-brand">
         <span class="q-logo">Q</span>
-        <span class="font-mono text-amber" style="font-weight:700;letter-spacing:0.08em;">QUIVER STUDIO</span>
+        <span>Quiver Studio</span>
       </div>
-      <h1 class="hero-title">Source-grounded quizzes, FSRS mastery, and live classrooms.</h1>
-      <p class="hero-sub">
+      <h1 class="landing-title">Source-grounded quizzes, FSRS mastery, and live classrooms.</h1>
+      <p class="landing-sub">
         Upload PDFs, slides, DOCX, or notes. Generate 3-slot verified questions with hybrid RAG,
         build visual reviewers &amp; printable QR exams, and host live Kahoot sessions.
       </p>
-      <div class="hero-actions">
+      <div class="landing-actions">
         <a class="btn btn-primary" href="/login.html">Log In</a>
         <a class="btn" href="/signup.html">Create Account</a>
         <a class="btn btn-violet" href="/live.html">Join Live Game</a>
         <a class="btn btn-ghost" href="/scan.html">Scan QR Exam</a>
       </div>
-      <div class="hero-grid">
-        <div class="hero-feat">
+      <div class="landing-grid">
+        <div class="landing-feat">
           <h3>Grounded AQG</h3>
           <p>Every AI-generated item links back to verbatim source, question, and answer snippets.</p>
         </div>
-        <div class="hero-feat">
+        <div class="landing-feat">
           <h3>FSRS Teaching Assistant</h3>
           <p>Spaced-repetition due queues and mastery tracking across subjects and tiers.</p>
         </div>
-        <div class="hero-feat">
+        <div class="landing-feat">
           <h3>Live &amp; Printable</h3>
           <p>Host real-time PIN rooms or print QR-coded exams for instant camera grading.</p>
         </div>

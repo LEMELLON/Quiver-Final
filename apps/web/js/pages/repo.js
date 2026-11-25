@@ -2,6 +2,7 @@ import {
   getSupabase,
   requireAuth,
   usernameToEmail,
+  displayUsername,
   logFeatureEvent,
 } from '../supabase.js';
 import {
@@ -26,6 +27,44 @@ let quizzes = [];
 let reviewers = [];
 let editingSubjectId = null;
 let quickCreateKind = null;
+let searchQuery = '';
+
+const SUBJECT_PALETTES = [
+  { bg: 'linear-gradient(135deg, rgba(51, 102, 255, 0.24), rgba(17, 20, 28, 0.92))', accent: '#60a5fa' },
+  { bg: 'linear-gradient(135deg, rgba(124, 92, 255, 0.24), rgba(17, 20, 28, 0.92))', accent: '#c4b5fd' },
+  { bg: 'linear-gradient(135deg, rgba(6, 182, 212, 0.22), rgba(17, 20, 28, 0.92))', accent: '#67e8f9' },
+  { bg: 'linear-gradient(135deg, rgba(34, 197, 94, 0.2), rgba(17, 20, 28, 0.92))', accent: '#86efac' },
+  { bg: 'linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(17, 20, 28, 0.92))', accent: '#fcd34d' },
+];
+
+function paletteFor(str) {
+  let hash = 0;
+  const text = String(str || 'Q');
+  for (let i = 0; i < text.length; i += 1) {
+    hash = (hash * 31 + text.charCodeAt(i)) >>> 0;
+  }
+  return SUBJECT_PALETTES[hash % SUBJECT_PALETTES.length];
+}
+
+function getInitials(title) {
+  const words = String(title || '').trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return 'Q';
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return (words[0][0] + words[1][0]).toUpperCase();
+}
+
+function getFileBadge(filename) {
+  const ext = String(filename || '').split('.').pop()?.toUpperCase() || 'FILE';
+  const colors = {
+    PDF: { bg: 'rgba(239, 68, 68, 0.16)', fg: '#fca5a5', border: 'rgba(239, 68, 68, 0.35)' },
+    PPTX: { bg: 'rgba(245, 158, 11, 0.16)', fg: '#fcd34d', border: 'rgba(245, 158, 11, 0.35)' },
+    DOCX: { bg: 'rgba(51, 102, 255, 0.18)', fg: '#93c5fd', border: 'rgba(51, 102, 255, 0.4)' },
+    TXT: { bg: 'rgba(155, 161, 174, 0.14)', fg: '#d1d5db', border: 'rgba(155, 161, 174, 0.3)' },
+    MD: { bg: 'rgba(155, 161, 174, 0.14)', fg: '#d1d5db', border: 'rgba(155, 161, 174, 0.3)' },
+  };
+  const style = colors[ext] || { bg: 'rgba(6, 182, 212, 0.16)', fg: '#67e8f9', border: 'rgba(6, 182, 212, 0.35)' };
+  return { ext, ...style };
+}
 
 function canEdit() {
   return activeRole === 'owner' || activeRole === 'editor';
@@ -37,21 +76,74 @@ function wireModalClosers() {
   });
 }
 
+function openCreateSubjectModal() {
+  editingSubjectId = null;
+  document.getElementById('subjectModalTitle').textContent = 'New Subject';
+  document.getElementById('subjectTitleInput').value = '';
+  document.getElementById('subjectDescInput').value = '';
+  openModal('subjectModal');
+  document.getElementById('subjectTitleInput').focus();
+}
+
+function openEditSubjectModal(subj) {
+  if (!subj) return;
+  editingSubjectId = subj.id;
+  document.getElementById('subjectModalTitle').textContent = 'Edit Subject';
+  document.getElementById('subjectTitleInput').value = subj.title;
+  document.getElementById('subjectDescInput').value = subj.description || '';
+  openModal('subjectModal');
+  document.getElementById('subjectTitleInput').focus();
+}
+
+function handleGlobalSearch(q) {
+  searchQuery = String(q || '').trim().toLowerCase();
+  renderSubjects();
+  if (activeSubjectId) {
+    renderSources();
+    renderQuizzes();
+    renderReviewers();
+  }
+}
+
+function matchesSearch(fields) {
+  if (!searchQuery) return true;
+  return fields.some((f) => String(f || '').toLowerCase().includes(searchQuery));
+}
+
 async function init() {
   currentUser = await requireAuth();
   if (!currentUser) return;
   supabase = await getSupabase();
-  renderNav('repo', currentUser);
+
+  const welcomeEl = document.getElementById('welcomeHeading');
+  if (welcomeEl) {
+    welcomeEl.textContent = `Welcome, ${displayUsername(currentUser)}`;
+  }
+
+  if (localStorage.getItem('quiver_hero_dismissed') === '1') {
+    document.getElementById('heroBanner')?.classList.add('hidden');
+  }
+
+  renderNav('repo', currentUser, {
+    onNewSubject: openCreateSubjectModal,
+    onSearch: handleGlobalSearch,
+    searchPlaceholder: 'Search subjects, sources, quizzes, reviewers...',
+  });
+
   wireModalClosers();
   wireEvents();
 
   await Promise.all([loadSubjects(), loadFsrsSidebar()]);
+
+  if (new URLSearchParams(window.location.search).get('create') === 'subject') {
+    openCreateSubjectModal();
+  }
 }
 
 async function loadSubjects() {
   const { data: rows, error } = await supabase
     .from('subjects')
-    .select('id, owner_id, title, description, created_at, subject_members!inner(role, user_id)')
+    .select('id, owner_id, title, description, created_at, updated_at, subject_members!inner(role, user_id)')
     .eq('subject_members.user_id', currentUser.id)
     .order('created_at', { ascending: false });
 
@@ -84,31 +176,76 @@ async function loadSubjects() {
 }
 
 function renderSubjects() {
-  const list = document.getElementById('subjectsList');
+  const shelf = document.getElementById('subjectsShelf');
+  const filtered = subjects.filter((s) => matchesSearch([s.title, s.description]));
+
   if (!subjects.length) {
-    list.innerHTML = '<p class="text-mute" style="font-size:0.84rem;">No subjects yet.</p>';
+    shelf.innerHTML = '';
     return;
   }
-  list.innerHTML = subjects
-    .map(
-      (s) => `
-      <button class="subject-item ${s.id === activeSubjectId ? 'active' : ''}" data-subject-id="${esc(s.id)}" type="button">
-        <div class="row-between">
-          <strong style="font-size:0.9rem;">${esc(s.title)}</strong>
-          <span class="badge">${esc(s.myRole)}</span>
-        </div>
-        ${s.description ? `<div class="text-mute" style="font-size:0.76rem;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(s.description)}</div>` : ''}
-      </button>
-    `
-    )
+
+  if (!filtered.length) {
+    shelf.innerHTML = '<p class="text-mute" style="font-size:0.85rem;">No subjects match your search.</p>';
+    return;
+  }
+
+  shelf.innerHTML = filtered
+    .map((s) => {
+      const pal = paletteFor(s.title);
+      const initials = getInitials(s.title);
+      const isActive = s.id === activeSubjectId;
+      const editable = s.myRole === 'owner' || s.myRole === 'editor';
+      const ts = formatRelative(s.updated_at || s.created_at);
+
+      return `
+        <article class="thumb-card ${isActive ? 'active' : ''}" data-subject-id="${esc(s.id)}" tabindex="0" role="button" aria-pressed="${isActive ? 'true' : 'false'}">
+          <div class="thumb-cover" style="background:${pal.bg};">
+            <div class="thumb-cover-art">
+              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="${pal.accent}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+              </svg>
+              <span style="font-size:1.1rem;font-weight:700;letter-spacing:0.04em;color:#fff;">${esc(initials)}</span>
+            </div>
+            <div class="thumb-hover-actions">
+              <span class="btn btn-primary btn-sm">Open</span>
+              ${editable ? `<button class="btn btn-sm" data-card-edit-subject="${esc(s.id)}" type="button">Edit</button>` : ''}
+            </div>
+          </div>
+          <div class="thumb-meta">
+            <div class="thumb-badge-row">
+              <span class="thumb-pill">${esc(s.myRole)}</span>
+              ${editable ? `<button class="thumb-inline-btn" data-card-edit-subject="${esc(s.id)}" type="button" title="Edit subject">&#8942;</button>` : ''}
+            </div>
+            <div class="thumb-title">${esc(s.title)}</div>
+            <div class="thumb-sub">Modified ${esc(ts)}</div>
+          </div>
+        </article>
+      `;
+    })
     .join('');
 
-  list.querySelectorAll('[data-subject-id]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      activeSubjectId = btn.dataset.subjectId;
+  shelf.querySelectorAll('[data-card-edit-subject]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const subj = subjects.find((s) => s.id === btn.dataset.cardEditSubject);
+      openEditSubjectModal(subj);
+    });
+  });
+
+  shelf.querySelectorAll('[data-subject-id]').forEach((card) => {
+    const activate = async () => {
+      activeSubjectId = card.dataset.subjectId;
       selectedTopicId = null;
       renderSubjects();
       await loadSubjectWorkspace(activeSubjectId);
+      document.getElementById('activeSubjectPanel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    card.addEventListener('click', activate);
+    card.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        activate();
+      }
     });
   });
 }
@@ -156,8 +293,8 @@ function renderTopics() {
     .map(
       (t) => `
       <span class="topic-pill ${selectedTopicId === t.id ? 'active' : ''}">
-        <button style="background:none;border:none;padding:0;color:inherit;" data-topic-filter="${esc(t.id)}" type="button">${esc(t.title)}</button>
-        ${canEdit() ? `<button style="background:none;border:none;padding:0 0 0 4px;color:var(--danger);font-size:0.75rem;" data-del-topic="${esc(t.id)}" title="Delete topic" type="button">&times;</button>` : ''}
+        <button style="background:none;border:none;padding:0;color:inherit;font-weight:inherit;" data-topic-filter="${esc(t.id)}" type="button">${esc(t.title)}</button>
+        ${canEdit() ? `<button style="background:none;border:none;padding:0 0 0 4px;color:var(--danger);font-size:0.8rem;" data-del-topic="${esc(t.id)}" title="Delete topic" type="button">&times;</button>` : ''}
       </span>
     `
     )
@@ -194,26 +331,43 @@ function filterByTopic(rows) {
 
 function renderSources() {
   const grid = document.getElementById('sourcesGrid');
-  const list = filterByTopic(sources);
+  const list = filterByTopic(sources).filter((s) => matchesSearch([s.filename]));
   if (!list.length) {
-    grid.innerHTML = '<p class="text-mute" style="font-size:0.86rem;">No sources uploaded yet.</p>';
+    grid.innerHTML = `<p class="text-mute" style="font-size:0.86rem;">${searchQuery ? 'No matching sources.' : 'No sources uploaded yet.'}</p>`;
     return;
   }
   grid.innerHTML = list
-    .map(
-      (s) => `
-      <div class="item-card">
-        <div class="row-between">
-          <strong style="font-size:0.92rem;word-break:break-word;">${esc(s.filename)}</strong>
-          <span class="badge">${esc(s.page_count)} pg</span>
-        </div>
-        <div class="text-mute" style="font-size:0.76rem;">Uploaded ${esc(formatRelative(s.created_at))}</div>
-        <div class="item-card-actions">
-          ${canEdit() ? `<button class="btn btn-danger btn-sm" data-del-source="${esc(s.id)}" data-storage-path="${esc(s.storage_path)}" type="button">Delete</button>` : ''}
-        </div>
-      </div>
-    `
-    )
+    .map((s) => {
+      const badge = getFileBadge(s.filename);
+      return `
+        <article class="thumb-card" style="cursor:default;">
+          <div class="thumb-cover">
+            <div class="thumb-cover-art">
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="${badge.fg}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/>
+                <polyline points="14 2 14 8 20 8"/>
+              </svg>
+              <span style="padding:3px 9px;border-radius:6px;font-size:0.74rem;font-weight:700;background:${badge.bg};color:${badge.fg};border:1px solid ${badge.border};">${esc(badge.ext)}</span>
+            </div>
+            ${
+              canEdit()
+                ? `<div class="thumb-hover-actions">
+                     <button class="btn btn-danger btn-sm" data-del-source="${esc(s.id)}" data-storage-path="${esc(s.storage_path)}" type="button">Delete</button>
+                   </div>`
+                : ''
+            }
+          </div>
+          <div class="thumb-meta">
+            <div class="thumb-badge-row">
+              <span class="thumb-pill">${esc(s.page_count)} pg</span>
+              ${canEdit() ? `<button class="thumb-inline-btn danger" data-del-source="${esc(s.id)}" data-storage-path="${esc(s.storage_path)}" type="button">Delete</button>` : ''}
+            </div>
+            <div class="thumb-title" title="${esc(s.filename)}">${esc(s.filename)}</div>
+            <div class="thumb-sub">Uploaded ${esc(formatRelative(s.created_at))}</div>
+          </div>
+        </article>
+      `;
+    })
     .join('');
 
   grid.querySelectorAll('[data-del-source]').forEach((btn) => {
@@ -234,29 +388,42 @@ function renderSources() {
 
 function renderQuizzes() {
   const grid = document.getElementById('quizzesGrid');
-  const list = filterByTopic(quizzes);
+  const list = filterByTopic(quizzes).filter((q) => matchesSearch([q.title, q.description]));
   if (!list.length) {
-    grid.innerHTML = '<p class="text-mute" style="font-size:0.86rem;">No quizzes yet.</p>';
+    grid.innerHTML = `<p class="text-mute" style="font-size:0.86rem;">${searchQuery ? 'No matching quizzes.' : 'No quizzes yet.'}</p>`;
     return;
   }
   grid.innerHTML = list
     .map(
       (q) => `
-      <div class="item-card">
-        <div class="row-between">
-          <strong style="font-size:0.95rem;">${esc(q.title)}</strong>
-          <span class="badge badge-amber">v${esc(q.format_version || 2)}</span>
+      <article class="thumb-card" style="cursor:default;">
+        <div class="thumb-cover" style="background:linear-gradient(135deg, rgba(51, 102, 255, 0.16), rgba(17, 20, 28, 0.94));">
+          <div class="thumb-cover-art">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"/>
+              <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
+              <line x1="12" y1="17" x2="12.01" y2="17"/>
+            </svg>
+            <span style="font-size:0.74rem;font-weight:600;color:var(--text-secondary);">Quiz v${esc(q.format_version || 2)}</span>
+          </div>
+          <div class="thumb-hover-actions" style="flex-wrap:wrap;padding:12px;">
+            ${canEdit() ? `<a class="btn btn-sm" href="/maker.html?quizId=${esc(q.id)}">Maker</a>` : ''}
+            <a class="btn btn-primary btn-sm" href="/taker.html?quizId=${esc(q.id)}">Take</a>
+            <a class="btn btn-violet btn-sm" href="/live.html?hostQuizId=${esc(q.id)}">Live</a>
+          </div>
         </div>
-        ${q.description ? `<p class="text-mute" style="margin:0;font-size:0.8rem;">${esc(q.description)}</p>` : ''}
-        <div class="text-mute" style="font-size:0.75rem;">Updated ${esc(formatRelative(q.updated_at))}</div>
-        <div class="item-card-actions">
-          <a class="btn btn-primary btn-sm" href="/taker.html?quizId=${esc(q.id)}">Take</a>
-          ${canEdit() ? `<a class="btn btn-sm" href="/maker.html?quizId=${esc(q.id)}">Edit</a>` : ''}
-          <a class="btn btn-violet btn-sm" href="/live.html?hostQuizId=${esc(q.id)}">Host Live</a>
-          ${canEdit() ? `<button class="btn btn-ghost btn-sm" data-export-quiz="${esc(q.id)}" type="button">Export v2</button>` : ''}
-          ${canEdit() ? `<button class="btn btn-danger btn-sm" data-del-quiz="${esc(q.id)}" type="button">Delete</button>` : ''}
+        <div class="thumb-meta">
+          <div class="thumb-badge-row">
+            <span class="thumb-pill">v${esc(q.format_version || 2)}</span>
+            <div style="display:flex;gap:2px;">
+              ${canEdit() ? `<button class="thumb-inline-btn" data-export-quiz="${esc(q.id)}" type="button">Export</button>` : ''}
+              ${canEdit() ? `<button class="thumb-inline-btn danger" data-del-quiz="${esc(q.id)}" type="button">Delete</button>` : ''}
+            </div>
+          </div>
+          <div class="thumb-title" title="${esc(q.title)}">${esc(q.title)}</div>
+          <div class="thumb-sub">Updated ${esc(formatRelative(q.updated_at))}</div>
         </div>
-      </div>
+      </article>
     `
     )
     .join('');
@@ -344,25 +511,38 @@ async function exportQuizV2(quizId) {
 
 function renderReviewers() {
   const grid = document.getElementById('reviewersGrid');
-  const list = filterByTopic(reviewers);
+  const list = filterByTopic(reviewers).filter((r) => matchesSearch([r.title, r.mode]));
   if (!list.length) {
-    grid.innerHTML = '<p class="text-mute" style="font-size:0.86rem;">No reviewers yet.</p>';
+    grid.innerHTML = `<p class="text-mute" style="font-size:0.86rem;">${searchQuery ? 'No matching reviewers.' : 'No reviewers yet.'}</p>`;
     return;
   }
   grid.innerHTML = list
     .map(
       (r) => `
-      <div class="item-card">
-        <div class="row-between">
-          <strong style="font-size:0.95rem;">${esc(r.title)}</strong>
-          <span class="badge badge-violet">${esc(r.mode)}</span>
+      <article class="thumb-card" style="cursor:default;">
+        <div class="thumb-cover" style="background:linear-gradient(135deg, rgba(124, 92, 255, 0.2), rgba(17, 20, 28, 0.94));">
+          <div class="thumb-cover-art">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#c4b5fd" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="2"/>
+              <path d="M3 9h18"/>
+              <path d="M9 21V9"/>
+            </svg>
+            <span style="font-size:0.74rem;font-weight:600;color:#c4b5fd;">${esc(r.mode)}</span>
+          </div>
+          <div class="thumb-hover-actions">
+            <a class="btn btn-violet btn-sm" href="/reviewer.html?reviewerId=${esc(r.id)}">Open Studio</a>
+            ${canEdit() ? `<button class="btn btn-danger btn-sm" data-del-reviewer="${esc(r.id)}" type="button">Delete</button>` : ''}
+          </div>
         </div>
-        <div class="text-mute" style="font-size:0.75rem;">Updated ${esc(formatRelative(r.updated_at))}</div>
-        <div class="item-card-actions">
-          <a class="btn btn-violet btn-sm" href="/reviewer.html?reviewerId=${esc(r.id)}">Open Studio</a>
-          ${canEdit() ? `<button class="btn btn-danger btn-sm" data-del-reviewer="${esc(r.id)}" type="button">Delete</button>` : ''}
+        <div class="thumb-meta">
+          <div class="thumb-badge-row">
+            <span class="thumb-pill">${esc(r.mode)}</span>
+            ${canEdit() ? `<button class="thumb-inline-btn danger" data-del-reviewer="${esc(r.id)}" type="button">Delete</button>` : ''}
+          </div>
+          <div class="thumb-title" title="${esc(r.title)}">${esc(r.title)}</div>
+          <div class="thumb-sub">Updated ${esc(formatRelative(r.updated_at))}</div>
         </div>
-      </div>
+      </article>
     `
     )
     .join('');
@@ -420,12 +600,12 @@ async function loadFsrsSidebar() {
         return `
           <div class="stat-box">
             <div class="row-between">
-              <strong style="font-size:0.82rem;">${esc(q.target_term || 'Concept')}</strong>
+              <strong style="font-size:0.84rem;">${esc(q.target_term || 'Concept')}</strong>
               <span class="badge badge-amber">S:${Number(m.fsrs_stability || 1).toFixed(1)}d</span>
             </div>
             <div class="row-between" style="margin-top:6px;">
-              <span class="text-mute" style="font-size:0.74rem;">${esc(quizTitle)}</span>
-              ${q.quiz_id ? `<a class="text-amber font-mono" style="font-size:0.72rem;" href="/taker.html?quizId=${esc(q.quiz_id)}">Review &rarr;</a>` : ''}
+              <span class="text-mute" style="font-size:0.75rem;">${esc(quizTitle)}</span>
+              ${q.quiz_id ? `<a style="font-size:0.76rem;font-weight:600;color:var(--accent);" href="/taker.html?quizId=${esc(q.quiz_id)}">Review &rarr;</a>` : ''}
             </div>
           </div>
         `;
@@ -442,9 +622,9 @@ async function loadFsrsSidebar() {
       .map(
         (item) => `
         <div class="stat-box">
-          <div style="font-size:0.82rem;font-weight:600;">${esc(item.reason)}</div>
+          <div style="font-size:0.84rem;font-weight:600;">${esc(item.reason)}</div>
           <div class="row-between" style="margin-top:6px;">
-            <span class="text-mute" style="font-size:0.72rem;">${esc(new Date(item.scheduled_for).toLocaleDateString())}</span>
+            <span class="text-mute" style="font-size:0.74rem;">${esc(new Date(item.scheduled_for).toLocaleDateString())}</span>
             <div style="display:flex;gap:4px;">
               <button class="btn btn-ghost btn-sm" data-sched-done="${esc(item.id)}" type="button">Done</button>
               <button class="btn btn-ghost btn-sm" data-sched-dismiss="${esc(item.id)}" type="button">&times;</button>
@@ -551,25 +731,32 @@ async function refreshMembersList() {
 }
 
 function wireEvents() {
-  const openCreateSubject = () => {
-    editingSubjectId = null;
-    document.getElementById('subjectModalTitle').textContent = 'New Subject';
-    document.getElementById('subjectTitleInput').value = '';
-    document.getElementById('subjectDescInput').value = '';
-    openModal('subjectModal');
-  };
+  document.getElementById('heroDismissBtn')?.addEventListener('click', () => {
+    document.getElementById('heroBanner')?.classList.add('hidden');
+    localStorage.setItem('quiver_hero_dismissed', '1');
+  });
 
-  document.getElementById('newSubjectBtn').addEventListener('click', openCreateSubject);
-  document.getElementById('emptyNewSubjectBtn').addEventListener('click', openCreateSubject);
+  document.getElementById('heroStartBtn')?.addEventListener('click', () => {
+    if (!subjects.length) {
+      openCreateSubjectModal();
+    } else {
+      document.getElementById('activeSubjectPanel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  });
+
+  const drawerToggle = document.getElementById('fsrsDrawerToggle');
+  const drawerBody = document.getElementById('fsrsDrawerBody');
+  drawerToggle?.addEventListener('click', () => {
+    const isHidden = drawerBody.classList.toggle('hidden');
+    drawerToggle.textContent = isHidden ? 'Show Queue & Plan' : 'Hide Queue & Plan';
+  });
+
+  document.getElementById('newSubjectBtn').addEventListener('click', openCreateSubjectModal);
+  document.getElementById('emptyNewSubjectBtn').addEventListener('click', openCreateSubjectModal);
 
   document.getElementById('editSubjectBtn').addEventListener('click', () => {
     const subj = subjects.find((s) => s.id === activeSubjectId);
-    if (!subj) return;
-    editingSubjectId = subj.id;
-    document.getElementById('subjectModalTitle').textContent = 'Edit Subject';
-    document.getElementById('subjectTitleInput').value = subj.title;
-    document.getElementById('subjectDescInput').value = subj.description || '';
-    openModal('subjectModal');
+    openEditSubjectModal(subj);
   });
 
   document.getElementById('deleteSubjectBtn').addEventListener('click', async () => {

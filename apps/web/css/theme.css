@@ -1,21 +1,41 @@
-/* Quiver Dark Studio Theme — shared CSS variables, typography, scrollbars, reset */
+/* Quiver — Roblox Studio × Linear Dark Studio Theme */
 :root {
-  --void: #0b0f14;
-  --panel: #121821;
-  --card: #161e29;
-  --card-hover: #1b2431;
-  --input-bg: #0f151d;
-  --edge: #243040;
-  --edge-bright: #33445a;
-  --ink: #e7edf5;
-  --mute: #8296ab;
-  --amber: #f5b942;
-  --amber-dim: #8a6a2a;
-  --violet: #8b7bf0;
-  --blue: #3b82f6;
+  /* Core Roblox Studio Charcoal & Electric Blue Surface Tokens */
+  --bg-sidebar: #111214;
+  --bg-canvas: #16181c;
+  --bg-card: #1c1e24;
+  --bg-card-hover: #23262f;
+  --bg-thumb: #14161a;
+  --bg-input: #13151a;
+  --border: #262932;
+  --border-hover: #353946;
+
+  --text-primary: #f3f5f9;
+  --text-secondary: #9ba1ae;
+  --text-muted: #6d7482;
+
+  --accent: #3366ff;
+  --accent-hover: #4776ff;
+  --accent-soft: rgba(51, 102, 255, 0.14);
+
+  /* Backward-compatible aliases so existing page stylesheets inherit the new palette cleanly */
+  --void: #16181c;
+  --panel: #111214;
+  --card: #1c1e24;
+  --card-hover: #23262f;
+  --input-bg: #13151a;
+  --edge: #262932;
+  --edge-bright: #353946;
+  --ink: #f3f5f9;
+  --mute: #9ba1ae;
+
+  --amber: #f59e0b;
+  --amber-dim: rgba(245, 158, 11, 0.25);
+  --violet: #7c5cff;
+  --blue: #3366ff;
   --success: #22c55e;
-  --danger: #ef5765;
-  --cyan: #22d3ee;
+  --danger: #ef4444;
+  --cyan: #06b6d4;
 
   /* Kahoot mode tile palette */
   --k-red: #e21b3c;
@@ -26,10 +46,14 @@
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'Space Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
+  --sidebar-w: 232px;
+  --sidebar-collapsed-w: 68px;
+  --topbar-h: 52px;
+
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
-  --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.55);
 }
 
 *, *::before, *::after {
@@ -40,10 +64,10 @@ html, body {
   margin: 0;
   padding: 0;
   min-height: 100%;
-  background: var(--void);
-  color: var(--ink);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
   font-family: var(--font-sans);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
@@ -62,15 +86,15 @@ button {
   cursor: pointer;
 }
 
-/* Custom dark scrollbars */
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-track { background: var(--void); }
-::-webkit-scrollbar-thumb { background: var(--edge); border-radius: 6px; }
-::-webkit-scrollbar-thumb:hover { background: var(--edge-bright); }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 6px; }
+::-webkit-scrollbar-thumb:hover { background: var(--border-hover); }
 
 .font-mono { font-family: var(--font-mono); }
-.text-mute { color: var(--mute); }
+.text-mute { color: var(--text-secondary); }
 .text-amber { color: var(--amber); }
+.text-accent { color: var(--accent); }
 .text-violet { color: var(--violet); }
 .text-success { color: var(--success); }
 .text-danger { color: var(--danger); }

@@ -4,106 +4,127 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Warehouse Dashboard — Quiver Admin DW</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%233366ff'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='700' font-size='18'>Q</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/admin.css" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 </head>
 <body>
-  <header id="admin-nav" class="admin-nav"></header>
+  <div class="admin-shell">
+    <aside id="adminSidebar" class="admin-sidebar" aria-label="Admin Sidebar"></aside>
+    <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
 
-  <main class="admin-main">
-    <div class="page-header">
-      <div>
-        <h1 class="page-title">Data Warehouse &amp; AQG Telemetry</h1>
-        <p class="page-subtitle">Anonymized learner velocity, feature usage, and AQG prompt version progress</p>
-      </div>
-      <div style="display:flex;gap:10px;">
-        <button id="refresh-dw-btn" type="button" class="btn">Refresh</button>
-        <button id="sync-dw-btn" type="button" class="btn btn-primary">Sync DW Now</button>
-      </div>
+    <div class="admin-workspace">
+      <header class="mobile-topbar">
+        <button id="mobile-nav-toggle" type="button" class="sidebar-collapse-btn" aria-label="Open menu"></button>
+        <span style="font-weight:700;font-size:14px;">Quiver Admin DW</span>
+        <span style="width:28px;"></span>
+      </header>
+
+      <main class="admin-main">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Data Warehouse &amp; AQG Telemetry</h1>
+            <p class="page-subtitle">Anonymized learner velocity, feature usage, and AQG prompt version progress</p>
+          </div>
+          <div class="header-actions">
+            <button id="refresh-dw-btn" type="button" class="btn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+              <span>Refresh</span>
+            </button>
+            <button id="sync-dw-btn" type="button" class="btn btn-primary">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              <span>Sync DW Now</span>
+            </button>
+          </div>
+        </div>
+
+        <section class="kpi-grid" id="kpi-grid">
+          <div class="kpi-card"><div class="kpi-label">Active Learners (Latest Wk)</div><div class="kpi-value" id="kpi-learners">—</div></div>
+          <div class="kpi-card"><div class="kpi-label">Avg Learner Accuracy</div><div class="kpi-value" id="kpi-accuracy">—</div></div>
+          <div class="kpi-card"><div class="kpi-label">Feature Events (30d)</div><div class="kpi-value" id="kpi-events">—</div></div>
+          <div class="kpi-card"><div class="kpi-label">AQG Verification Rate</div><div class="kpi-value" id="kpi-aqg">—</div></div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">DW Sync Watermarks</h2>
+            <span class="card-meta">admin_ops.dw_sync_watermarks</span>
+          </div>
+          <div id="watermarks-strip" class="watermark-strip">
+            <div class="empty-state">Loading watermarks...</div>
+          </div>
+        </section>
+
+        <section class="chart-grid">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Top Features (30d)</h2>
+              <span class="card-meta">dw.v_top_features</span>
+            </div>
+            <div class="chart-wrap"><canvas id="chart-features"></canvas></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Weekly Learner Velocity</h2>
+              <span class="card-meta">dw.v_learner_velocity</span>
+            </div>
+            <div class="chart-wrap"><canvas id="chart-velocity"></canvas></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">AQG Version Progress</h2>
+              <span class="card-meta">dw.v_aqg_version_progress</span>
+            </div>
+            <div class="chart-wrap"><canvas id="chart-aqg"></canvas></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">AQG Versions (Click a row to inspect runs)</h2>
+            <span class="card-meta">dw.v_aqg_version_progress</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Version</th>
+                  <th>Provider / Model</th>
+                  <th>Prompt</th>
+                  <th>Runs</th>
+                  <th>Generated</th>
+                  <th>Verified</th>
+                  <th>Accept Rate</th>
+                  <th>Edit Dist</th>
+                  <th>Student Acc</th>
+                  <th>Latency</th>
+                </tr>
+              </thead>
+              <tbody id="aqg-versions-body">
+                <tr><td colspan="10" class="empty-state">Loading AQG versions...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="aqg-inspector" class="card inspector-panel" style="display:none;">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">AQG Version Inspector: <span id="inspector-version" class="mono"></span></h2>
+              <span class="card-meta">dw.fact_aqg_generations (latest 25 runs)</span>
+            </div>
+            <button id="close-inspector-btn" type="button" class="btn btn-sm">Close</button>
+          </div>
+          <div id="inspector-runs"></div>
+        </section>
+      </main>
     </div>
-
-    <section class="kpi-grid" id="kpi-grid">
-      <div class="kpi-card"><div class="kpi-label">Active Learners (Latest Wk)</div><div class="kpi-value" id="kpi-learners">—</div></div>
-      <div class="kpi-card"><div class="kpi-label">Avg Learner Accuracy</div><div class="kpi-value" id="kpi-accuracy">—</div></div>
-      <div class="kpi-card"><div class="kpi-label">Feature Events (30d)</div><div class="kpi-value" id="kpi-events">—</div></div>
-      <div class="kpi-card"><div class="kpi-label">AQG Verification Rate</div><div class="kpi-value" id="kpi-aqg">—</div></div>
-    </section>
-
-    <section class="card">
-      <div class="card-header">
-        <h2 class="card-title">DW Sync Watermarks</h2>
-        <span class="card-meta">admin_ops.dw_sync_watermarks</span>
-      </div>
-      <div id="watermarks-strip" class="watermark-strip">
-        <div class="empty-state">Loading watermarks...</div>
-      </div>
-    </section>
-
-    <section class="chart-grid">
-      <div class="card">
-        <div class="card-header">
-          <h2 class="card-title">Top Features (30d)</h2>
-          <span class="card-meta">dw.v_top_features</span>
-        </div>
-        <div class="chart-wrap"><canvas id="chart-features"></canvas></div>
-      </div>
-
-      <div class="card">
-        <div class="card-header">
-          <h2 class="card-title">Weekly Learner Velocity</h2>
-          <span class="card-meta">dw.v_learner_velocity</span>
-        </div>
-        <div class="chart-wrap"><canvas id="chart-velocity"></canvas></div>
-      </div>
-
-      <div class="card">
-        <div class="card-header">
-          <h2 class="card-title">AQG Version Progress</h2>
-          <span class="card-meta">dw.v_aqg_version_progress</span>
-        </div>
-        <div class="chart-wrap"><canvas id="chart-aqg"></canvas></div>
-      </div>
-    </section>
-
-    <section class="card">
-      <div class="card-header">
-        <h2 class="card-title">AQG Versions (Click a row to inspect runs)</h2>
-        <span class="card-meta">dw.v_aqg_version_progress</span>
-      </div>
-      <div class="table-wrap">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>Version</th>
-              <th>Provider / Model</th>
-              <th>Prompt</th>
-              <th>Runs</th>
-              <th>Generated</th>
-              <th>Verified</th>
-              <th>Accept Rate</th>
-              <th>Edit Dist</th>
-              <th>Student Acc</th>
-              <th>Latency</th>
-            </tr>
-          </thead>
-          <tbody id="aqg-versions-body">
-            <tr><td colspan="10" class="empty-state">Loading AQG versions...</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <section id="aqg-inspector" class="card inspector-panel" style="display:none;">
-      <div class="card-header">
-        <div>
-          <h2 class="card-title">AQG Version Inspector: <span id="inspector-version" class="mono"></span></h2>
-          <span class="card-meta">dw.fact_aqg_generations (latest 25 runs)</span>
-        </div>
-        <button id="close-inspector-btn" type="button" class="btn btn-sm">Close</button>
-      </div>
-      <div id="inspector-runs"></div>
-    </section>
-  </main>
+  </div>
 
   <script type="module" src="/js/admin-dashboard.js"></script>
 </body>

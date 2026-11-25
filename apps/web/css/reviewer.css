@@ -1,4 +1,4 @@
-/* Quiver FF3: Canva Reviewer Studio, Printable QR Exams & OMR Scanner */
+/* Quiver FF3: Canva Reviewer Studio, Printable QR Exams & OMR Scanner — Roblox Studio × Linear Dark Studio */
 
 /* ---------- Reviewer Picker ---------- */
 .picker-header {
@@ -13,7 +13,9 @@
 .picker-title {
   margin: 0 0 4px;
   font-size: 1.5rem;
+  font-weight: 700;
   letter-spacing: -0.02em;
+  color: var(--text-primary);
 }
 
 .picker-grid {
@@ -40,13 +42,20 @@
   flex-direction: column;
   gap: 10px;
   cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, transform 0.12s;
+}
+
+.reviewer-card:hover {
+  border-color: var(--accent);
+  background: var(--bg-card-hover);
+  transform: translateY(-2px);
 }
 
 .reviewer-card-title {
   font-weight: 700;
   font-size: 1.02rem;
   margin: 0;
-  color: var(--ink);
+  color: var(--text-primary);
 }
 
 .reviewer-card-meta {
@@ -55,18 +64,25 @@
   justify-content: space-between;
   gap: 8px;
   font-size: 0.78rem;
-  color: var(--mute);
+  color: var(--text-secondary);
 }
 
 /* ---------- Studio Subbar ---------- */
+#studioView {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--bg-sidebar);
+}
+
 .studio-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px 20px;
-  background: var(--panel);
-  border-bottom: 1px solid var(--edge);
+  padding: 10px 18px;
+  background: var(--bg-sidebar);
+  border-bottom: 1px solid var(--border);
   flex-wrap: wrap;
 }
 
@@ -82,68 +98,70 @@
   background: transparent;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  color: var(--ink);
+  color: var(--text-primary);
   font-weight: 700;
-  font-size: 1rem;
+  font-size: 0.98rem;
   padding: 5px 8px;
   min-width: 200px;
+  transition: border-color 0.14s, background 0.14s;
 }
 
-.studio-title-input:hover,
+.studio-title-input:hover {
+  border-color: var(--border);
+}
+
 .studio-title-input:focus {
   outline: none;
-  background: var(--input-bg);
-  border-color: var(--edge-bright);
+  background: var(--bg-input);
+  border-color: var(--accent);
 }
 
 .studio-tabs {
   display: inline-flex;
-  background: var(--input-bg);
-  border: 1px solid var(--edge);
-  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 8px;
   padding: 3px;
   gap: 3px;
 }
 
 .studio-tab {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  padding: 6px 12px;
-  border-radius: 4px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  padding: 6px 13px;
+  border-radius: 6px;
   border: none;
   background: transparent;
-  color: var(--mute);
-  transition: background 0.15s, color 0.15s;
+  color: var(--text-secondary);
+  transition: background 0.14s, color 0.14s;
 }
 
 .studio-tab:hover {
-  color: var(--ink);
+  color: var(--text-primary);
 }
 
 .studio-tab.active {
-  background: var(--amber);
-  color: var(--void);
-  font-weight: 700;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
 }
 
 .save-pill {
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  color: var(--mute);
-  padding: 4px 9px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  padding: 4px 10px;
   border-radius: 999px;
-  border: 1px solid var(--edge);
-  background: var(--input-bg);
+  border: 1px solid var(--border);
+  background: var(--bg-input);
 }
 
 /* ---------- 3-Column Canvas Studio ---------- */
 .studio-workspace {
   display: grid;
   grid-template-columns: 235px 1fr 290px;
-  height: calc(100vh - 113px);
-  min-height: 600px;
+  height: calc(100vh - 140px);
+  min-height: 580px;
   overflow: hidden;
 }
 
@@ -163,7 +181,7 @@
 
 .studio-palette,
 .studio-inspector {
-  background: var(--panel);
+  background: var(--bg-sidebar);
   padding: 16px;
   overflow-y: auto;
   display: flex;
@@ -172,19 +190,17 @@
 }
 
 .studio-palette {
-  border-right: 1px solid var(--edge);
+  border-right: 1px solid var(--border);
 }
 
 .studio-inspector {
-  border-left: 1px solid var(--edge);
+  border-left: 1px solid var(--border);
 }
 
 .palette-section-title {
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--mute);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-secondary);
   margin: 0 0 8px;
 }
 
@@ -201,20 +217,20 @@
   justify-content: center;
   gap: 5px;
   padding: 10px 8px;
-  background: var(--card);
-  border: 1px solid var(--edge);
-  border-radius: var(--radius-sm);
-  color: var(--ink);
-  font-size: 0.76rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-primary);
+  font-size: 0.78rem;
   font-weight: 600;
   text-align: center;
-  transition: border-color 0.15s, background 0.15s, color 0.15s;
+  transition: border-color 0.14s, background 0.14s, color 0.14s;
 }
 
 .palette-btn:hover {
-  border-color: var(--amber);
-  background: var(--card-hover);
-  color: var(--amber);
+  border-color: var(--accent);
+  background: var(--bg-card-hover);
+  color: #fff;
 }
 
 .palette-btn.full-span {
@@ -227,7 +243,7 @@
 .palette-btn-icon {
   font-family: var(--font-mono);
   font-size: 0.88rem;
-  color: var(--amber);
+  color: var(--accent);
 }
 
 .page-list {
@@ -241,23 +257,30 @@
   align-items: center;
   justify-content: space-between;
   padding: 7px 10px;
-  border-radius: var(--radius-sm);
-  background: var(--input-bg);
-  border: 1px solid var(--edge);
-  font-family: var(--font-mono);
-  font-size: 0.74rem;
+  border-radius: 7px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--text-secondary);
   cursor: pointer;
+  transition: border-color 0.14s, color 0.14s, background 0.14s;
+}
+
+.page-chip:hover {
+  border-color: var(--border-hover);
+  color: var(--text-primary);
 }
 
 .page-chip.active {
-  border-color: var(--amber);
-  color: var(--amber);
-  background: rgba(245, 185, 66, 0.08);
+  border-color: var(--accent);
+  color: #fff;
+  background: var(--accent-soft);
 }
 
 /* ---------- Center A4 Artboard Viewport ---------- */
 .studio-canvas-area {
-  background: #080b10;
+  background: #0e1014;
   background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
   background-size: 20px 20px;
   overflow: auto;
@@ -276,11 +299,9 @@
 }
 
 .a4-page-label {
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  color: var(--mute);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-muted);
 }
 
 .a4-page {
@@ -297,7 +318,7 @@
 }
 
 .a4-page.active-page {
-  outline: 2px solid rgba(245, 185, 66, 0.55);
+  outline: 2px solid var(--accent);
   outline-offset: 4px;
 }
 
@@ -322,11 +343,11 @@
 }
 
 .canvas-el:hover {
-  outline: 1px dashed #3b82f6;
+  outline: 1px dashed var(--accent);
 }
 
 .canvas-el.is-selected {
-  outline: 2px solid #f5b942;
+  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
@@ -347,7 +368,7 @@
   bottom: -6px;
   width: 13px;
   height: 13px;
-  background: var(--amber);
+  background: var(--accent);
   border: 2px solid #111827;
   border-radius: 3px;
   cursor: nwse-resize;
@@ -460,8 +481,7 @@
   grid-template-columns: 380px 1fr;
   gap: 24px;
   padding: 24px;
-  max-width: 1360px;
-  margin: 0 auto;
+  background: var(--bg-canvas);
   align-items: start;
 }
 
@@ -484,16 +504,18 @@
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  padding: 8px 10px;
-  background: var(--input-bg);
-  border: 1px solid var(--edge);
-  border-radius: var(--radius-sm);
+  padding: 9px 10px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 8px;
   font-size: 0.84rem;
   cursor: pointer;
+  transition: border-color 0.14s, background 0.14s;
 }
 
 .exam-q-item:hover {
-  border-color: var(--edge-bright);
+  border-color: var(--border-hover);
+  background: var(--bg-card-hover);
 }
 
 .saved-exams-list {
@@ -512,15 +534,22 @@
   width: 100%;
   text-align: left;
   padding: 8px 10px;
-  background: var(--input-bg);
-  border: 1px solid var(--edge);
-  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 7px;
   font-size: 0.8rem;
+  color: var(--text-primary);
+  transition: border-color 0.14s, background 0.14s;
 }
 
-.saved-exam-btn:hover,
+.saved-exam-btn:hover {
+  border-color: var(--border-hover);
+  background: var(--bg-card-hover);
+}
+
 .saved-exam-btn.active {
-  border-color: var(--amber);
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 
 /* Printable Exam Paper Preview */
@@ -616,10 +645,9 @@
 }
 
 .omr-sheet-title {
-  font-family: var(--font-mono);
   font-size: 0.95rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-weight: 700;
+  letter-spacing: 0.02em;
   margin: 0 0 12px;
 }
 
@@ -676,8 +704,8 @@
 
 .scan-video-box {
   position: relative;
-  background: #05080c;
-  border: 1px solid var(--edge);
+  background: #0c0d10;
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
   overflow: hidden;
   aspect-ratio: 4 / 3;
@@ -696,15 +724,15 @@
   position: absolute;
   width: 58%;
   height: 58%;
-  border: 2px solid rgba(245, 185, 66, 0.8);
+  border: 2px solid var(--accent);
   border-radius: 10px;
   box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.35);
   pointer-events: none;
 }
 
 .scan-warning-banner {
-  background: rgba(239, 87, 101, 0.14);
-  border: 1px solid rgba(239, 87, 101, 0.55);
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.45);
   border-left: 4px solid var(--danger);
   color: #fecdd3;
   padding: 12px 14px;
@@ -714,8 +742,8 @@
 }
 
 .grader-item {
-  background: var(--input-bg);
-  border: 1px solid var(--edge);
+  background: var(--bg-input);
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
   padding: 14px 16px;
   display: flex;
@@ -728,7 +756,7 @@
 }
 
 .grader-item.is-wrong {
-  border-color: rgba(239, 87, 101, 0.55);
+  border-color: rgba(239, 68, 68, 0.55);
 }
 
 .grader-bubbles {
@@ -741,23 +769,24 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 12px;
+  padding: 7px 13px;
   border-radius: 999px;
-  border: 1px solid var(--edge-bright);
-  background: var(--card);
-  color: var(--ink);
+  border: 1px solid var(--border-hover);
+  background: var(--bg-card);
+  color: var(--text-primary);
   font-size: 0.84rem;
-  transition: border-color 0.15s, background 0.15s, color 0.15s;
+  transition: border-color 0.14s, background 0.14s, color 0.14s;
 }
 
 .grader-bubble-btn:hover:not(:disabled) {
-  border-color: var(--amber);
+  border-color: var(--accent);
+  background: var(--bg-card-hover);
 }
 
 .grader-bubble-btn.selected {
-  background: var(--amber);
-  border-color: var(--amber);
-  color: var(--void);
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
   font-weight: 700;
 }
 
@@ -774,8 +803,8 @@
   flex-wrap: wrap;
   gap: 12px;
   padding: 16px;
-  background: var(--card);
-  border: 1px solid var(--edge-bright);
+  background: var(--bg-input);
+  border: 1px solid var(--border-hover);
   border-radius: var(--radius-md);
   margin-bottom: 16px;
 }
@@ -789,6 +818,15 @@
   .a4-page-label,
   .el-resize-handle {
     display: none !important;
+  }
+
+  #studioView {
+    border: none !important;
+  }
+
+  .studio-content {
+    padding: 0 !important;
+    max-width: 100% !important;
   }
 
   .studio-workspace {
