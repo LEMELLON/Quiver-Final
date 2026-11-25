@@ -334,8 +334,17 @@ BEGIN
     RAISE EXCEPTION 'invalid variant';
   END IF;
   -- Only the variant get_taker_quiz serves may be graded (else a client could pick the easiest variant).
-  -- qr_exam is exempt: printed exams freeze per-item variants in answer_sheet_layout, which may be non-default.
-  IF v_session.mode <> 'qr_exam' AND p_variant_id <> public.default_variant_id(p_question_id)
+  -- qr_exam: the variant must be one frozen in a printable exam layout for this question (may be non-default).
+  -- shortcut: sessions don't record their exam, so any exam layout containing it passes; add exam_id to the session to tighten.
+  IF v_session.mode = 'qr_exam' THEN
+    IF NOT EXISTS (
+         SELECT 1 FROM public.printable_exams pe,
+                jsonb_array_elements(pe.answer_sheet_layout->'items') AS it
+         WHERE it->>'question_id' = p_question_id::text
+           AND it->>'variant_id' = p_variant_id::text) THEN
+      RAISE EXCEPTION 'invalid variant';
+    END IF;
+  ELSIF p_variant_id <> public.default_variant_id(p_question_id)
      AND NOT (COALESCE(v_session.exam_level, 0) = 4 AND v_variant_type = (
            SELECT dv.variant_type FROM public.question_variants dv
            WHERE dv.id = public.default_variant_id(p_question_id))) THEN

@@ -879,6 +879,8 @@ async function submitKahootSoloAnswer(q, selectedIdx, timedOut) {
         btn.disabled = false;
         btn.classList.remove('chosen', 'dimmed');
       });
+    // Restart countdown (start time is kept, so no extra time/points). After a timeout, skip it: it would re-fire instantly; next tile tap retries.
+    if (!timedOut) renderKahootSoloQuestion(q);
     return;
   }
 
