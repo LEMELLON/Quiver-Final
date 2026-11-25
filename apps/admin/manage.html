@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Platform Management — Quiver Admin DW</title>
+  <link rel="stylesheet" href="/css/admin.css" />
+</head>
+<body>
+  <header id="admin-nav" class="admin-nav"></header>
+
+  <main class="admin-main">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Operational Control Plane</h1>
+        <p class="page-subtitle">Manage Project 1 users, subjects, quizzes, and inspect Project 2 admin audit logs</p>
+      </div>
+      <div id="role-notice" class="card-meta"></div>
+    </div>
+
+    <section class="card">
+      <div class="toolbar" style="margin-bottom:16px;">
+        <div class="tabs" id="manage-tabs">
+          <button type="button" class="tab-btn active" data-tab="users">Users</button>
+          <button type="button" class="tab-btn" data-tab="subjects">Subjects</button>
+          <button type="button" class="tab-btn" data-tab="quizzes">Quizzes</button>
+          <button type="button" class="tab-btn" data-tab="audit">Audit Logs</button>
+        </div>
+        <div class="search-box">
+          <input id="search-input" class="input" type="search" placeholder="Filter current view..." />
+          <button id="refresh-btn" type="button" class="btn">Refresh</button>
+        </div>
+      </div>
+
+      <div id="table-container" class="table-wrap">
+        <div class="empty-state">Loading...</div>
+      </div>
+    </section>
+  </main>
+
+  <div id="confirm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h2 class="card-title" style="font-size:16px;margin-bottom:8px;">Confirm Permanent Deletion</h2>
+      <p id="modal-desc" style="color:var(--text-muted);margin:0 0 10px;"></p>
+      <div id="modal-target" class="mono" style="padding:8px 10px;background:var(--bg);border:1px solid var(--border);border-radius:6px;"></div>
+      <div class="modal-actions">
+        <button id="modal-cancel" type="button" class="btn">Cancel</button>
+        <button id="modal-confirm" type="button" class="btn btn-danger">Delete Permanently</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/js/admin-manage.js"></script>
+</body>
+</html>

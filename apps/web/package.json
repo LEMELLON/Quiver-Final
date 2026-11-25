@@ -1,37 +1,8 @@
 {
-  "name": "web",
+  "name": "quiver-web",
   "private": true,
   "type": "module",
-  "scripts": {
-    "dev": "next dev -p 3000",
-    "build": "next build",
-    "start": "next start -p 3000",
-    "typecheck": "next typegen && tsc --noEmit",
-    "predev": "node scripts/copy-assets.mjs",
-    "prebuild": "node scripts/copy-assets.mjs"
-  },
   "dependencies": {
-    "@dnd-kit/core": "^6.3.1",
-    "@dnd-kit/sortable": "^10.0.0",
-    "@dnd-kit/utilities": "^3.2.2",
-    "@quiver/ai-aqg": "workspace:*",
-    "@quiver/db": "workspace:*",
-    "@quiver/doc-ingest": "workspace:*",
-    "@supabase/ssr": "^0.12.7",
-    "@tesseract.js-data/eng": "^1.0.0",
-    "jsqr": "^1.4.0",
-    "lucide-react": "^1.79.0",
-    "mermaid": "^11.17.2",
-    "next": "16.4.6",
-    "qrcode": "^1.5.4",
-    "react": "19.3.1",
-    "react-dom": "19.3.1"
-  },
-  "devDependencies": {
-    "@tailwindcss/postcss": "^4.3.5",
-    "@types/qrcode": "^1.5.6",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
-    "tailwindcss": "^4.3.5"
+    "@supabase/supabase-js": "^2.49.1"
   }
 }

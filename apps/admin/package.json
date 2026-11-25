@@ -1,25 +1,8 @@
 {
-  "name": "admin",
+  "name": "quiver-admin",
   "private": true,
   "type": "module",
-  "scripts": {
-    "dev": "next dev -p 3001",
-    "build": "next build",
-    "start": "next start -p 3001",
-    "typecheck": "next typegen && tsc --noEmit"
-  },
   "dependencies": {
-    "@quiver/db": "workspace:*",
-    "@supabase/ssr": "^0.12.7",
-    "lucide-react": "^1.79.0",
-    "next": "16.4.6",
-    "react": "19.3.1",
-    "react-dom": "19.3.1"
-  },
-  "devDependencies": {
-    "@tailwindcss/postcss": "^4.3.5",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
-    "tailwindcss": "^4.3.5"
+    "@supabase/supabase-js": "^2.49.1"
   }
 }

@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b0f14" />
+  <title>Quiver — Quiz Maker Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/theme.css" />
+  <link rel="stylesheet" href="/css/components.css" />
+  <link rel="stylesheet" href="/css/maker.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" integrity="sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous"></script>
+</head>
+<body class="maker-body">
+  <!-- Top Studio Bar -->
+  <header class="maker-topbar">
+    <div class="maker-topbar-left">
+      <a href="/repo.html" class="icon-btn btn-sm" title="Back to Repository">← Repo</a>
+      <span class="q-logo">Q</span>
+      <div class="maker-title-wrap">
+        <span class="maker-eyebrow">Quiz Maker Studio</span>
+        <input id="quizTitleInput" type="text" class="maker-title-input" value="Loading…" aria-label="Quiz title" />
+      </div>
+      <span id="questionCountBadge" class="badge">0 Qs</span>
+      <span id="saveStatus" class="save-pill">Ready</span>
+    </div>
+
+    <div class="maker-topbar-right">
+      <button id="openAqgModalBtn" type="button" class="btn btn-violet btn-sm">✦ AI Generate (AQG)</button>
+      <button id="exportJsonBtn" type="button" class="btn btn-sm">Export v2 JSON</button>
+      <a id="takeQuizLink" href="/taker.html" class="btn btn-primary btn-sm">Take Quiz →</a>
+    </div>
+  </header>
+
+  <!-- 4-Column Resizable Studio -->
+  <main id="layoutRoot" class="maker-layout">
+    <!-- Column 1: Collapsible Source Stack -->
+    <section id="sourcePane" class="studio-pane" aria-label="Subject Sources">
+      <div class="pane-header">
+        <h2 class="pane-title">Sources</h2>
+        <button id="sourcePanelToggleBtn" type="button" class="icon-btn btn-sm" title="Collapse/Expand Sources" aria-expanded="true">⇄</button>
+      </div>
+      <div class="pane-scroll">
+        <div id="sourceList" class="source-list">
+          <p class="text-mute font-mono" style="font-size:0.75rem;">Loading sources…</p>
+        </div>
+      </div>
+    </section>
+
+    <div id="sourceDivider" class="pane-divider" role="separator" aria-orientation="vertical" tabindex="0" title="Resize Sources"></div>
+
+    <!-- Column 2: Sections + Question Nav + Google Forms-style Editor -->
+    <section id="pane1" class="studio-pane" aria-label="Question Editor">
+      <div class="pane-header">
+        <h2 class="pane-title">Questions</h2>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button id="moveUpBtn" type="button" class="icon-btn btn-sm" title="Move Question Up">↑</button>
+          <button id="moveDownBtn" type="button" class="icon-btn btn-sm" title="Move Question Down">↓</button>
+          <button id="deleteQuestionBtn" type="button" class="btn btn-danger btn-sm" title="Delete Active Question">Del</button>
+          <button id="addQuestionBtn" type="button" class="btn btn-primary btn-sm">+ Add</button>
+        </div>
+      </div>
+
+      <div id="sectionsBar" class="sections-bar">
+        <span class="font-mono text-mute" style="font-size:0.68rem;">Sections:</span>
+        <button id="addSectionBtn" type="button" class="icon-btn btn-sm">+ Section</button>
+      </div>
+
+      <div class="question-nav-wrap">
+        <div id="questionNav" class="question-nav-chips"></div>
+      </div>
+
+      <div class="pane-scroll">
+        <div id="activeEditor"></div>
+        <div id="emptyQuestionsState" class="hidden" style="text-align:center;padding:42px 16px;border:1px dashed var(--edge);border-radius:var(--radius-md);">
+          <p class="font-mono text-mute" style="font-size:0.78rem;">No questions in this quiz yet.</p>
+          <p class="text-mute" style="font-size:0.85rem;margin-top:6px;">Click <strong>+ Add</strong>, highlight text in Pane 2/3, or run <strong>AI Generate (AQG)</strong>.</p>
+        </div>
+      </div>
+    </section>
+
+    <div id="pane1Divider" class="pane-divider" role="separator" aria-orientation="vertical" tabindex="0" title="Resize Editor"></div>
+
+    <!-- Column 3: Formatted Text + Normalized Highlights -->
+    <section id="pane2" class="studio-pane" aria-label="Source Text & Highlights">
+      <div class="pane-header">
+        <h2 class="pane-title">Source Text <span id="pane2PageLabel" class="text-amber"></span></h2>
+        <button id="syncHighlightsBtn" type="button" class="btn btn-violet btn-sm" title="Re-scan snippets and sync highlights">↻ Sync Highlights</button>
+      </div>
+      <div id="docTextViewport" class="pane-scroll">
+        <div id="docTextContainer" class="doc-text-container">
+          <p class="text-mute font-mono" style="font-size:0.78rem;">Select a source document to view extracted page text.</p>
+        </div>
+      </div>
+    </section>
+
+    <div id="pane2Divider" class="pane-divider" role="separator" aria-orientation="vertical" tabindex="0" title="Resize Text Pane"></div>
+
+    <!-- Column 4: Real Visual Document Preview -->
+    <section id="pane3" class="studio-pane" aria-label="Visual Document Preview">
+      <div class="pane-header" style="flex-wrap:wrap;">
+        <span id="docPanelTitle" class="pane-title" style="max-width:160px;">No source</span>
+        <div class="pane3-controls">
+          <button id="prevPageBtn" type="button" class="icon-btn btn-sm" disabled>‹</button>
+          <input id="pageInput" type="number" min="1" value="1" class="page-input-num" disabled aria-label="Page number" />
+          <span class="font-mono text-mute" style="font-size:0.72rem;">/ <span id="totalPages">0</span></span>
+          <button id="nextPageBtn" type="button" class="icon-btn btn-sm" disabled>›</button>
+
+          <button id="zoomOutBtn" type="button" class="icon-btn btn-sm" title="Zoom Out">−</button>
+          <span id="zoomLabel" class="font-mono text-mute" style="font-size:0.68rem;">100%</span>
+          <button id="zoomInBtn" type="button" class="icon-btn btn-sm" title="Zoom In">+</button>
+
+          <button id="viewModeToggle" type="button" class="icon-btn btn-sm" title="Toggle Visual / Text view">Visual</button>
+        </div>
+        <div id="syncBadge" class="sync-beacon hidden">
+          <span class="sync-beacon-dot"></span>
+          <span id="syncBadgeText">synced → p.1</span>
+        </div>
+      </div>
+
+      <div id="pane3QuestionNav" class="pane3-qnav hidden"></div>
+
+      <div id="pdfViewport" class="visual-viewport">
+        <div id="pdfEmptyState" style="text-align:center;padding:64px 20px;max-width:280px;">
+          <p class="font-mono text-mute" style="font-size:0.78rem;">No document loaded.</p>
+          <p class="text-mute" style="font-size:0.84rem;margin-top:6px;">Select a source from the left stack to preview PDFs, PPTX slides, DOCX, or images.</p>
+        </div>
+        <div id="pdfLoadingState" class="hidden" style="text-align:center;padding:64px 20px;">
+          <p class="font-mono text-amber" style="font-size:0.78rem;">Rendering page…</p>
+        </div>
+
+        <div id="pdfStage" class="pdf-stage hidden">
+          <canvas id="pdfCanvas"></canvas>
+          <div id="pdfTextLayer" class="pdf-text-layer"></div>
+          <div id="pdfHighlightLayer" class="pdf-highlight-layer"></div>
+        </div>
+
+        <div id="pptxStage" class="hidden" style="width:100%;"></div>
+        <div id="docPaperPreview" class="doc-paper-preview hidden"></div>
+        <img id="imagePreview" class="image-preview hidden" alt="Source preview" />
+      </div>
+    </section>
+  </main>
+
+  <!-- Floating Selection Action Toolbar (Pane 2 & Pane 3) -->
+  <div id="selectionToolbar" class="selection-toolbar hidden" role="toolbar" aria-label="Text selection actions">
+    <button id="selHighlightBtn" type="button" class="btn btn-sm" style="border-color:var(--cyan);color:var(--cyan);">Highlight</button>
+    <button id="selCreateQBtn" type="button" class="btn btn-primary btn-sm">+ Create Question</button>
+    <button id="selSetSourceBtn" type="button" class="btn btn-sm" style="border-color:var(--amber);color:var(--amber);">Set Source</button>
+    <button id="selSetQuestionBtn" type="button" class="btn btn-sm" style="border-color:var(--violet);color:#c5bcfa;">Set Question</button>
+    <button id="selSetAnswerBtn" type="button" class="btn btn-sm" style="border-color:var(--success);color:#6ee7b7;">Set Answer</button>
+  </div>
+
+  <!-- AI Generate (AQG) Modal -->
+  <div id="aqgModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="aqgModalTitle">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="aqgModalTitle" class="modal-title">✦ AI Generate Questions (FF6 Hybrid RAG)</h3>
+        <button id="closeAqgModalBtn" type="button" class="icon-btn btn-sm">✕</button>
+      </div>
+      <form id="aqgForm" style="display:flex;flex-direction:column;gap:12px;">
+        <div>
+          <label class="field-label" for="aqgQueryInput">Topic / Focus Query</label>
+          <input id="aqgQueryInput" type="text" class="input-base" placeholder="e.g. Photosynthesis light reactions, ATP synthase…" required />
+        </div>
+        <div class="editor-grid-2">
+          <div>
+            <label class="field-label" for="aqgSourceSelect">Source Scope</label>
+            <select id="aqgSourceSelect" class="input-base">
+              <option value="">All Subject Sources (Hybrid RAG)</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="aqgCountInput">Question Count</label>
+            <input id="aqgCountInput" type="number" min="1" max="15" value="5" class="input-base" />
+          </div>
+        </div>
+        <div class="editor-grid-2">
+          <div>
+            <label class="field-label" for="aqgTypeSelect">Question Type</label>
+            <select id="aqgTypeSelect" class="input-base">
+              <option value="mcq">Multiple Choice (MCQ)</option>
+              <option value="true_false">True / False</option>
+              <option value="checkbox">Checkbox (Multi-Select)</option>
+              <option value="sentence">Sentence / Fill-in</option>
+              <option value="situational">Situational</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="aqgTierSelect">Gaokao Tier</label>
+            <select id="aqgTierSelect" class="input-base">
+              <option value="1">Tier 1 — Recall</option>
+              <option value="2">Tier 2 — Application</option>
+              <option value="3">Tier 3 — Synthesis</option>
+            </select>
+          </div>
+        </div>
+        <div class="editor-grid-2">
+          <div>
+            <label class="field-label" for="aqgProviderSelect">AI Provider (Optional BYOK)</label>
+            <select id="aqgProviderSelect" class="input-base">
+              <option value="auto">Server Default</option>
+              <option value="gemini">Google Gemini</option>
+              <option value="openai">OpenAI</option>
+              <option value="openrouter">OpenRouter</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="aqgModelInput">Model Override (Optional)</label>
+            <input id="aqgModelInput" type="text" class="input-base" placeholder="e.g. gemini-2.0-flash" />
+          </div>
+        </div>
+        <div>
+          <label class="field-label" for="aqgApiKeyInput">BYOK API Key (Optional — kept in session only)</label>
+          <input id="aqgApiKeyInput" type="password" autocomplete="off" class="input-base" placeholder="Leave blank to use server key" />
+        </div>
+        <div id="aqgStatusMsg" class="hidden font-mono text-amber" style="font-size:0.75rem;"></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
+          <button id="cancelAqgBtn" type="button" class="btn btn-ghost btn-sm">Cancel</button>
+          <button id="runAqgBtn" type="submit" class="btn btn-primary btn-sm">Generate Questions</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="/js/pages/maker.js"></script>
+</body>
+</html>

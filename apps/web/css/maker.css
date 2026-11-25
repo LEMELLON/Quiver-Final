@@ -1,0 +1,635 @@
+/* Quiver Multi-Pane Quiz Maker Studio (FF1 + FF6) */
+
+html, body {
+  height: 100%;
+  background: var(--void);
+  color: var(--ink);
+}
+
+.maker-body {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* Top Bar */
+.maker-topbar {
+  height: 56px;
+  flex-shrink: 0;
+  background: rgba(18, 24, 33, 0.96);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--edge);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  gap: 12px;
+  z-index: 40;
+}
+
+.maker-topbar-left,
+.maker-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.maker-title-wrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.maker-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mute);
+  line-height: 1;
+}
+
+.maker-title-input {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  padding: 2px 6px;
+  margin-left: -6px;
+  margin-top: 2px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--ink);
+  width: 240px;
+  max-width: 34vw;
+  text-overflow: ellipsis;
+}
+
+.maker-title-input:hover {
+  border-color: var(--edge);
+}
+
+.maker-title-input:focus {
+  outline: none;
+  background: var(--input-bg);
+  border-color: var(--amber);
+}
+
+.save-pill {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--edge);
+  background: var(--input-bg);
+  color: var(--mute);
+  white-space: nowrap;
+}
+
+.save-pill.saving {
+  color: var(--amber);
+  border-color: rgba(245, 185, 66, 0.45);
+}
+
+.save-pill.saved {
+  color: #6ee7b7;
+  border-color: rgba(34, 197, 94, 0.4);
+}
+
+.save-pill.error {
+  color: #fda4af;
+  border-color: rgba(239, 87, 101, 0.45);
+}
+
+/* 4-Column Resizable Studio Grid */
+.maker-layout {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns:
+    var(--source-w, 220px)
+    6px
+    var(--pane1-w, minmax(340px, 1.15fr))
+    6px
+    var(--pane2-w, minmax(260px, 0.95fr))
+    6px
+    minmax(300px, 1.15fr);
+  gap: 0;
+  padding: 10px 12px;
+  overflow: hidden;
+}
+
+.maker-layout.source-collapsed {
+  --source-w: 78px;
+}
+
+.studio-pane {
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.pane-header {
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--edge);
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: rgba(15, 21, 29, 0.55);
+}
+
+.pane-title {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mute);
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pane-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px;
+}
+
+/* Resize Dividers */
+.pane-divider {
+  width: 6px;
+  cursor: col-resize;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  touch-action: none;
+}
+
+.pane-divider::after {
+  content: '';
+  width: 2px;
+  height: 36px;
+  border-radius: 2px;
+  background: var(--edge);
+  transition: background 0.15s, height 0.15s;
+}
+
+.pane-divider:hover::after,
+.pane-divider.dragging::after {
+  background: var(--amber);
+  height: 72px;
+}
+
+/* Column 1: Source Stack */
+.source-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.source-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px;
+  border-radius: var(--radius-sm);
+  background: var(--input-bg);
+  border: 1px solid var(--edge);
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.source-item:hover {
+  border-color: var(--edge-bright);
+  background: var(--card-hover);
+}
+
+.source-item.active {
+  border-color: var(--amber);
+  background: rgba(245, 185, 66, 0.08);
+}
+
+.source-badge-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  border: 1px solid var(--edge);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--amber);
+  flex-shrink: 0;
+  text-transform: uppercase;
+}
+
+.source-item-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.maker-layout.source-collapsed .source-item-meta,
+.maker-layout.source-collapsed #sourcePane .pane-title {
+  display: none;
+}
+
+.maker-layout.source-collapsed .source-item {
+  justify-content: center;
+  padding: 6px;
+}
+
+.source-item-name {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.source-item-sub {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  color: var(--mute);
+  margin-top: 2px;
+}
+
+/* Column 2: Sections + Question Nav + Editor */
+.sections-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--edge);
+  background: var(--input-bg);
+}
+
+.section-chip {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--edge);
+  background: var(--card);
+  color: var(--mute);
+  transition: border-color 0.15s, color 0.15s;
+}
+
+.section-chip.active {
+  border-color: var(--violet);
+  color: #ddd6fe;
+  background: rgba(139, 123, 240, 0.16);
+}
+
+.question-nav-wrap {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--edge);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.question-nav-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.q-chip {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--edge);
+  background: var(--input-bg);
+  color: var(--mute);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.q-chip:hover {
+  border-color: var(--edge-bright);
+  color: var(--ink);
+}
+
+.q-chip.active {
+  border-color: var(--amber);
+  background: rgba(245, 185, 66, 0.14);
+  color: var(--amber);
+}
+
+.q-chip .q-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--mute);
+}
+
+.q-chip.verified .q-dot { background: var(--success); }
+.q-chip.unverified .q-dot { background: var(--danger); }
+
+.editor-card {
+  background: var(--card);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  margin-bottom: 12px;
+}
+
+.editor-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.editor-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.choice-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.choice-row input[type="radio"],
+.choice-row input[type="checkbox"] {
+  accent-color: var(--amber);
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.snippet-slot {
+  border-left: 3px solid var(--edge);
+  padding-left: 10px;
+  margin-bottom: 10px;
+}
+
+.snippet-slot.slot-source { border-left-color: var(--amber); }
+.snippet-slot.slot-question { border-left-color: var(--violet); }
+.snippet-slot.slot-answer { border-left-color: var(--success); }
+
+/* Column 3: Formatted Text + Highlights */
+.doc-text-container {
+  font-size: 0.92rem;
+  line-height: 1.7;
+  color: var(--ink);
+  user-select: text;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.doc-text-container h1,
+.doc-text-container h2,
+.doc-text-container h3 {
+  color: var(--amber);
+  margin: 0.8em 0 0.35em;
+  line-height: 1.3;
+}
+
+.doc-text-container p {
+  margin: 0 0 0.75em;
+}
+
+/* Column 4: Visual Document Preview */
+.pane3-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.page-input-num {
+  width: 52px;
+  text-align: center;
+  background: var(--input-bg);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-sm);
+  padding: 4px 6px;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--ink);
+}
+
+.sync-beacon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--amber);
+  background: rgba(245, 185, 66, 0.1);
+  border: 1px solid rgba(245, 185, 66, 0.35);
+  border-radius: 999px;
+  padding: 3px 9px;
+}
+
+.sync-beacon-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--amber);
+  animation: beaconPulse 1.6s ease-in-out infinite;
+}
+
+@keyframes beaconPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+
+.pane3-qnav {
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--edge);
+  padding: 7px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  background: rgba(15, 21, 29, 0.4);
+}
+
+.visual-viewport {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: #090d12;
+}
+
+/* PDF Stage & TextLayer */
+.pdf-stage {
+  position: relative;
+  display: inline-block;
+  box-shadow: var(--shadow-lg);
+  background: #fff;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.pdf-stage canvas {
+  display: block;
+}
+
+.pdf-text-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0.25;
+  line-height: 1;
+  user-select: text;
+  z-index: 2;
+}
+
+.pdf-text-layer span {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+}
+
+.pdf-text-layer ::selection {
+  background: rgba(245, 185, 66, 0.45);
+}
+
+.pdf-highlight-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.pdf-hl-box {
+  position: absolute;
+  border-radius: 2px;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.pdf-hl-box.hl-source { background: rgba(245, 185, 66, 0.34); border-bottom: 2px solid var(--amber); }
+.pdf-hl-box.hl-question { background: rgba(139, 123, 240, 0.34); border-bottom: 2px solid var(--violet); }
+.pdf-hl-box.hl-answer { background: rgba(34, 197, 94, 0.3); border-bottom: 2px solid var(--success); }
+.pdf-hl-box.hl-standalone { background: rgba(34, 211, 238, 0.28); border-bottom: 2px solid var(--cyan); }
+
+/* PPTX 16:9 Stage */
+.pptx-stage-wrap {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.pptx-slide {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #ffffff;
+  color: #111827;
+  border-radius: 6px;
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  user-select: text;
+}
+
+.pptx-shape {
+  position: absolute;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+.pptx-shape p {
+  margin: 0 0 0.25em;
+}
+
+.pptx-image {
+  position: absolute;
+  object-fit: contain;
+}
+
+/* DOCX / TXT A4 Paper Preview */
+.doc-paper-preview {
+  width: 100%;
+  max-width: 720px;
+  min-height: 820px;
+  background: #f8fafc;
+  color: #0f172a;
+  padding: 40px 44px;
+  border-radius: 4px;
+  box-shadow: var(--shadow-lg);
+  font-size: 0.94rem;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  user-select: text;
+}
+
+.image-preview {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 6px;
+  box-shadow: var(--shadow-lg);
+}
+
+/* Floating Selection Action Toolbar */
+.selection-toolbar {
+  position: fixed;
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  background: var(--panel);
+  border: 1px solid var(--edge-bright);
+  border-radius: var(--radius-md);
+  padding: 6px;
+  box-shadow: var(--shadow-lg);
+}
+
+.selection-toolbar .btn {
+  padding: 5px 9px;
+  font-size: 0.68rem;
+}
+
+/* Responsive fallback on narrow screens */
+@media (max-width: 1120px) {
+  .maker-body {
+    height: auto;
+    overflow: auto;
+  }
+  .maker-layout {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    overflow: visible;
+  }
+  .pane-divider {
+    display: none;
+  }
+  .studio-pane {
+    max-height: 75vh;
+  }
+}
