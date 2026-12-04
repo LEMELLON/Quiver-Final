@@ -44,3 +44,10 @@ Security: L1 "correct first" ordering done server-side; L1 sessions are practice
 - [x] `web-builder` B: delete live.html/live.js + nav/links; scan.js quiz_sessions → RPCs; remove top-level Quiz Maker entry (quizzes created only inside a subject)
 - [x] `test-architect` + `reviewer-auditor` -> `/ponytail-review` -> update docs/QUIVER_SPEC.md FF4 -> commit `feat(m7): ...`
 - [x] `debugger`: root `eslint .` broken (stale `eslint-config-next` after vanilla switch)
+
+## M8 — Compromise NLP, Fix Text, OCR Hierarchy & AQG v7 (2026-11-27)
+- [ ] `ai-ingest-engineer` (Slice A): Vendor standalone browser+Node ESM `compromise.mjs` (`< 1 MB`) into `apps/web/js/vendor/compromise.mjs` + ignore in `eslint.config.mjs`
+- [ ] `ai-ingest-engineer` (Slice B): Upgrade `apps/web/js/text-fixer.js` (superscript Y-grouping, 10th-pct `baseX`, soft-hyphen, PUA bullets, safe boundary splits, protected lexicon DP splitter, multi-signal OCR noise filter, shared `reconstructOcrLayout`) + `apps/web/js/doc-ingest.js` & `quiver-aqg-bench/scripts/extract.mjs` (`<a:br/>` fix + Tesseract `{ blocks: true }`)
+- [ ] `ai-ingest-engineer` (Slice C): Simplify & upgrade `apps/web/js/maker-engine/nl-aqg.js` + `wh-facet-aqg.js` (delete `2b` Card-style, tighten `colonDashMatch`/`isLeafFragment`/`acronym`/`TIER_C_VERBS_RE`/`heading_bullet`, `compromise` `.toInfinitive()` + `dateDash` verb gate + Tier C/D prose & POS gate)
+- [ ] `test-architect`: Update `tests/nl-aqg.test.ts`, run `pnpm lint && pnpm typecheck && pnpm test`, `eval-nl-aqg.mjs` (`1Database Security.pdf` >=75% T1_CORE / >=90% Cap@20), re-extract corpus, run `v7-all39-cap20` + 39-agent logic audit
+- [ ] `reviewer-auditor` -> Vercel deploy (`https://quiver-web-five.vercel.app`) -> live browser check (<=2 agents, UI only)

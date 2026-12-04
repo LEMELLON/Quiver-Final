@@ -1,5 +1,6 @@
 import { getSupabase, requireAuth, logFeatureEvent } from '../supabase.js';
 import { esc, toast, renderNav } from '../ui.js';
+import { friendlyDbError } from '../taker-utils.js';
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
@@ -147,7 +148,7 @@ async function handleDecodedQr(rawText) {
 
   const { data: exam, error } = await state.supabase.rpc('get_printable_exam', { p_exam_id: examId });
   if (error || !exam) {
-    toast(error?.message || 'Printable exam not found', 'error');
+    toast(friendlyDbError(error, 'Printable exam not found'), 'error');
     return;
   }
 
@@ -279,7 +280,7 @@ async function handleSubmitAndGrade() {
   });
 
   if (sessErr || !sessionId) {
-    toast(sessErr?.message || 'Failed to create quiz session', 'error');
+    toast(friendlyDbError(sessErr, 'Failed to create quiz session'), 'error');
     btn.disabled = false;
     btn.textContent = 'Submit & Grade Exam';
     return;
@@ -309,7 +310,7 @@ async function handleSubmitAndGrade() {
     if (gradeErr) {
       if (fb) {
         fb.classList.remove('hidden');
-        fb.innerHTML = `<span class="text-danger">Error: ${esc(gradeErr.message)}</span>`;
+        fb.innerHTML = `<span class="text-danger">Error: ${esc(friendlyDbError(gradeErr, 'Failed to grade item.'))}</span>`;
       }
       continue;
     }

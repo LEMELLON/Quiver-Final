@@ -857,7 +857,11 @@ function wireEvents() {
         if (error) throw error;
         toast('Reviewer created', 'success');
       } else if (quickCreateKind === 'schedule') {
-        const days = Math.max(0, Math.trunc(Number(val2) || 1));
+        if (val2 && !/^\d+$/.test(val2)) {
+          toast('Enter a whole number of days (0 or more).', 'error');
+          return;
+        }
+        const days = val2 ? Number(val2) : 1;
         const target = new Date(Date.now() + days * 86400000).toISOString();
         const { error } = await supabase.from('study_schedule_items').insert({
           user_id: currentUser.id,
@@ -930,6 +934,21 @@ function wireEvents() {
 
     try {
       const payload = JSON.parse(await file.text());
+      if (payload && typeof payload === 'object' && typeof payload.title === 'string') {
+        const baseTitle = payload.title.trim() || 'Imported Quiz';
+        const existingTitles = new Set(
+          quizzes.map((q) => String(q.title || '').trim().toLowerCase())
+        );
+        if (existingTitles.has(baseTitle.toLowerCase())) {
+          let candidate = `${baseTitle} (Imported)`;
+          let counter = 2;
+          while (existingTitles.has(candidate.toLowerCase())) {
+            candidate = `${baseTitle} (Imported ${counter})`;
+            counter += 1;
+          }
+          payload.title = candidate;
+        }
+      }
       const { error } = await supabase.rpc('import_quiz', {
         p_subject_id: activeSubjectId,
         p_payload: payload,

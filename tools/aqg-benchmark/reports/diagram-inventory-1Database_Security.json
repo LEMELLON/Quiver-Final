@@ -1,0 +1,402 @@
+{
+  "sourceFile": "1Database Security.pdf",
+  "totalPages": 45,
+  "imageOnlyPages": [
+    2
+  ],
+  "hybridDiagramTablePages": [
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    37,
+    38,
+    39,
+    40,
+    41,
+    42,
+    43,
+    44,
+    45
+  ],
+  "inventory": [
+    {
+      "page": 2,
+      "kind": "IMAGE_ONLY",
+      "imageOpCount": 1,
+      "textChars": 0,
+      "hasFigureTableCaption": false,
+      "preview": ""
+    },
+    {
+      "page": 3,
+      "kind": "HYBRID_DIAGRAM_TABLE",
+      "imageOpCount": 7,
+      "textChars": 380,
+      "hasFigureTableCaption": false,
+      "preview": "Introduction to Database Security | Issues (cont’d.) |   Database works as part of a network of"
+    },
+    {
+      "page": 4,
+      "kind": "HYBRID_DIAGRAM_TABLE",
+      "imageOpCount": 6,
+      "textChars": 347,
+      "hasFigureTableCaption": false,
+      "preview": "Introduction to Database Security | Issues (cont’d.) |   Discretionary security mechanisms"
+    },
+    {
+      "page": 5,
+      "kind": "HYBRID_DIAGRAM_TABLE",
+      "imageOpCount": 9,
+      "textChars": 482,
+      "hasFigureTableCaption": false,
+      "preview": "Introduction to Database Security | Issues (cont’d.) |   Control measures"
+    },
+    {
+      "page": 6,
+      "kind": "HYBRID_DIAGRAM_TABLE",
+      "imageOpCount": 8,
+      "textChars": 362,
+      "hasFigureTableCaption": false,
+      "preview": "Database Security and the DBA |   Database administrator (DBA) |       Central authority for administering database"
+    },
+    {
+      "page": 7,
+      "kind": "HYBRID_DIAGRAM_TABLE",
+      "imageOpCount": 6,
+      "textChars": 405,
+      "hasFigureTableCaption": false,
+      "preview": "Access Control, User Accounts, and | Database Audits |   User must log in using assigned username and"
+    },
+    {
+      "page": 8,
+      "kind": "HYBRID_DIAGRAM_TABLE",
+      "imageOpCount": 6,
+      "textChars": 321,
+      "hasFigureTableCaption": false,
+      "preview": "Sensitive Data and Types of | Disclosures |   Sensitivity of data"
+    },
+    {
+      "page": 9,
+      "kind": "HYBRID_DIAGRAM_TABLE",
+      "imageOpCount": 8,
+      "textChars": 432,
+      "hasFigureTableCaption": false,
+      "preview": "Sensitive Data and Types of | Disclosures (cont’d.) |   Factors in deciding whether it is safe to reveal the"
+    },
+    {
+      "page": 10,
+      "kind": "HYBRID_DIAGRAM_TABLE",
+      "imageOpCount": 5,
+      "textChars": 383,
+      "hasFigureTableCaption": false,
+      "preview": "Sensitive Data and Types of | Disclosures (cont’d.) |   Typically a tradeoff between precision and"
+    },
+    {
+      "page": 11,
+      "kind": "HYBRID_DIAGRAM_TABLE",
+      "imageOpCount": 6,
+      "textChars": 495,
+      "hasFigureTableCaption": false,
+      "preview": "Relationship Between Information | Security and Information Privacy |   Concept of privacy goes beyond security"
+    },
+    {
+      "page": 12,
+      "kind": "HYBRID_DIAGRAM_TABLE",
+      "imageOpCount": 7,
+      "textChars": 411,
+      "hasFigureTableCaption": false,
+      "preview": "30.2 Discretionary Access Control Based | on Granting and Revoking Privileges |   Two levels for assigning privileges to use a"
+    },
+    {
+      "page": 13,
+      "kind": "HYBRID_DIAGRAM_TABLE",
+      "imageOpCount": 7,
+      "textChars": 460,
+      "hasFigureTableCaption": false,
+      "preview": "Discretionary Access Control (cont’d.) |   Relation or table level (cont’d.) |       Each relation R assigned an owner account"
+    },
+    {
+      "page": 14,
+      "kind": "HYBRID_DIAGRAM_TABLE",
+      "imageOpCount": 4,
+      "textChars": 387,
+      "hasFigureTableCaption": false,
+      "preview": "Specifying Privileges Through the | Use of Views |   Consider owner A of relation R and other party B"
+    },
+    {
+      "page": 15,
+      "kind": "HYBRID_DIAGRAM_TABLE",
+      "imageOpCount": 6,
+      "textChars": 457,
+      "hasFigureTableCaption": false,
+      "preview": "Revocation and Propagation of | Privileges |   Revoking of Privileges"
+    },
+    {
+      "page": 16,
+      "kind": "HYBRID_DIAGRAM_TABLE",
+      "imageOpCount": 5,
+      "textChars": 486,
+      "hasFigureTableCaption": false,
+      "preview": "Revocation and Propagation of | Privileges (cont’d.) |   Horizontal and vertical propagation limits"
+    },
+    {
+      "page": 17,
+      "kind": "HYBRID_DIAGRAM_TABLE",
+      "imageOpCount": 9,
+      "textChars": 456,
+      "hasFigureTableCaption": false,
+      "preview": "30.3 Mandatory Access Control and Role- | Based Access Control for Multilevel Security |   Mandatory access control"
+    },
+    {
+      "page": 18,
+      "kind": "TEXT_ONLY",
+      "imageOpCount": 6,
+      "textChars": 503,
+      "hasFigureTableCaption": false,
+      "preview": "Mandatory Access Control and Role-Based | Access Control for Multilevel Security (cont’d.) |   Simple security property"
+    },
+    {
+      "page": 19,
+      "kind": "HYBRID_DIAGRAM_TABLE",
+      "imageOpCount": 1,
+      "textChars": 353,
+      "hasFigureTableCaption": true,
+      "preview": "Figure 30.2 A multilevel | relation to illustrate multilevel | security (a) The original"
+    },
+    {
+      "page": 20,
+      "kind": "HYBRID_DIAGRAM_TABLE",
+      "imageOpCount": 5,
+      "textChars": 362,
+      "hasFigureTableCaption": false,
+      "preview": "Comparing Discretionary Access | Control and Mandatory Access Control |   DAC policies have a high degree of flexibility"
+    },
+    {
+      "page": 21,
+      "kind": "HYBRID_DIAGRAM_TABLE",
+      "imageOpCount": 7,
+      "textChars": 379,
+      "hasFigureTableCaption": false,
+      "preview": "Role-Based Access Control |   Permissions associated with organizational roles |       Users are assigned to appropriate roles"
+    },
+    {
+      "page": 22,
+      "kind": "HYBRID_DIAGRAM_TABLE",
+      "imageOpCount": 6,
+      "textChars": 421,
+      "hasFigureTableCaption": false,
+      "preview": "Label-Based Security and Row-Level | Access Control |   Sophisticated access control rules implemented"
+    },
+    {
+      "page": 23,
+      "kind": "HYBRID_DIAGRAM_TABLE",
+      "imageOpCount": 6,
+      "textChars": 387,
+      "hasFigureTableCaption": false,
+      "preview": "XML Access Control |   Digital signatures for XML |       XML Signature Syntax and Processing"
+    },
+    {
+      "page": 24,
+      "kind": "HYBRID_DIAGRAM_TABLE",
+      "imageOpCount": 6,
+      "textChars": 397,
+      "hasFigureTableCaption": false,
+      "preview": "Access Control Policies for the Web | and Mobile Applications |   E-commerce environments require elaborate"
+    },
+    {
+      "page": 25,
+      "kind": "HYBRID_DIAGRAM_TABLE",
+      "imageOpCount": 7,
+      "textChars": 285,
+      "hasFigureTableCaption": false,
+      "preview": "30.4 SQL Injection |   SQL injection |       Most common threat to database system"
+    },
+    {
+      "page": 26,
+      "kind": "HYBRID_DIAGRAM_TABLE",
+      "imageOpCount": 6,
+      "textChars": 419,
+      "hasFigureTableCaption": false,
+      "preview": "SQL Injection Methods |   Attacker injects a string input through the |   application"
+    },
+    {
+      "page": 27,
+      "kind": "HYBRID_DIAGRAM_TABLE",
+      "imageOpCount": 6,
+      "textChars": 482,
+      "hasFigureTableCaption": false,
+      "preview": "SQL Injection Methods (cont’d.) |   SQL manipulation (cont’d.) |       Typical manipulation attack occurs during"
+    },
+    {
+      "page": 28,
+      "kind": "HYBRID_DIAGRAM_TABLE",
+      "imageOpCount": 6,
+      "textChars": 278,
+      "hasFigureTableCaption": false,
+      "preview": "Risks Associated with SQL Injection |   Database fingerprinting |   Denial of service"
+    },
+    {
+      "page": 29,
+      "kind": "HYBRID_DIAGRAM_TABLE",
+      "imageOpCount": 8,
+      "textChars": 459,
+      "hasFigureTableCaption": false,
+      "preview": "Protection Techniques |   Blind variables (using parameterized statements) |       Protects against injection attacks"
+    },
+    {
+      "page": 30,
+      "kind": "HYBRID_DIAGRAM_TABLE",
+      "imageOpCount": 5,
+      "textChars": 486,
+      "hasFigureTableCaption": false,
+      "preview": "30.5 Introduction to Statistical | Database Security |   Statistical databases used to provide statistics"
+    },
+    {
+      "page": 31,
+      "kind": "HYBRID_DIAGRAM_TABLE",
+      "imageOpCount": 8,
+      "textChars": 477,
+      "hasFigureTableCaption": false,
+      "preview": "Introduction to Statistical | Database Security (cont’d.) |   Only statistical queries are allowed"
+    },
+    {
+      "page": 32,
+      "kind": "HYBRID_DIAGRAM_TABLE",
+      "imageOpCount": 6,
+      "textChars": 481,
+      "hasFigureTableCaption": false,
+      "preview": "30.6 Introduction to Flow Control |   Flow control |       Regulates the distribution or flow of information"
+    },
+    {
+      "page": 33,
+      "kind": "HYBRID_DIAGRAM_TABLE",
+      "imageOpCount": 4,
+      "textChars": 388,
+      "hasFigureTableCaption": false,
+      "preview": "Introduction to Flow Control (cont’d.) |   Covert channels |       Allows information to pass from a higher"
+    },
+    {
+      "page": 34,
+      "kind": "TEXT_ONLY",
+      "imageOpCount": 7,
+      "textChars": 531,
+      "hasFigureTableCaption": false,
+      "preview": "30.7 Encryption and Public Key | Infrastructures |   Encryption converts data into cyphertext"
+    },
+    {
+      "page": 35,
+      "kind": "TEXT_ONLY",
+      "imageOpCount": 9,
+      "textChars": 548,
+      "hasFigureTableCaption": false,
+      "preview": "Encryption and Public Key | Infrastructures (cont’d.) |   Symmetric key algorithms"
+    },
+    {
+      "page": 36,
+      "kind": "TEXT_ONLY",
+      "imageOpCount": 7,
+      "textChars": 559,
+      "hasFigureTableCaption": false,
+      "preview": "Encryption and Public Key | Infrastructures (cont’d.) |   Public (asymmetric) key encryption steps"
+    },
+    {
+      "page": 37,
+      "kind": "HYBRID_DIAGRAM_TABLE",
+      "imageOpCount": 5,
+      "textChars": 324,
+      "hasFigureTableCaption": false,
+      "preview": "Digital Signatures |   Consist of string of symbols |   Each is unique"
+    },
+    {
+      "page": 38,
+      "kind": "HYBRID_DIAGRAM_TABLE",
+      "imageOpCount": 7,
+      "textChars": 449,
+      "hasFigureTableCaption": false,
+      "preview": "Digital Certificates |   Combines value of a public key with the identity |   of the person or service that holds the"
+    },
+    {
+      "page": 39,
+      "kind": "HYBRID_DIAGRAM_TABLE",
+      "imageOpCount": 9,
+      "textChars": 477,
+      "hasFigureTableCaption": false,
+      "preview": "30.8 Privacy Issues and Preservation |   Growing challenge for database security |   Limit performing large-scale mining and analysis"
+    },
+    {
+      "page": 40,
+      "kind": "HYBRID_DIAGRAM_TABLE",
+      "imageOpCount": 5,
+      "textChars": 314,
+      "hasFigureTableCaption": false,
+      "preview": "30.9 Challenges to Maintaining | Database Security |   Data quality"
+    },
+    {
+      "page": 41,
+      "kind": "HYBRID_DIAGRAM_TABLE",
+      "imageOpCount": 6,
+      "textChars": 249,
+      "hasFigureTableCaption": false,
+      "preview": "Challenges to Maintaining | Database Security (cont’d.) |   Database survivability"
+    },
+    {
+      "page": 42,
+      "kind": "HYBRID_DIAGRAM_TABLE",
+      "imageOpCount": 6,
+      "textChars": 446,
+      "hasFigureTableCaption": false,
+      "preview": "30.10 Oracle Label-Based Security |   Oracle label security |       Enables row-level access control"
+    },
+    {
+      "page": 43,
+      "kind": "HYBRID_DIAGRAM_TABLE",
+      "imageOpCount": 1,
+      "textChars": 180,
+      "hasFigureTableCaption": false,
+      "preview": "Label Security Architecture |         Figure 30.4 Oracle label security architecture. Data from: Oracle (2007) |     Copyright © 2016 Ramez "
+    },
+    {
+      "page": 44,
+      "kind": "HYBRID_DIAGRAM_TABLE",
+      "imageOpCount": 1,
+      "textChars": 205,
+      "hasFigureTableCaption": false,
+      "preview": "How Data Labels and User Labels | Work Together |       Figure 30.5 Data labels user labels in Oracle. Data from: (2007)"
+    },
+    {
+      "page": 45,
+      "kind": "HYBRID_DIAGRAM_TABLE",
+      "imageOpCount": 9,
+      "textChars": 288,
+      "hasFigureTableCaption": false,
+      "preview": "30.11 Summary |   Threats to databases |   Types of control measures"
+    }
+  ]
+}

@@ -358,7 +358,7 @@
   </div>
 
   <!-- Subject Modal -->
-  <div id="subjectModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+  <div id="subjectModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="subjectModalTitle">
     <div class="modal-box">
       <div class="modal-header">
         <h3 id="subjectModalTitle" class="modal-title">New Subject</h3>
@@ -382,10 +382,10 @@
   </div>
 
   <!-- Members Modal -->
-  <div id="membersModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+  <div id="membersModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="membersModalTitle">
     <div class="modal-box">
       <div class="modal-header">
-        <h3 class="modal-title">Subject Members</h3>
+        <h3 id="membersModalTitle" class="modal-title">Subject Members</h3>
         <button class="icon-btn btn-sm" data-close-modal="membersModal" type="button">Close</button>
       </div>
       <form id="memberInviteForm" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
@@ -402,7 +402,7 @@
   </div>
 
   <!-- Generic Create Modal (Topic / Quiz / Reviewer / Schedule) -->
-  <div id="quickCreateModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+  <div id="quickCreateModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="quickCreateTitle">
     <div class="modal-box">
       <div class="modal-header">
         <h3 id="quickCreateTitle" class="modal-title">Create</h3>

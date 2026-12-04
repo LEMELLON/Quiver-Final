@@ -1,0 +1,277 @@
+{
+  "evaluatedAt": "2026-11-26T22:50:29.006Z",
+  "repSummaries": [
+    {
+      "summary": {
+        "filename": "RIZ-1-Week-3.pptx",
+        "goldTotal": 51,
+        "goldKept": 32,
+        "goldT1": 15,
+        "goldReject": 19,
+        "s1Emitted": 17,
+        "s1KeptRecall": 0.625,
+        "s1T1Recall": 0.6667,
+        "qwenKept": 6,
+        "qwenMatchedGoldKept": 6,
+        "qwenMatchedGoldReject": 0
+      },
+      "rows": [
+        {
+          "idx": 1,
+          "page": 2,
+          "qwenQuestion": "Spanish rule for the first 100 years was exercised in most areas through a type of tax farming imported from the Americas and known as the ___.",
+          "qwenAnswer": "Encomienda",
+          "qwenVerified": true,
+          "goldTier": "T1_CORE",
+          "goldKeep": true,
+          "goldQuestion": "What type of tax farming imported from the Americas was Spanish rule for the first 100 years exercised through in most areas?",
+          "goldAnswer": "Encomienda",
+          "sim": 1
+        },
+        {
+          "idx": 2,
+          "page": 2,
+          "qwenQuestion": "___ government in Manila retained a medieval cast until the 19th century, and the governor-general was so powerful that he was often likened to an independent monarch.",
+          "qwenAnswer": "Central",
+          "qwenVerified": true,
+          "goldTier": "T2_DETAIL",
+          "goldKeep": true,
+          "goldQuestion": "What was the governor-general often likened to because he was so powerful?",
+          "goldAnswer": "an independent monarch",
+          "sim": 1
+        },
+        {
+          "idx": 3,
+          "page": 2,
+          "qwenQuestion": "Audiencia or high court was dominated by a governor-general ___ dominated the island not only as the political capital.",
+          "qwenAnswer": "Manila",
+          "qwenVerified": true,
+          "goldTier": "T2_DETAIL",
+          "goldKeep": true,
+          "goldQuestion": "What was the Audiencia or high court dominated by?",
+          "goldAnswer": "a governor-general",
+          "sim": 0.58
+        },
+        {
+          "idx": 4,
+          "page": 3,
+          "qwenQuestion": "___ and political institutions were also altered under Spanish impact but less thoroughly than in the religious realm.",
+          "qwenAnswer": "Economic",
+          "qwenVerified": true,
+          "goldTier": "T2_DETAIL",
+          "goldKeep": true,
+          "goldQuestion": "How were economic and political institutions altered under Spanish impact compared to the religious realm?",
+          "goldAnswer": "less thoroughly than in the religious realm",
+          "sim": 1
+        },
+        {
+          "idx": 5,
+          "page": 3,
+          "qwenQuestion": "The priest tried to move all the people into pueblos, or villages, ___ the great stone churches.",
+          "qwenAnswer": "surrounding",
+          "qwenVerified": true,
+          "goldTier": "T1_CORE",
+          "goldKeep": true,
+          "goldQuestion": "Into what did the priest try to move all the people surrounding the great stone churches?",
+          "goldAnswer": "pueblos, or villages",
+          "sim": 1
+        },
+        {
+          "idx": 6,
+          "page": 3,
+          "qwenQuestion": "The datu’s hereditary position became subject to Spanish appointment ___ or the ruling and educated upper class during the Spanish colonial period played an important role in the friar-dominated local government",
+          "qwenAnswer": "Principalia",
+          "qwenVerified": true,
+          "goldTier": "T1_CORE",
+          "goldKeep": true,
+          "goldQuestion": "What was the Principalia during the Spanish colonial period that played an important role in the friar-dominated local government?",
+          "goldAnswer": "the ruling and educated upper class",
+          "sim": 0.72
+        }
+      ]
+    },
+    {
+      "summary": {
+        "filename": "Entity-Framework-Core-Database-First-Approach.pptx",
+        "goldTotal": 28,
+        "goldKept": 13,
+        "goldT1": 9,
+        "goldReject": 15,
+        "s1Emitted": 4,
+        "s1KeptRecall": 0.3846,
+        "s1T1Recall": 0.3333,
+        "qwenKept": 4,
+        "qwenMatchedGoldKept": 4,
+        "qwenMatchedGoldReject": 0
+      },
+      "rows": [
+        {
+          "idx": 1,
+          "page": 3,
+          "qwenQuestion": "What does ORM stand for?",
+          "qwenAnswer": "Object Relational Mapper",
+          "qwenVerified": true,
+          "goldTier": "T1_CORE",
+          "goldKeep": true,
+          "goldQuestion": "What does EF Core equal?",
+          "goldAnswer": "ORM (Object Relational Mapper)",
+          "sim": 1
+        },
+        {
+          "idx": 2,
+          "page": 4,
+          "qwenQuestion": "What is EF Core?",
+          "qwenAnswer": "framework that lets C# apps talk to relational databases without manually writing SQL",
+          "qwenVerified": true,
+          "goldTier": "T1_CORE",
+          "goldKeep": true,
+          "goldQuestion": "What does EF Core let C# apps talk to without manually writing SQL?",
+          "goldAnswer": "relational databases",
+          "sim": 1
+        },
+        {
+          "idx": 3,
+          "page": 7,
+          "qwenQuestion": "In which approach do we scaffold models from an existing database?",
+          "qwenAnswer": "Database-First",
+          "qwenVerified": true,
+          "goldTier": "T1_CORE",
+          "goldKeep": true,
+          "goldQuestion": "In Database-First, what do we scaffold from an existing database?",
+          "goldAnswer": "models",
+          "sim": 1
+        },
+        {
+          "idx": 4,
+          "page": 9,
+          "qwenQuestion": "Which mechanism generates models and Db Context?",
+          "qwenAnswer": "EF Core",
+          "qwenVerified": true,
+          "goldTier": "T2_DETAIL",
+          "goldKeep": true,
+          "goldQuestion": "What does the Scaffold-Db Context command generate?",
+          "goldAnswer": "models and Db Context",
+          "sim": 1
+        }
+      ]
+    },
+    {
+      "summary": {
+        "filename": "AI-Engineering-Fundamentals-AI-Assisted-Final-Exam.pptx",
+        "goldTotal": 81,
+        "goldKept": 56,
+        "goldT1": 23,
+        "goldReject": 25,
+        "s1Emitted": 55,
+        "s1KeptRecall": 0.7857,
+        "s1T1Recall": 0.6957,
+        "qwenKept": 4,
+        "qwenMatchedGoldKept": 4,
+        "qwenMatchedGoldReject": 0
+      },
+      "rows": [
+        {
+          "idx": 1,
+          "page": 1,
+          "qwenQuestion": "A practical, no-cost lesson for students who have built ASP.NET ___",
+          "qwenAnswer": "APIs",
+          "qwenVerified": true,
+          "goldTier": "T2_DETAIL",
+          "goldKeep": true,
+          "goldQuestion": "Who is this practical, no-cost lesson for?",
+          "goldAnswer": "Students who have built ASP.NET APIs",
+          "sim": 1
+        },
+        {
+          "idx": 2,
+          "page": 2,
+          "qwenQuestion": "___ improve an answer?",
+          "qwenAnswer": "How can retrieved documents",
+          "qwenVerified": true,
+          "goldTier": "T2_DETAIL",
+          "goldKeep": true,
+          "goldQuestion": "What are the three questions for today in Orientation?",
+          "goldAnswer": "What happens when Chat GPT answers? How do we give Chat GPT a useful task? How can retrieved documents improve an answer?",
+          "sim": 0.79
+        },
+        {
+          "idx": 3,
+          "page": 3,
+          "qwenQuestion": "I use the messages and ___ available to generate a response.",
+          "qwenAnswer": "context",
+          "qwenVerified": false,
+          "goldTier": "T1_CORE",
+          "goldKeep": true,
+          "goldQuestion": "What does Chat GPT use to generate a response?",
+          "goldAnswer": "The messages and context available",
+          "sim": 0.92
+        },
+        {
+          "idx": 4,
+          "page": 4,
+          "qwenQuestion": "The material the ___ can consider for this answer.",
+          "qwenAnswer": "model",
+          "qwenVerified": false,
+          "goldTier": "T1_CORE",
+          "goldKeep": true,
+          "goldQuestion": "What is the context window?",
+          "goldAnswer": "The material the model can consider for this answer.",
+          "sim": 0.8
+        }
+      ]
+    },
+    {
+      "summary": {
+        "filename": "AppDevHanzRoca.pdf",
+        "goldTotal": 319,
+        "goldKept": 243,
+        "goldT1": 61,
+        "goldReject": 76,
+        "s1Emitted": 89,
+        "s1KeptRecall": 0.2881,
+        "s1T1Recall": 0.4754,
+        "qwenKept": 3,
+        "qwenMatchedGoldKept": 0,
+        "qwenMatchedGoldReject": 3
+      },
+      "rows": [
+        {
+          "idx": 1,
+          "page": 1,
+          "qwenQuestion": "Application Development and Emerging Technologies - What is the course structure?",
+          "qwenAnswer": "18-Week Course Syllabus",
+          "qwenVerified": true,
+          "goldTier": "REJECT",
+          "goldKeep": false,
+          "goldQuestion": "What is the page footer text on Page 1?",
+          "goldAnswer": "Application Development and Emerging Technologies - 18-Week Course Syllabus",
+          "sim": 1
+        },
+        {
+          "idx": 2,
+          "page": 2,
+          "qwenQuestion": "Which of the following is associated with Course Learning Outcomes?",
+          "qwenAnswer": "Explain REST, HTTP, JSON, and client-server architecture",
+          "qwenVerified": true,
+          "goldTier": "REJECT",
+          "goldKeep": false,
+          "goldQuestion": "What is the second section heading on Page 2?",
+          "goldAnswer": "Course Learning Outcomes",
+          "sim": 1
+        },
+        {
+          "idx": 3,
+          "page": 4,
+          "qwenQuestion": "Week 1 - What is the focus of .NET Core?",
+          "qwenAnswer": "Introduction to Web APIs and ASP",
+          "qwenVerified": true,
+          "goldTier": "REJECT",
+          "goldKeep": false,
+          "goldQuestion": "What is the weekly heading for Week 1?",
+          "goldAnswer": "Week 1 - Introduction to Web APIs and ASP.NET Core",
+          "sim": 1
+        }
+      ]
+    }
+  ]
+}

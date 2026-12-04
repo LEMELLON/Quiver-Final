@@ -1,6 +1,17 @@
 import { getSupabase, requireAuth, logFeatureEvent } from '../supabase.js';
 import { esc, getParam, toast, formatRelative, renderNav } from '../ui.js';
-import { formatMmSs, formatDuration, sortStats, kahootPoints, originalIndex } from '../taker-utils.js';
+import {
+  formatMmSs,
+  formatDuration,
+  sortStats,
+  kahootPoints,
+  originalIndex,
+  formatVariantType,
+  formatModeLabel,
+  friendlyDbError,
+} from '../taker-utils.js';
+
+const UNSECTIONED_ID = '__unsectioned__';
 
 const KAHOOT_SHAPES = ['▲', '◆', '●', '■'];
 const EXAM_LEVELS = [
@@ -60,19 +71,31 @@ function getTierCounts(questions) {
 }
 
 function sectionCount(sectionId) {
+  if (sectionId === UNSECTIONED_ID) return state.questions.filter((q) => !q.section_id).length;
   return state.questions.filter((q) => q.section_id === sectionId).length;
 }
 
-// null = whole quiz (no sections, or every playable lesson selected; also keeps unsectioned questions).
+function playableLessonIds() {
+  const ids = state.sections.filter((s) => sectionCount(s.id) > 0).map((s) => s.id);
+  if (sectionCount(UNSECTIONED_ID) > 0) ids.push(UNSECTIONED_ID);
+  return ids;
+}
+
+// null = whole quiz (no sections, every playable lesson selected, or unsectioned included so server doesn't get a non-UUID).
 function sectionArg() {
-  const playable = state.sections.filter((s) => sectionCount(s.id) > 0);
+  const playable = playableLessonIds();
   if (!playable.length || state.selectedSections.size === playable.length) return null;
+  if (state.selectedSections.has(UNSECTIONED_ID)) return null;
   return [...state.selectedSections];
 }
 
 function selectedQuestions() {
-  const ids = sectionArg();
-  return ids ? state.questions.filter((q) => ids.includes(q.section_id)) : state.questions;
+  const playable = playableLessonIds();
+  if (!playable.length) return state.questions;
+  if (state.selectedSections.size === 0) return [];
+  return state.questions.filter((q) =>
+    q.section_id ? state.selectedSections.has(q.section_id) : state.selectedSections.has(UNSECTIONED_ID)
+  );
 }
 
 function isKahootEligible(q) {
@@ -168,7 +191,7 @@ async function loadQuizAndShowHub(quizId) {
     app().innerHTML = `
       <div class="card">
         <h2 class="taker-title">Unable to Load Quiz</h2>
-        <p class="text-danger">${esc(error?.message || 'Quiz not found or access denied.')}</p>
+        <p class="text-danger">${esc(friendlyDbError(error, 'Quiz not found or access denied.'))}</p>
         <div style="margin-top: 16px;">
           <a class="btn" href="/taker.html">Back to Quiz Picker</a>
         </div>
@@ -179,7 +202,7 @@ async function loadQuizAndShowHub(quizId) {
   state.quiz = data.quiz;
   state.sections = Array.isArray(data.sections) ? data.sections : [];
   state.questions = Array.isArray(data.questions) ? data.questions : [];
-  state.selectedSections = new Set(state.sections.filter((s) => sectionCount(s.id) > 0).map((s) => s.id));
+  state.selectedSections = new Set(playableLessonIds());
 
   renderModeHub();
 }
@@ -188,8 +211,10 @@ function renderModeHub() {
   stopTimer();
   const tiers = getTierCounts(state.questions);
 
-  const lessonsHtml = state.sections.length
-    ? `<h2 class="section-title">Lessons</h2>
+  const unsecN = sectionCount(UNSECTIONED_ID);
+  const lessonsHtml =
+    state.sections.length || unsecN > 0
+      ? `<h2 class="section-title">Lessons</h2>
        <div class="lesson-toolbar">
          <button type="button" id="selectAllBtn" class="btn btn-ghost btn-sm">Select All</button>
          <button type="button" id="clearAllBtn" class="btn btn-ghost btn-sm">Clear</button>
@@ -205,8 +230,16 @@ function renderModeHub() {
              </button>`;
            })
            .join('')}
+         ${
+           unsecN > 0
+             ? `<button type="button" class="lesson-card" data-section="${UNSECTIONED_ID}" aria-pressed="false">
+                 <span class="lesson-card-title">Unsectioned</span>
+                 <span class="lesson-card-count">${unsecN} question${unsecN === 1 ? '' : 's'}</span>
+               </button>`
+             : ''
+         }
        </div>`
-    : '';
+      : '';
 
   app().innerHTML = `
     <div class="taker-header">
@@ -231,6 +264,7 @@ function renderModeHub() {
         ? `<div class="card"><p class="text-mute">This quiz has no questions yet. Add questions inside its subject first.</p></div>`
         : `${lessonsHtml}
           <h2 class="section-title">Mode</h2>
+          <p id="noLessonHint" class="text-mute hidden" style="margin:0 0 12px; font-size:0.86rem;">Select at least one lesson above to enable modes.</p>
           <div class="mode-hub-grid" style="margin-top:0;">
             <button type="button" class="card card-hover mode-card mode-normal" data-mode="normal">
               <div>
@@ -282,6 +316,7 @@ function renderModeHub() {
     const summary = document.getElementById('selectionSummary');
     if (summary) summary.textContent = `${state.selectedSections.size} lesson(s) · ${qs.length} questions selected`;
     document.getElementById('kahootEligibleCount').textContent = String(kahootN);
+    document.getElementById('noLessonHint')?.classList.toggle('hidden', qs.length > 0);
     app()
       .querySelectorAll('.mode-card[data-mode]')
       .forEach((b) => {
@@ -300,7 +335,7 @@ function renderModeHub() {
       });
     });
   document.getElementById('selectAllBtn')?.addEventListener('click', () => {
-    state.selectedSections = new Set(state.sections.filter((s) => sectionCount(s.id) > 0).map((s) => s.id));
+    state.selectedSections = new Set(playableLessonIds());
     refresh();
   });
   document.getElementById('clearAllBtn')?.addEventListener('click', () => {
@@ -473,6 +508,12 @@ async function startMode(mode, level) {
     return;
   }
   let queue = Array.isArray(data.questions) ? data.questions : [];
+  const playable = playableLessonIds();
+  if (playable.length > 0 && state.selectedSections.size < playable.length) {
+    queue = queue.filter((q) =>
+      q.section_id ? state.selectedSections.has(q.section_id) : state.selectedSections.has(UNSECTIONED_ID)
+    );
+  }
   if (mode === 'kahoot_solo') queue = queue.filter(isKahootEligible);
   if (mode === 'tiered') queue = [...queue].sort((a, b) => (Number(a.tier) || 1) - (Number(b.tier) || 1));
   state.queue = queue;
@@ -611,7 +652,7 @@ function renderStandardQuestion(q) {
     <section class="card question-card">
       <div class="question-meta">
         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-          <span class="badge">${esc(vType.replace('_', ' '))}</span>
+          <span class="badge">${esc(formatVariantType(vType))}</span>
           ${secTitle ? `<span class="badge">${esc(secTitle)}</span>` : ''}
           ${q.source_page ? `<span class="text-mute font-mono" style="font-size:0.75rem;">Page ${q.source_page}</span>` : ''}
         </div>
@@ -682,6 +723,38 @@ function renderStandardQuestion(q) {
   nextBtn.addEventListener('click', () => advanceStandardQuestion());
 }
 
+function presentedCorrectIndices(v, data) {
+  const choices = Array.isArray(v?.choices) ? v.choices : [];
+  const origList =
+    v?.variant_type === 'checkbox'
+      ? Array.isArray(data?.correct_answer_indices)
+        ? data.correct_answer_indices
+        : []
+      : data?.correct_answer_index != null
+        ? [data.correct_answer_index]
+        : [];
+  const origSet = new Set(origList);
+  const out = [];
+  for (let i = 0; i < choices.length; i += 1) {
+    if (origSet.has(originalIndex(v, i))) out.push(i);
+  }
+  return out;
+}
+
+function formatCorrectAnswerHtml(v, data) {
+  if (v?.variant_type === 'sentence') {
+    const expected = Array.isArray(data?.expected_text_answers) ? data.expected_text_answers.filter(Boolean) : [];
+    if (!expected.length) return '';
+    return `<p style="margin:8px 0 0; font-size:0.9rem;"><strong>Correct answer:</strong> ${esc(expected.join(' / '))}</p>`;
+  }
+  const choices = Array.isArray(v?.choices) ? v.choices : [];
+  const labels = presentedCorrectIndices(v, data)
+    .map((i) => choices[i])
+    .filter((t) => t != null);
+  if (!labels.length) return '';
+  return `<p style="margin:8px 0 0; font-size:0.9rem;"><strong>Correct answer:</strong> ${esc(labels.join(', '))}</p>`;
+}
+
 async function submitStandardAttempt(q, isSkipped) {
   if (state.answered) return;
   const v = q.variant || {};
@@ -719,7 +792,7 @@ async function submitStandardAttempt(q, isSkipped) {
 
   const { data, error } = await state.supabase.rpc('grade_attempt', payload);
   if (error) {
-    toast(error.message || 'Failed to grade attempt.', 'error');
+    toast(friendlyDbError(error, 'Failed to grade attempt.'), 'error');
     submitBtn.disabled = false;
     skipBtn.disabled = false;
     return;
@@ -736,18 +809,28 @@ async function submitStandardAttempt(q, isSkipped) {
     suggest_retire: data.suggest_retire,
   });
 
+  const correctSet = new Set(presentedCorrectIndices(v, data));
   app()
     .querySelectorAll('.choice-btn')
     .forEach((btn) => {
       btn.disabled = true;
-      if (btn.classList.contains('selected')) {
-        btn.classList.add(data.is_correct ? 'correct' : 'wrong');
+      const idx = Number(btn.dataset.choiceIdx);
+      const isSelected = btn.classList.contains('selected');
+      const isCorrectChoice = correctSet.has(idx);
+      if (vType === 'checkbox') {
+        if (isCorrectChoice && isSelected) btn.classList.add('correct');
+        else if (isCorrectChoice && !isSelected) btn.classList.add('missed');
+        else if (!isCorrectChoice && isSelected) btn.classList.add('wrong');
+      } else {
+        if (isCorrectChoice) btn.classList.add('correct');
+        else if (isSelected) btn.classList.add('wrong');
       }
     });
 
   const sentenceInput = document.getElementById('sentenceAnswerInput');
   if (sentenceInput) sentenceInput.disabled = true;
 
+  const correctAnswerHtml = !data.is_correct || isSkipped ? formatCorrectAnswerHtml(v, data) : '';
   const feedbackSlot = document.getElementById('feedbackSlot');
   feedbackSlot.innerHTML = `
     <div class="feedback-banner ${isSkipped ? '' : data.is_correct ? 'is-correct' : 'is-wrong'}">
@@ -757,6 +840,7 @@ async function submitStandardAttempt(q, isSkipped) {
         </strong>
         ${data.suggest_retire ? '<span class="badge badge-success">Mastered · Ready to Retire</span>' : ''}
       </div>
+      ${correctAnswerHtml}
       ${data.answer_snippet ? `<p style="margin:8px 0 0; font-size:0.9rem;">${esc(data.answer_snippet)}</p>` : ''}
       ${data.source_page ? `<p class="text-mute font-mono" style="margin:6px 0 0; font-size:0.75rem;">Source Page ${data.source_page}</p>` : ''}
     </div>`;
@@ -888,6 +972,19 @@ async function submitKahootSoloAnswer(q, selectedIdx, timedOut) {
   const gained = isCorrect ? kahootPoints(timeMs, state.kahootSeconds) : 0;
   state.kahootScore += gained;
 
+  if (!isCorrect || timedOut) {
+    const correctSet = new Set(presentedCorrectIndices(q.variant, data));
+    app()
+      .querySelectorAll('.k-tile')
+      .forEach((btn) => {
+        const idx = Number(btn.dataset.kIdx);
+        if (correctSet.has(idx)) {
+          btn.classList.remove('dimmed');
+          btn.classList.add('correct');
+        }
+      });
+  }
+
   state.results.push({
     question: q,
     is_correct: isCorrect,
@@ -899,6 +996,7 @@ async function submitKahootSoloAnswer(q, selectedIdx, timedOut) {
     suggest_retire: data.suggest_retire,
   });
 
+  const correctAnswerHtml = !isCorrect || timedOut ? formatCorrectAnswerHtml(q.variant, data) : '';
   const feedbackSlot = document.getElementById('feedbackSlot');
   feedbackSlot.innerHTML = `
     <div class="feedback-banner ${timedOut ? '' : isCorrect ? 'is-correct' : 'is-wrong'}">
@@ -908,6 +1006,7 @@ async function submitKahootSoloAnswer(q, selectedIdx, timedOut) {
         </strong>
         <span class="font-mono text-amber">Total: ${state.kahootScore} pts</span>
       </div>
+      ${correctAnswerHtml}
       ${data.answer_snippet ? `<p style="margin:8px 0 0; font-size:0.9rem;">${esc(data.answer_snippet)}</p>` : ''}
     </div>`;
 
@@ -1055,7 +1154,7 @@ async function finishQuizSession() {
       <div>
         <span class="badge badge-success" style="margin-bottom:8px;">Session Complete</span>
         <h1 class="taker-title">${esc(state.quiz.title || 'Quiz Results')}</h1>
-        <p class="taker-subtitle">Mode: ${esc(state.mode)} · ${total} questions attempted</p>
+        <p class="taker-subtitle">Mode: ${esc(formatModeLabel(state.mode, state.examLevel))} · ${total} questions attempted</p>
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
         <button type="button" id="retryModeBtn" class="btn btn-primary">Retry Mode</button>

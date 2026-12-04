@@ -30,3 +30,40 @@ export function kahootPoints(timeMs, limitS) {
 export function originalIndex(variant, displayIdx) {
   return variant.choice_order?.[displayIdx] ?? displayIdx;
 }
+
+const VARIANT_LABELS = {
+  mcq: 'MCQ',
+  true_false: 'True / False',
+  checkbox: 'Checkbox',
+  sentence: 'Sentence',
+  situational: 'Situational',
+};
+
+export function formatVariantType(vType) {
+  return VARIANT_LABELS[vType] ?? String(vType || '').replace(/_/g, ' ');
+}
+
+export function formatModeLabel(mode, examLevel) {
+  if (mode === 'normal') return examLevel ? `Normal Exam (Level ${examLevel})` : 'Normal Exam';
+  if (mode === 'kahoot_solo') return 'Kahoot Solo';
+  if (mode === 'flashcard') return 'Flashcards (FSRS)';
+  if (mode === 'tiered') return 'Tiered Mastery';
+  return String(mode || '');
+}
+
+const DB_ERROR_MAP = [
+  ['invalid input syntax for type uuid', 'Invalid ID format. Please check the link or QR code.'],
+  ['forbidden', 'You do not have access to this item.'],
+  ['unauthorized', 'Please sign in to continue.'],
+  ['already answered', 'This question was already submitted.'],
+];
+
+export function friendlyDbError(err, fallback = 'Something went wrong.') {
+  const msg = String(err?.message ?? (typeof err === 'string' ? err : '')).trim();
+  if (!msg) return fallback;
+  const lower = msg.toLowerCase();
+  for (const [needle, friendly] of DB_ERROR_MAP) {
+    if (lower.includes(needle)) return friendly;
+  }
+  return msg;
+}

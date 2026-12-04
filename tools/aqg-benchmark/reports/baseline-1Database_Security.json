@@ -1,0 +1,557 @@
+{
+  "evaluatedAt": "2026-11-27T10:20:58.390Z",
+  "sourceFile": "1Database Security.pdf",
+  "goldSummary": {
+    "total": 247,
+    "T1_CORE": 88,
+    "T2_DETAIL": 60,
+    "T3_MINOR": 6,
+    "REJECT": 93
+  },
+  "capStarvationT1": 0.4205,
+  "unthrottled": {
+    "totalCandidates": 96,
+    "tp": 74,
+    "fp": 22,
+    "fn": 80,
+    "precision": 0.7708,
+    "noiseFPRate": 0.1042,
+    "tierStats": {
+      "T1_CORE": {
+        "hit": 47,
+        "total": 88,
+        "recall": 0.5341
+      },
+      "T2_DETAIL": {
+        "hit": 27,
+        "total": 60,
+        "recall": 0.45
+      },
+      "T3_MINOR": {
+        "hit": 0,
+        "total": 6,
+        "recall": 0
+      }
+    },
+    "spanCounts": {
+      "SPAN_EXACT": 2,
+      "SPAN_OVERLAP": 11,
+      "SPAN_INVERTED_QA": 0,
+      "SPAN_WRONG": 61
+    },
+    "spanExamples": {
+      "SPAN_INVERTED_QA": [],
+      "SPAN_WRONG": [
+        {
+          "page": 4,
+          "goldSrc": "Discretionary security mechanisms\n      Used to grant privileges to users",
+          "goldA": "Used to grant privileges to users",
+          "candTarget": "Discretionary security mechanisms",
+          "candA": "Discretionary security mechanisms",
+          "candStem": "___ are used to grant privileges to users."
+        },
+        {
+          "page": 4,
+          "goldSrc": "Mandatory security mechanisms\n      Classify data and users into various security\n      classes",
+          "goldA": "Classify data and users into various security classes",
+          "candTarget": "Mandatory security mechanisms",
+          "candA": "Mandatory security mechanisms",
+          "candStem": "___ classify data and users into various security classes."
+        },
+        {
+          "page": 5,
+          "goldSrc": "Data encryption\n        Used to protect sensitive transmitted data",
+          "goldA": "Used to protect sensitive transmitted data",
+          "candTarget": "Data encryption",
+          "candA": "Data encryption",
+          "candStem": "___ is used to protect sensitive transmitted data."
+        },
+        {
+          "page": 6,
+          "goldSrc": "Superuser or system account",
+          "goldA": "Superuser or system account",
+          "candTarget": "Database administrator",
+          "candA": "Database administrator",
+          "candStem": "___ involves superuser or system account."
+        },
+        {
+          "page": 6,
+          "goldSrc": "DBA-privileged commands\n      Account creation\n      Privilege granting\n      Privilege revocation\n      Security level assignment",
+          "goldA": "Account creation, Privilege granting, Privilege revocation, Security level assignment",
+          "candTarget": "DBA-privileged commands",
+          "candA": "Account creation",
+          "candStem": "Which of the following is associated with DBA-privileged commands?"
+        },
+        {
+          "page": 7,
+          "goldSrc": "Login session\n      Sequence of database operations by a certain\n      user",
+          "goldA": "Sequence of database operations by a certain user",
+          "candTarget": "Login session",
+          "candA": "Login session",
+          "candStem": "___ involves sequence of database operations by a certain user."
+        },
+        {
+          "page": 7,
+          "goldSrc": "Recorded in system log",
+          "goldA": "system log",
+          "candTarget": "Login session",
+          "candA": "Login session",
+          "candStem": "___ is recorded in system log."
+        },
+        {
+          "page": 8,
+          "goldSrc": "Sensitivity of data\n      Inherently sensitive\n      From a sensitive source\n      Declared sensitive\n      A sensitive attribute or sensitive record\n      Sensitivity in relation to previously disclosed data",
+          "goldA": "Inherently sensitive, From a sensitive source, Declared sensitive, A sensitive attribute or sensitive record, Sensitivity in relation to previously disclosed data",
+          "candTarget": "Sensitivity of data",
+          "candA": "Inherently sensitive",
+          "candStem": "Which of the following is associated with Sensitivity of data?"
+        },
+        {
+          "page": 9,
+          "goldSrc": "Authenticity assurance\n        External characteristics of the user",
+          "goldA": "External characteristics of the user",
+          "candTarget": "Authenticity assurance",
+          "candA": "Authenticity assurance",
+          "candStem": "___ involves external characteristics of the user."
+        },
+        {
+          "page": 10,
+          "goldSrc": "Precision\n      Protect all sensitive data while making available as\n      much nonsensitive data as possible",
+          "goldA": "Protect all sensitive data while making available as much nonsensitive data as possible",
+          "candTarget": "Precision",
+          "candA": "Precision",
+          "candStem": "___ protect all sensitive data while making available as much nonsensitive data as possible."
+        }
+      ]
+    },
+    "inheritance": {
+      "totalRequired": 134,
+      "matchedTP": 66,
+      "resolvedCorrect": 53,
+      "accuracyOverAllRequired": 0.3955,
+      "accuracyOverMatched": 0.803
+    },
+    "sampleFNs": [
+      {
+        "id": "p03-i006",
+        "page": 3,
+        "type": "heading_bullet",
+        "src": "Types of database control measures\n    Access control\n    Inference control\n    Flow control\n    Encryption",
+        "ans": "Access control, Inference control, Flow control, Encryption"
+      },
+      {
+        "id": "p06-i021",
+        "page": 6,
+        "type": "acronym",
+        "src": "Database administrator (DBA)",
+        "ans": "Database administrator"
+      },
+      {
+        "id": "p10-i043",
+        "page": 10,
+        "type": "heading_bullet",
+        "src": "Typically a tradeoff between precision and\n  security",
+        "ans": "precision and security"
+      },
+      {
+        "id": "p11-i048",
+        "page": 11,
+        "type": "heading_bullet",
+        "src": "Concept of privacy goes beyond security",
+        "ans": "security"
+      },
+      {
+        "id": "p11-i049",
+        "page": 11,
+        "type": "definition",
+        "src": "Ability of individuals to control the terms under\n      which their personal information is acquired\n      and used",
+        "ans": "Ability of individuals to control the terms under which their personal information is acquired and used"
+      },
+      {
+        "id": "p11-i050",
+        "page": 11,
+        "type": "nested_bullet",
+        "src": "Security a required building block for privacy",
+        "ans": "a required building block for privacy"
+      },
+      {
+        "id": "p14-i068",
+        "page": 14,
+        "type": "nested_bullet",
+        "src": "Consider owner A of relation R and other party B\n      A can create view V of R that includes only\n      attributes A wants B to access",
+        "ans": "view V of R"
+      },
+      {
+        "id": "p14-i070",
+        "page": 14,
+        "type": "heading_bullet",
+        "src": "Can define the view with a query that selects only\n  those tuples from R that A wants B to access",
+        "ans": "with a query that selects only those tuples from R that A wants B to access"
+      },
+      {
+        "id": "p15-i075",
+        "page": 15,
+        "type": "nested_bullet",
+        "src": "If GRANT OPTION is given, B can grant privilege\n      to other accounts",
+        "ans": "grant privilege to other accounts"
+      },
+      {
+        "id": "p18-i089",
+        "page": 18,
+        "type": "definition",
+        "src": "Simple security property\n      Subject S not allowed read access to object O\n      unless class(S)≥class(O)",
+        "ans": "class(S)≥class(O)"
+      },
+      {
+        "id": "p20-i097",
+        "page": 20,
+        "type": "heading_bullet",
+        "src": "DAC policies have a high degree of flexibility",
+        "ans": "a high degree of flexibility"
+      },
+      {
+        "id": "p20-i101",
+        "page": 20,
+        "type": "nested_bullet",
+        "src": "Prevent illegal information flow",
+        "ans": "illegal information flow"
+      }
+    ],
+    "sampleFPs": [
+      {
+        "page": 6,
+        "reason": "HEADER_FOOTER_BOILERPLATE",
+        "target": "Database Security and the DBA",
+        "ans": "Database administrator",
+        "stem": "Which of the following is associated with Database Security and the DBA?"
+      },
+      {
+        "page": 14,
+        "reason": "HEADER_FOOTER_BOILERPLATE",
+        "target": "Specifying Privileges Through the Use of Views",
+        "ans": "Consider owner A of relation R and other party B",
+        "stem": "Which of the following is one of the specifying privileges through the use of views?"
+      },
+      {
+        "page": 15,
+        "reason": "HEADER_FOOTER_BOILERPLATE",
+        "target": "Revocation and Propagation of Privileges",
+        "ans": "Revoking of Privileges",
+        "stem": "Which of the following is one of the revocation and propagation of privileges?"
+      },
+      {
+        "page": 21,
+        "reason": "HEADER_FOOTER_BOILERPLATE",
+        "target": "Role-Based Access Control",
+        "ans": "Permissions associated with organizational roles",
+        "stem": "Which of the following is associated with Role-Based Access Control?"
+      },
+      {
+        "page": 23,
+        "reason": "HEADER_FOOTER_BOILERPLATE",
+        "target": "XML Access Control",
+        "ans": "Digital signatures for XML",
+        "stem": "Which of the following is associated with XML Access Control?"
+      },
+      {
+        "page": 26,
+        "reason": "HEADER_FOOTER_BOILERPLATE",
+        "target": "SQL Injection Methods",
+        "ans": "Attacker injects a string input through the application",
+        "stem": "Which of the following is one of the sql injection methods?"
+      },
+      {
+        "page": 28,
+        "reason": "HEADER_FOOTER_BOILERPLATE",
+        "target": "Risks Associated with SQL Injection",
+        "ans": "Database fingerprinting",
+        "stem": "Which of the following is one of the risks associated with sql injection?"
+      },
+      {
+        "page": 29,
+        "reason": "HEADER_FOOTER_BOILERPLATE",
+        "target": "Protection Techniques",
+        "ans": "Blind variables",
+        "stem": "Which of the following is one of the protection techniques?"
+      },
+      {
+        "page": 37,
+        "reason": "HEADER_FOOTER_BOILERPLATE",
+        "target": "Digital Signatures",
+        "ans": "Consist of string of symbols",
+        "stem": "Which of the following is associated with Digital Signatures?"
+      },
+      {
+        "page": 45,
+        "reason": "DUPLICATE_FACT",
+        "target": "Threats to databases",
+        "ans": "Types of control measures",
+        "stem": "Which of the following is one of the threats to databases?"
+      },
+      {
+        "page": 42,
+        "reason": "HEADER_FOOTER_BOILERPLATE",
+        "target": "Oracle label security",
+        "ans": "Enables row-level access control",
+        "stem": "Which of the following is associated with Oracle label security?"
+      },
+      {
+        "page": 5,
+        "reason": "UNMATCHED_CANDIDATE",
+        "target": "Control measures",
+        "ans": "Handled by creating user accounts and passwords",
+        "stem": "Which of the following is one of the control measures?"
+      }
+    ]
+  },
+  "capped20": {
+    "totalCandidates": 20,
+    "tp": 17,
+    "fp": 3,
+    "fn": 137,
+    "precision": 0.85,
+    "noiseFPRate": 0.1,
+    "tierStats": {
+      "T1_CORE": {
+        "hit": 10,
+        "total": 88,
+        "recall": 0.1136
+      },
+      "T2_DETAIL": {
+        "hit": 7,
+        "total": 60,
+        "recall": 0.1167
+      },
+      "T3_MINOR": {
+        "hit": 0,
+        "total": 6,
+        "recall": 0
+      }
+    },
+    "spanCounts": {
+      "SPAN_EXACT": 0,
+      "SPAN_OVERLAP": 1,
+      "SPAN_INVERTED_QA": 0,
+      "SPAN_WRONG": 16
+    },
+    "spanExamples": {
+      "SPAN_INVERTED_QA": [],
+      "SPAN_WRONG": [
+        {
+          "page": 4,
+          "goldSrc": "Discretionary security mechanisms\n      Used to grant privileges to users",
+          "goldA": "Used to grant privileges to users",
+          "candTarget": "Discretionary security mechanisms",
+          "candA": "Discretionary security mechanisms",
+          "candStem": "___ are used to grant privileges to users."
+        },
+        {
+          "page": 4,
+          "goldSrc": "Mandatory security mechanisms\n      Classify data and users into various security\n      classes",
+          "goldA": "Classify data and users into various security classes",
+          "candTarget": "Mandatory security mechanisms",
+          "candA": "Mandatory security mechanisms",
+          "candStem": "___ classify data and users into various security classes."
+        },
+        {
+          "page": 5,
+          "goldSrc": "Data encryption\n        Used to protect sensitive transmitted data",
+          "goldA": "Used to protect sensitive transmitted data",
+          "candTarget": "Data encryption",
+          "candA": "Data encryption",
+          "candStem": "___ is used to protect sensitive transmitted data."
+        },
+        {
+          "page": 7,
+          "goldSrc": "Login session\n      Sequence of database operations by a certain\n      user",
+          "goldA": "Sequence of database operations by a certain user",
+          "candTarget": "Login session",
+          "candA": "Login session",
+          "candStem": "___ involves sequence of database operations by a certain user."
+        },
+        {
+          "page": 9,
+          "goldSrc": "Authenticity assurance\n        External characteristics of the user",
+          "goldA": "External characteristics of the user",
+          "candTarget": "Authenticity assurance",
+          "candA": "Authenticity assurance",
+          "candStem": "___ involves external characteristics of the user."
+        },
+        {
+          "page": 11,
+          "goldSrc": "Preventing storage of personal information",
+          "goldA": "Preventing storage of personal information",
+          "candTarget": "Security and Information Privacy",
+          "candA": "Security and Information Privacy",
+          "candStem": "___ preventing storage of personal information."
+        },
+        {
+          "page": 15,
+          "goldSrc": "Useful for granting a privilege temporarily",
+          "goldA": "granting a privilege temporarily",
+          "candTarget": "Revoking of Privileges",
+          "candA": "Revoking of Privileges",
+          "candStem": "___ involves useful for granting a privilege temporarily."
+        },
+        {
+          "page": 15,
+          "goldSrc": "DBMS must keep track of how privileges were\n      granted if DBMS allows propagation",
+          "goldA": "how privileges were granted",
+          "candTarget": "OPTION",
+          "candA": "OPTION",
+          "candStem": "___ occurs when DBMS must keep track of how privileges were granted if DBMS allows propagation."
+        },
+        {
+          "page": 22,
+          "goldSrc": "Label security policy\n      Defined by an administrator",
+          "goldA": "an administrator",
+          "candTarget": "Label security policy",
+          "candA": "Label security policy",
+          "candStem": "___ is defined by an administrator."
+        },
+        {
+          "page": 26,
+          "goldSrc": "SQL manipulation\n      Changes an SQL command in the application",
+          "goldA": "Changes an SQL command in the application",
+          "candTarget": "SQL manipulation",
+          "candA": "SQL manipulation",
+          "candStem": "___ changes an SQL command in the application."
+        }
+      ]
+    },
+    "inheritance": {
+      "totalRequired": 134,
+      "matchedTP": 17,
+      "resolvedCorrect": 12,
+      "accuracyOverAllRequired": 0.0896,
+      "accuracyOverMatched": 0.7059
+    },
+    "sampleFNs": [
+      {
+        "id": "p03-i006",
+        "page": 3,
+        "type": "heading_bullet",
+        "src": "Types of database control measures\n    Access control\n    Inference control\n    Flow control\n    Encryption",
+        "ans": "Access control, Inference control, Flow control, Encryption"
+      },
+      {
+        "id": "p05-i016",
+        "page": 5,
+        "type": "nested_bullet",
+        "src": "Inference control\n        Must ensure information about individuals cannot be\n        accessed",
+        "ans": "Must ensure information about individuals cannot be accessed"
+      },
+      {
+        "id": "p05-i017",
+        "page": 5,
+        "type": "nested_bullet",
+        "src": "Flow control\n        Prevents information from flowing to unauthorized\n        users",
+        "ans": "Prevents information from flowing to unauthorized users"
+      },
+      {
+        "id": "p06-i021",
+        "page": 6,
+        "type": "acronym",
+        "src": "Database administrator (DBA)",
+        "ans": "Database administrator"
+      },
+      {
+        "id": "p06-i022",
+        "page": 6,
+        "type": "nested_bullet",
+        "src": "Central authority for administering database\n      system",
+        "ans": "administering database system"
+      },
+      {
+        "id": "p06-i024",
+        "page": 6,
+        "type": "heading_bullet",
+        "src": "DBA-privileged commands\n      Account creation\n      Privilege granting\n      Privilege revocation\n      Security level assignment",
+        "ans": "Account creation, Privilege granting, Privilege revocation, Security level assignment"
+      },
+      {
+        "id": "p08-i033",
+        "page": 8,
+        "type": "heading_bullet",
+        "src": "Sensitivity of data\n      Inherently sensitive\n      From a sensitive source\n      Declared sensitive\n      A sensitive attribute or sensitive record\n      Sensitivity in relation to previously disclosed data",
+        "ans": "Inherently sensitive, From a sensitive source, Declared sensitive, A sensitive attribute or sensitive record, Sensitivity in relation to previously disclosed data"
+      },
+      {
+        "id": "p10-i043",
+        "page": 10,
+        "type": "heading_bullet",
+        "src": "Typically a tradeoff between precision and\n  security",
+        "ans": "precision and security"
+      },
+      {
+        "id": "p10-i044",
+        "page": 10,
+        "type": "definition",
+        "src": "Precision\n      Protect all sensitive data while making available as\n      much nonsensitive data as possible",
+        "ans": "Protect all sensitive data while making available as much nonsensitive data as possible"
+      },
+      {
+        "id": "p10-i045",
+        "page": 10,
+        "type": "definition",
+        "src": "Security\n      Ensuring data kept safe from corruption and\n      access suitably controlled",
+        "ans": "Ensuring data kept safe from corruption and access suitably controlled"
+      },
+      {
+        "id": "p11-i048",
+        "page": 11,
+        "type": "heading_bullet",
+        "src": "Concept of privacy goes beyond security",
+        "ans": "security"
+      },
+      {
+        "id": "p11-i049",
+        "page": 11,
+        "type": "definition",
+        "src": "Ability of individuals to control the terms under\n      which their personal information is acquired\n      and used",
+        "ans": "Ability of individuals to control the terms under which their personal information is acquired and used"
+      }
+    ],
+    "sampleFPs": [
+      {
+        "page": 28,
+        "reason": "HEADER_FOOTER_BOILERPLATE",
+        "target": "Risks Associated with SQL Injection",
+        "ans": "Database fingerprinting",
+        "stem": "Which of the following is one of the risks associated with sql injection?"
+      },
+      {
+        "page": 29,
+        "reason": "HEADER_FOOTER_BOILERPLATE",
+        "target": "Protection Techniques",
+        "ans": "Blind variables",
+        "stem": "Which of the following is one of the protection techniques?"
+      },
+      {
+        "page": 45,
+        "reason": "DUPLICATE_FACT",
+        "target": "Threats to databases",
+        "ans": "Types of control measures",
+        "stem": "Which of the following is one of the threats to databases?"
+      }
+    ]
+  },
+  "extraction": {
+    "gluedWordCount": 2,
+    "gluedWordSamples": [
+      {
+        "page": 31,
+        "token": "individualinformation"
+      },
+      {
+        "page": 33,
+        "token": "temporalsynchronization"
+      }
+    ],
+    "brokenKerningCount": 0,
+    "brokenKerningSamples": [],
+    "bulletGoldTotal": 132,
+    "bulletFlattenedCount": 13,
+    "bulletFlattenRate": 0.0985
+  }
+}
