@@ -1,5 +1,5 @@
 import { getSupabase, requireAuth, logFeatureEvent } from '../supabase.js';
-import { esc, getParam, toast, openModal, closeModal, setModalDismissHandler } from '../ui.js';
+import { esc, getParam, toast, openModal, closeModal, setModalDismissHandler, showConfirmDialog } from '../ui.js';
 import { applyHighlights, syncActiveHighlight } from '../highlighter.js';
 import { renderPdfPage, renderPdfThumbnail, syncActivePdfHighlight, extractPdfPageOcrText } from '../pdf-viewer.js';
 import { renderPptxSlide } from '../pptx-viewer.js';
@@ -102,7 +102,6 @@ const state = {
   quizId: null,
   quiz: null,
   sources: [],
-  sections: [],
   questions: [],
   answerKeys: new Map(),
   standaloneHighlights: [],
@@ -110,7 +109,6 @@ const state = {
   pageCache: new Map(),
   sourcePagesLoaded: new Set(),
   signedUrlCache: new Map(),
-  activeSectionFilter: 'all',
   activeTermFilter: null,
   activeTermLabel: null,
   termScope: 'all',
@@ -171,7 +169,7 @@ function cacheDom() {
     'pane1PillExpandBtn', 'pane1PillDockBtn',
     'quizTitleInput', 'questionCountBadge', 'saveStatus',
     'takeQuizLink',
-    'sectionsBar', 'addSectionBtn', 'termFilterBanner',
+    'termFilterBanner',
     'questionNav', 'questionNavPager', 'activeEditor', 'emptyQuestionsState',
     'addQuestionBtn', 'moveUpBtn', 'moveDownBtn', 'deleteQuestionBtn',
     'termPanelToggleBtn', 'removeDupesBtn', 'termPanelPopup', 'closeTermPanelBtn',
@@ -476,30 +474,6 @@ function saveIdSetToStorage(prefix, set) {
   }
 }
 
-function loadQuestionSectionsMap() {
-  try {
-    const raw = localStorage.getItem(`quiver.questionSections.${state.quizId}`);
-    const parsed = raw ? JSON.parse(raw) : {};
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-function saveQuestionSectionsMap() {
-  try {
-    const map = {};
-    state.questions.forEach((q) => {
-      if (Array.isArray(q.section_ids) && q.section_ids.length > 0) {
-        map[q.id] = q.section_ids.slice();
-      }
-    });
-    localStorage.setItem(`quiver.questionSections.${state.quizId}`, JSON.stringify(map));
-  } catch {
-    // Ignore storage quota errors
-  }
-}
-
 function loadLocalDrafts() {
   try {
     const raw = localStorage.getItem(lsKey('drafts'));
@@ -520,7 +494,7 @@ function saveLocalDrafts(drafts) {
 
 function snapshotQuestionDraft(q) {
   return {
-    section_id: q.section_id || null,
+    section_id: null,
     source_id: q.source_id || null,
     source_page: q.source_page || 1,
     target_term: q.target_term || '',
@@ -569,7 +543,7 @@ function buildSavePayload(q) {
   return {
     p_question_id: q.id,
     p_question: {
-      section_id: q.section_id || null,
+      section_id: null,
       source_page: q.source_page || 1,
       target_term: q.target_term || '',
       source_snippet: q.source_snippet || '',
@@ -656,17 +630,12 @@ async function loadStudioData() {
   state.quiz = quiz;
   dom.quizTitleInput.value = quiz.title || 'Untitled Quiz';
 
-  const [sourcesRes, sectionsRes, questionsRes, keysRes] = await Promise.all([
+  const [sourcesRes, questionsRes, keysRes] = await Promise.all([
     state.supabase
       .from('sources')
       .select('*')
       .eq('subject_id', quiz.subject_id)
       .order('created_at', { ascending: true }),
-    state.supabase
-      .from('quiz_sections')
-      .select('*')
-      .eq('quiz_id', state.quizId)
-      .order('sort_order', { ascending: true }),
     state.supabase
       .from('questions')
       .select('*, question_variants(*)')
@@ -676,7 +645,6 @@ async function loadStudioData() {
   ]);
 
   state.sources = sourcesRes.data || [];
-  state.sections = sectionsRes.data || [];
 
   state.answerKeys.clear();
   if (Array.isArray(keysRes.data)) {
@@ -757,15 +725,10 @@ function hydrateQuestion(q, idx) {
     choices: ['', '', '', ''],
   };
   const key = def.id ? state.answerKeys.get(def.id) : null;
-  const validSecIds = new Set(state.sections.map((s) => s.id));
-  const secMap = loadQuestionSectionsMap();
-  const rawSecIds = Array.isArray(secMap[q.id]) ? secMap[q.id] : (q.section_id ? [q.section_id] : []);
-  const sectionIds = Array.from(new Set(rawSecIds.filter((id) => validSecIds.has(id))));
   const hydrated = {
     ...q,
     _displayIndex: idx,
-    section_ids: sectionIds,
-    section_id: sectionIds[0] || null,
+    section_id: null,
     answer_scope: q.answer_scope || 'inside',
     answer_page: q.answer_page ?? null,
     variants,
@@ -789,7 +752,6 @@ function hydrateQuestion(q, idx) {
 
 function renderAll() {
   renderSourceList();
-  renderSectionsBar();
   renderQuestionNav();
   renderActiveEditor();
   renderTermBar();
@@ -849,38 +811,6 @@ function renderSourceList() {
   });
 }
 
-function renderSectionsBar() {
-  const chips = [
-    `<button type="button" class="section-chip ${state.activeSectionFilter === 'all' ? 'active' : ''}" data-sec="all">All (${state.questions.length})</button>`,
-    ...state.sections.map((sec) => {
-      const count = state.questions.filter((q) => (Array.isArray(q.section_ids) ? q.section_ids.includes(sec.id) : q.section_id === sec.id)).length;
-      return `<div class="section-chip-wrap ${state.activeSectionFilter === sec.id ? 'active' : ''}"><button type="button" class="section-chip" data-sec="${esc(sec.id)}">${esc(sec.title)} (${count})</button><button type="button" class="section-chip-rm" data-del-sec="${esc(sec.id)}" title="Delete section">✕</button></div>`;
-    }),
-  ];
-  dom.sectionsBar.innerHTML = `
-    <span class="font-mono text-mute" style="font-size:0.68rem;">Sections:</span>
-    ${chips.join('')}
-    <button id="addSectionBtn" type="button" class="icon-btn btn-sm">+ Section</button>
-  `;
-
-  dom.sectionsBar.querySelectorAll('.section-chip').forEach((chip) => {
-    chip.addEventListener('click', () => {
-      state.activeSectionFilter = chip.dataset.sec;
-      state.navPage = 0;
-      renderSectionsBar();
-      renderQuestionNav();
-    });
-  });
-  dom.sectionsBar.querySelectorAll('[data-del-sec]').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      handleDeleteSection(btn.dataset.delSec);
-    });
-  });
-  const addBtn = document.getElementById('addSectionBtn');
-  if (addBtn) addBtn.addEventListener('click', handleAddSection);
-}
-
 function getDuplicateMap() {
   return computeDuplicateMap(state.questions, {
     dismissedIds: state.dismissedDupeIds,
@@ -890,9 +820,6 @@ function getDuplicateMap() {
 
 function getFilteredQuestions(dupes = getDuplicateMap()) {
   let list = state.questions;
-  if (state.activeSectionFilter !== 'all') {
-    list = list.filter((q) => (Array.isArray(q.section_ids) ? q.section_ids.includes(state.activeSectionFilter) : q.section_id === state.activeSectionFilter));
-  }
   if (state.activeTermFilter) {
     const target = normalizeTermKeyLoose(state.activeTermFilter);
     const termFiltered = list.filter((q) => normalizeTermKeyLoose(q.target_term || '') === target);
@@ -971,7 +898,6 @@ function renderQuestionNav() {
     state.qScope === 'all' &&
     !(state.qSearch || '').trim() &&
     drawerActiveCount === 0 &&
-    state.activeSectionFilter === 'all' &&
     !state.activeTermFilter;
   if (dom.qFilterResetBtn) {
     dom.qFilterResetBtn.classList.toggle('hidden', allFiltersDefault);
@@ -1301,17 +1227,6 @@ function renderActiveEditor() {
     ...state.sources.map((s) => `<option value="${esc(s.id)}" ${q.source_id === s.id ? 'selected' : ''}>${esc(s.filename)}</option>`),
   ].join('');
 
-  const qSectionIds = Array.isArray(q.section_ids) ? q.section_ids : [];
-  const secMenuItems = state.sections.map((sec) => {
-    const checked = qSectionIds.includes(sec.id) ? 'checked' : '';
-    return `<label class="sec-menu-item"><input type="checkbox" data-sec-chk="${esc(sec.id)}" ${checked} /><span>${esc(sec.title)}</span></label>`;
-  }).join('');
-  const secTagPills = qSectionIds
-    .map((id) => state.sections.find((s) => s.id === id))
-    .filter(Boolean)
-    .map((sec) => `<span class="q-section-tag">${esc(sec.title)} <button type="button" class="q-section-tag-rm" data-untag-sec="${esc(sec.id)}" title="Remove section">✕</button></span>`)
-    .join('');
-
   dom.activeEditor.innerHTML = `
     <div class="editor-card">
       <div class="editor-auto-bar">
@@ -1322,13 +1237,6 @@ function renderActiveEditor() {
           ${isExtension ? '<span class="badge badge-extension" title="Extension question — protected from duplicate removal">Extension</span>' : ''}
         </div>
         <div style="display:flex;align-items:center;gap:6px;">
-          <div class="sec-menu-wrap">
-            <button id="edSecBtn" type="button" class="btn btn-sm" aria-haspopup="true" aria-expanded="false">Sections${qSectionIds.length ? ` (${qSectionIds.length})` : ''} ▾</button>
-            <div id="edSecMenu" class="sec-menu hidden" role="menu">
-              ${secMenuItems || '<div class="sec-menu-empty">No sections yet</div>'}
-              <button type="button" id="edQuickAddSecBtn" class="sec-menu-add">+ New section</button>
-            </div>
-          </div>
           <div class="dup-wrap">
             <button id="edDupBtn" type="button" class="btn btn-sm" aria-haspopup="true" aria-expanded="false">Duplicate ▾</button>
             <div id="edDupMenu" class="dup-menu hidden" role="menu">
@@ -1345,8 +1253,6 @@ function renderActiveEditor() {
       </div>
 
       ${dupeBannerHtml}
-
-      ${secTagPills ? `<div class="q-section-tags">${secTagPills}</div>` : ''}
 
       <div style="margin-bottom:10px;">
         <label class="field-label" for="edType">Question Type</label>
@@ -1780,34 +1686,6 @@ function bindEditorEvents(q) {
       });
     });
   }
-
-  const secBtn = document.getElementById('edSecBtn');
-  const secMenu = document.getElementById('edSecMenu');
-  if (secBtn && secMenu) {
-    secBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const hidden = secMenu.classList.toggle('hidden');
-      secBtn.setAttribute('aria-expanded', String(!hidden));
-    });
-    secMenu.addEventListener('click', (e) => e.stopPropagation());
-    secMenu.querySelectorAll('[data-sec-chk]').forEach((chk) => {
-      chk.addEventListener('change', () => {
-        toggleQuestionSection(q, chk.dataset.secChk, chk.checked);
-      });
-    });
-    document.getElementById('edQuickAddSecBtn')?.addEventListener('click', async () => {
-      const created = await handleAddSection();
-      if (created) {
-        toggleQuestionSection(q, created.id, true);
-      }
-    });
-  }
-
-  dom.activeEditor.querySelectorAll('[data-untag-sec]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      toggleQuestionSection(q, btn.dataset.untagSec, false);
-    });
-  });
 }
 
 async function saveQuestionToSupabase(q, { skipSourceUpdate = false } = {}) {
@@ -2607,7 +2485,12 @@ async function handleRemoveDuplicates() {
     toast('No confirmed removable duplicates found (extension questions are protected).', 'info');
     return;
   }
-  if (!window.confirm(`Delete ${toDelete.length} confirmed duplicate question(s)?`)) return;
+  if (!(await showConfirmDialog({
+    title: 'Remove Confirmed Duplicates',
+    message: `Delete ${toDelete.length} confirmed duplicate question(s)?`,
+    confirmLabel: 'Delete Duplicates',
+    danger: true,
+  }))) return;
 
   state.isMutatingQuestion = true;
   try {
@@ -2647,88 +2530,12 @@ async function handleRemoveDuplicates() {
 
 /* -------------------- CRUD, Duplicate & Reorder -------------------- */
 
-async function handleAddSection() {
-  const title = window.prompt('New section title:', `Section ${state.sections.length + 1}`);
-  if (!title || !title.trim()) return null;
-  const { data, error } = await state.supabase
-    .from('quiz_sections')
-    .insert({
-      quiz_id: state.quizId,
-      title: title.trim(),
-      sort_order: state.sections.length,
-    })
-    .select()
-    .single();
-  if (error) {
-    toast(error.message, 'error');
-    return null;
-  }
-  state.sections.push(data);
-  renderSectionsBar();
-  renderActiveEditor();
-  toast('Section added', 'success');
-  return data;
-}
-
-async function handleDeleteSection(secId) {
-  const sec = state.sections.find((s) => s.id === secId);
-  if (!sec) return;
-  if (!window.confirm(`Delete section "${sec.title}"? Questions in this section will remain in the quiz.`)) {
-    return;
-  }
-  const { error } = await state.supabase
-    .from('quiz_sections')
-    .delete()
-    .eq('id', secId);
-  if (error) {
-    toast(error.message, 'error');
-    return;
-  }
-  state.sections = state.sections.filter((s) => s.id !== secId);
-  state.questions.forEach((q) => {
-    const ids = Array.isArray(q.section_ids) ? q.section_ids : (q.section_id ? [q.section_id] : []);
-    if (ids.includes(secId)) {
-      q.section_ids = ids.filter((id) => id !== secId);
-      q.section_id = q.section_ids[0] || null;
-    }
-  });
-  if (state.activeSectionFilter === secId) {
-    state.activeSectionFilter = 'all';
-    state.navPage = 0;
-  }
-  saveQuestionSectionsMap();
-  renderSectionsBar();
-  renderQuestionNav();
-  renderActiveEditor();
-  toast('Section deleted', 'info');
-}
-
-function toggleQuestionSection(q, secId, checked) {
-  if (!q) return;
-  const current = Array.isArray(q.section_ids) ? q.section_ids.slice() : (q.section_id ? [q.section_id] : []);
-  if (checked) {
-    if (!current.includes(secId)) current.push(secId);
-  } else {
-    const idx = current.indexOf(secId);
-    if (idx !== -1) current.splice(idx, 1);
-  }
-  q.section_ids = current;
-  q.section_id = current[0] || null;
-  saveQuestionSectionsMap();
-  renderSectionsBar();
-  renderQuestionNav();
-  renderActiveEditor();
-  scheduleSave(q);
-}
-
 async function createQuestionWithFields(overrides = {}, { autoSave = false } = {}) {
   if (state.isCreatingQuestion) return null;
   state.isCreatingQuestion = true;
   if (dom.addQuestionBtn) dom.addQuestionBtn.disabled = true;
   try {
-  const sectionId = overrides.section_id !== undefined
-    ? overrides.section_id
-    : (state.activeSectionFilter !== 'all' ? state.activeSectionFilter : (state.sections[0]?.id || null));
+  const sectionId = null;
   const sortOrder = state.questions.length;
   const vType = overrides.variant_type || 'mcq';
   const defaultChoices = vType === 'true_false'
@@ -2914,7 +2721,12 @@ async function deleteQuestionById(qid, { skipConfirm = false } = {}) {
   const q = state.questions.find((x) => x.id === qid);
   if (!q) return false;
   const idx = state.questions.indexOf(q) + 1;
-  if (!skipConfirm && !window.confirm(`Delete Q${String(idx).padStart(2, '0')}? This cannot be undone.`)) return false;
+  if (!skipConfirm && !(await showConfirmDialog({
+    title: 'Delete Question',
+    message: `Delete Q${String(idx).padStart(2, '0')}? This cannot be undone.`,
+    confirmLabel: 'Delete',
+    danger: true,
+  }))) return false;
 
   state.isMutatingQuestion = true;
   try {
@@ -3868,7 +3680,7 @@ async function persistScanItemsBatch(sourceId, items, { latencyMs = null } = {})
   if (!uniqueItems.length) return [];
   items = uniqueItems;
 
-  const sectionId = state.activeSectionFilter !== 'all' ? state.activeSectionFilter : (state.sections[0]?.id || null);
+  const sectionId = null;
   const baseSortOrder = state.questions.length;
 
   const qRows = items.map((item, i) => ({
@@ -4109,9 +3921,13 @@ async function runScanWithProgress({
       Number(existingCp.completedPasses) > 0 &&
       Number(existingCp.completedPasses) < Number(existingCp.totalPasses)
     ) {
-      const resume = window.confirm(
-        `Resume previous scan of "${sourceName}" from Pass ${existingCp.completedPasses + 1} of ${existingCp.totalPasses} (${existingCp.savedCount || 0} Qs already saved)?\n\nClick OK to resume, or Cancel to start fresh.`
-      );
+      const resume = await showConfirmDialog({
+        title: 'Resume Previous Scan?',
+        message: `Resume previous scan of "${sourceName}" from Pass ${existingCp.completedPasses + 1} of ${existingCp.totalPasses} (${existingCp.savedCount || 0} Qs already saved)?`,
+        confirmLabel: 'Resume Scan',
+        cancelLabel: 'Start Fresh',
+        danger: false,
+      });
       if (resume) {
         checkpoint = existingCp;
       } else {
@@ -5529,7 +5345,6 @@ function bindGlobalEvents() {
     state.qTypeFilter = 'all';
     state.qUncheckedOnly = false;
     state.qDupesOnly = false;
-    state.activeSectionFilter = 'all';
     state.activeTermFilter = null;
     state.activeTermLabel = null;
     state.navPage = 0;
@@ -5540,7 +5355,6 @@ function bindGlobalEvents() {
     dom.qScopeToggle?.querySelectorAll('[data-q-scope]').forEach((b) => {
       b.classList.toggle('active', b.dataset.qScope === 'all');
     });
-    renderSectionsBar();
     renderQuestionNav();
     renderTermBar();
   });
@@ -5596,7 +5410,12 @@ function bindGlobalEvents() {
   dom.dupeDeleteAllBtn?.addEventListener('click', async () => {
     const dupeIds = state.dupeCluster.dupeIds.filter((id) => state.questions.some((q) => q.id === id));
     if (!dupeIds.length) return closeModal('dupeCompareModal');
-    if (!window.confirm(`Delete all ${dupeIds.length} duplicate question(s) in this cluster? This cannot be undone.`)) return;
+    if (!(await showConfirmDialog({
+      title: 'Delete Cluster Duplicates',
+      message: `Delete all ${dupeIds.length} duplicate question(s) in this cluster? This cannot be undone.`,
+      confirmLabel: 'Delete All',
+      danger: true,
+    }))) return;
 
     const { error } = await state.supabase.from('questions').delete().in('id', dupeIds);
     if (error) {
@@ -6307,8 +6126,6 @@ function bindGlobalEvents() {
       dom.termPanelPopup?.classList.add('hidden');
       dom.termPanelToggleBtn?.setAttribute('aria-expanded', 'false');
       document.getElementById('edDupMenu')?.classList.add('hidden');
-      document.getElementById('edSecMenu')?.classList.add('hidden');
-      document.getElementById('edSecBtn')?.setAttribute('aria-expanded', 'false');
       hideSelectionToolbar(false);
     }
   });
@@ -6317,12 +6134,6 @@ function bindGlobalEvents() {
     const dupBtn = document.getElementById('edDupBtn');
     if (dupMenu && dupBtn && !dupMenu.contains(e.target) && !dupBtn.contains(e.target)) {
       dupMenu.classList.add('hidden');
-    }
-    const secMenu = document.getElementById('edSecMenu');
-    const secBtn = document.getElementById('edSecBtn');
-    if (secMenu && secBtn && !secMenu.contains(e.target) && !secBtn.contains(e.target)) {
-      secMenu.classList.add('hidden');
-      secBtn.setAttribute('aria-expanded', 'false');
     }
     if (
       dom.termPanelPopup &&

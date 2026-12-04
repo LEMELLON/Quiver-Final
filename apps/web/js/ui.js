@@ -130,6 +130,91 @@ export function closeModal(id) {
   }
 }
 
+export function showConfirmDialog({
+  title = 'Confirm',
+  message = '',
+  confirmLabel = 'Confirm',
+  cancelLabel = 'Cancel',
+  danger = true,
+} = {}) {
+  return new Promise((resolve) => {
+    let modal = document.getElementById('quiverConfirmModal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'quiverConfirmModal';
+      modal.className = 'modal-backdrop hidden';
+      modal.setAttribute('role', 'alertdialog');
+      modal.setAttribute('aria-modal', 'true');
+      modal.setAttribute('aria-labelledby', 'quiverConfirmTitle');
+      modal.style.zIndex = '2100';
+      modal.innerHTML = `
+        <div class="modal-box" style="max-width:420px;">
+          <div class="modal-header">
+            <h3 id="quiverConfirmTitle" class="modal-title"></h3>
+          </div>
+          <p id="quiverConfirmMsg" class="text-mute" style="margin:0 0 16px;font-size:0.86rem;line-height:1.5;white-space:pre-line;"></p>
+          <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
+            <button id="quiverConfirmCancelBtn" type="button" class="btn btn-ghost btn-sm"></button>
+            <button id="quiverConfirmOkBtn" type="button" class="btn btn-sm"></button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+    }
+
+    const titleEl = document.getElementById('quiverConfirmTitle');
+    const msgEl = document.getElementById('quiverConfirmMsg');
+    const cancelBtn = document.getElementById('quiverConfirmCancelBtn');
+    const okBtn = document.getElementById('quiverConfirmOkBtn');
+
+    if (titleEl) titleEl.textContent = title;
+    if (msgEl) msgEl.textContent = message;
+    if (cancelBtn) cancelBtn.textContent = cancelLabel;
+    if (okBtn) {
+      okBtn.textContent = confirmLabel;
+      okBtn.className = `btn btn-sm ${danger ? 'btn-danger' : 'btn-primary'}`;
+    }
+
+    let settled = false;
+    const cleanup = () => {
+      modal.classList.add('hidden');
+      cancelBtn?.removeEventListener('click', onCancel);
+      okBtn?.removeEventListener('click', onOk);
+      modal.removeEventListener('click', onBackdrop);
+      document.removeEventListener('keydown', onKeydown, true);
+    };
+    const finish = (val) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(val);
+    };
+    const onCancel = () => finish(false);
+    const onOk = () => finish(true);
+    const onBackdrop = (e) => {
+      if (e.target === modal) finish(false);
+    };
+    const onKeydown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        finish(false);
+      } else if (e.key === 'Enter' && document.activeElement !== cancelBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        finish(true);
+      }
+    };
+
+    cancelBtn?.addEventListener('click', onCancel);
+    okBtn?.addEventListener('click', onOk);
+    modal.addEventListener('click', onBackdrop);
+    document.addEventListener('keydown', onKeydown, true);
+    modal.classList.remove('hidden');
+    okBtn?.focus();
+  });
+}
+
 export function formatRelative(iso) {
   if (!iso) return '—';
   const diff = Date.now() - new Date(iso).getTime();

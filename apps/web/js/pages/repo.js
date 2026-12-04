@@ -12,6 +12,7 @@ import {
   closeModal,
   formatRelative,
   renderNav,
+  showConfirmDialog,
 } from '../ui.js';
 import { ingestSourceFile } from '../doc-ingest.js';
 
@@ -324,7 +325,12 @@ function renderTopics() {
   bar.querySelectorAll('[data-del-topic]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const id = btn.dataset.delTopic;
-      if (!confirm('Delete this topic? Items will remain in the subject.')) return;
+      if (!(await showConfirmDialog({
+        title: 'Delete Topic',
+        message: 'Delete this topic? Items will remain in the subject.',
+        confirmLabel: 'Delete Topic',
+        danger: true,
+      }))) return;
       const { error } = await supabase.from('topics').delete().eq('id', id);
       if (error) return toast(error.message, 'error');
       if (selectedTopicId === id) selectedTopicId = null;
@@ -382,7 +388,12 @@ function renderSources() {
 
   grid.querySelectorAll('[data-del-source]').forEach((btn) => {
     btn.addEventListener('click', async () => {
-      if (!confirm('Delete this source and its extracted pages/chunks?')) return;
+      if (!(await showConfirmDialog({
+        title: 'Delete Source',
+        message: 'Delete this source and its extracted pages/chunks?',
+        confirmLabel: 'Delete Source',
+        danger: true,
+      }))) return;
       const id = btn.dataset.delSource;
       const storagePath = btn.dataset.storagePath;
       if (storagePath) {
@@ -443,7 +454,12 @@ function renderQuizzes() {
 
   grid.querySelectorAll('[data-del-quiz]').forEach((btn) => {
     btn.addEventListener('click', async () => {
-      if (!confirm('Delete this quiz and all its questions?')) return;
+      if (!(await showConfirmDialog({
+        title: 'Delete Quiz',
+        message: 'Delete this quiz and all its questions?',
+        confirmLabel: 'Delete Quiz',
+        danger: true,
+      }))) return;
       const { error } = await supabase.from('quizzes').delete().eq('id', btn.dataset.delQuiz);
       if (error) return toast(error.message, 'error');
       toast('Quiz deleted', 'info');
@@ -708,7 +724,13 @@ function wireEvents() {
 
   document.getElementById('deleteSubjectBtn').addEventListener('click', async () => {
     const btn = document.getElementById('deleteSubjectBtn');
-    if (!activeSubjectId || !confirm('Delete this subject and all its sources and quizzes?')) return;
+    if (!activeSubjectId) return;
+    if (!(await showConfirmDialog({
+      title: 'Delete Subject',
+      message: 'Delete this subject and all its sources and quizzes?',
+      confirmLabel: 'Delete Subject',
+      danger: true,
+    }))) return;
     await runWithLock('delete-subject', btn, async () => {
       const { error } = await supabase.from('subjects').delete().eq('id', activeSubjectId);
       if (error) return toast(error.message, 'error');
