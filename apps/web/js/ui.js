@@ -34,7 +34,17 @@ export function toast(msg, type = 'info') {
 const boundModals = new WeakSet();
 const previousFocusMap = new WeakMap();
 const openModalStack = [];
+const modalDismissHandlers = new Map();
 let escModalListenerBound = false;
+
+export function setModalDismissHandler(id, handler) {
+  if (!id) return;
+  if (typeof handler === 'function') {
+    modalDismissHandlers.set(id, handler);
+  } else {
+    modalDismissHandlers.delete(id);
+  }
+}
 
 const FOCUSABLE_SELECTOR = [
   'a[href]',
@@ -52,7 +62,12 @@ function ensureEscModalListener() {
     if (e.key !== 'Escape' || !openModalStack.length) return;
     const topId = openModalStack[openModalStack.length - 1];
     e.preventDefault();
-    closeModal(topId);
+    const handler = modalDismissHandlers.get(topId);
+    if (typeof handler === 'function') {
+      handler();
+    } else {
+      closeModal(topId);
+    }
   });
 }
 
@@ -65,7 +80,14 @@ export function openModal(id) {
   if (!boundModals.has(el)) {
     boundModals.add(el);
     el.addEventListener('click', (e) => {
-      if (e.target === el) closeModal(id);
+      if (e.target === el) {
+        const handler = modalDismissHandlers.get(id);
+        if (typeof handler === 'function') {
+          handler();
+        } else {
+          closeModal(id);
+        }
+      }
     });
   }
 

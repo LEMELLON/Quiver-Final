@@ -386,7 +386,7 @@
   </div>
 
   <!-- Pre-Load GPU VRAM Overload Warning Modal -->
-  <div id="gpuVramWarnModal" class="modal-backdrop hidden" role="alertdialog" aria-modal="true" aria-labelledby="gpuVramWarnTitle">
+  <div id="gpuVramWarnModal" class="modal-backdrop hidden" role="alertdialog" aria-modal="true" aria-labelledby="gpuVramWarnTitle" style="z-index:2000;">
     <div class="modal-box" style="max-width:460px;">
       <div class="modal-header">
         <h3 id="gpuVramWarnTitle" class="modal-title" style="color:var(--amber, #f59e0b);">⚠ GPU VRAM Overload Risk</h3>
@@ -616,6 +616,7 @@
     <div class="scan-pill-actions">
       <button id="scanPillExpandBtn" type="button" class="icon-btn btn-sm" title="Expand scan progress">Expand</button>
       <button id="scanPillStopBtn" type="button" class="btn btn-danger btn-sm" title="Stop scan">Stop</button>
+      <button id="scanPillCloseBtn" type="button" class="icon-btn btn-sm hidden" title="Dismiss" aria-label="Dismiss">✕</button>
     </div>
   </div>
 

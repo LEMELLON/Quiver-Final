@@ -2518,7 +2518,7 @@ body.maker-body #q-toast-stack {
 }
 
 /* ============================================================
-   Scan Pages Modal Shell (Advanced Window & Queue + Main Form)
+   Scan Pages Modal Shell (Advanced Window + Main Form)
    ============================================================ */
 .scan-modal-shell {
   display: flex;

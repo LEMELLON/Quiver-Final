@@ -1,5 +1,5 @@
 import { getSupabase, requireAuth, logFeatureEvent } from '../supabase.js';
-import { esc, getParam, toast, openModal, closeModal } from '../ui.js';
+import { esc, getParam, toast, openModal, closeModal, setModalDismissHandler } from '../ui.js';
 import { applyHighlights, syncActiveHighlight } from '../highlighter.js';
 import { renderPdfPage, renderPdfThumbnail, syncActivePdfHighlight, extractPdfPageOcrText } from '../pdf-viewer.js';
 import { renderPptxSlide } from '../pptx-viewer.js';
@@ -141,6 +141,8 @@ const state = {
   dirtyQuestionIds: new Set(),
   scanningSourceId: null,
   scanRunning: false,
+  scanStarting: false,
+  scanSessionActive: false,
   aiActionBusy: false,
   isCreatingQuestion: false,
   isMutatingQuestion: false,
@@ -224,7 +226,7 @@ function cacheDom() {
     'scanCoveredToggleBtn', 'scanCoveredCount', 'scanCoveredPages', 'scanCoveredPopover',
     'scanStartNowBtn', 'scanStopBtn', 'scanDoneBtn',
     'scanProgressPill', 'scanPillSummary', 'scanPillPages', 'scanPillTimer',
-    'scanPillExpandBtn', 'scanPillStopBtn',
+    'scanPillExpandBtn', 'scanPillStopBtn', 'scanPillCloseBtn',
   ];
   ids.forEach((id) => {
     dom[id] = document.getElementById(id);
@@ -815,7 +817,7 @@ function renderSourceList() {
               <div class="source-item-sub">${s.page_count || '?'}p · ${qCount} Qs</div>
             </div>
           </button>
-          <button type="button" class="btn btn-violet btn-sm source-scan-btn" data-scan-source="${esc(s.id)}" ${state.scanningSourceId ? 'disabled' : ''}>
+          <button type="button" class="btn btn-violet btn-sm source-scan-btn" data-scan-source="${esc(s.id)}" ${state.scanningSourceId || isScanBusy() ? 'disabled' : ''}>
             ${isScanning ? 'Scanning…' : '✨ Scan Whole Source'}
           </button>
         </div>
@@ -2802,11 +2804,19 @@ async function createQuestionWithFields(overrides = {}, { autoSave = false } = {
 
 async function handleDuplicateAs(q, mode) {
   if (!q) return;
-  if (mode !== 'copy' && state.scanRunning) {
+  if (mode !== 'copy' && isScanBusy()) {
     toast('Finish or stop the active scan before generating a variant.', 'info');
     return;
   }
   if (state.isMutatingQuestion || (mode !== 'copy' && state.aiActionBusy)) return;
+  if (mode !== 'copy') {
+    const decision = await guardGpuVramBeforeLoad({
+      targetProvider: getActiveProvider(),
+      targetModel: getActiveModel(),
+      targetLabel: getProviderDisplayLabel(),
+    });
+    if (decision === 'cancel') return;
+  }
   state.isMutatingQuestion = true;
   if (mode !== 'copy') state.aiActionBusy = true;
   try {
@@ -3513,6 +3523,8 @@ function createScanProgressController({ sourceName, scopeLabel, mode, providerLa
       dom.scanPillStopBtn.disabled = false;
       dom.scanPillStopBtn.classList.remove('hidden');
     }
+    dom.scanPillCloseBtn?.classList.add('hidden');
+    if (dom.scanPillExpandBtn) dom.scanPillExpandBtn.textContent = 'Expand';
     return abortController.signal;
   }
 
@@ -3573,6 +3585,7 @@ function createScanProgressController({ sourceName, scopeLabel, mode, providerLa
     lastPass = passNum;
     lastQuestionsCount = savedCount;
     lastCoveredPages = coveredPages;
+    state.scanSessionActive = true;
     setScanRunning(false);
     setAiLocked(false);
 
@@ -3605,6 +3618,7 @@ function createScanProgressController({ sourceName, scopeLabel, mode, providerLa
 
   function onPassError(message, { passNum, savedCount, isCancelled } = {}) {
     stopConnectTimer();
+    state.scanSessionActive = true;
     setScanRunning(false);
     setAiLocked(false);
     if (!isCancelled) {
@@ -3655,6 +3669,8 @@ function createScanProgressController({ sourceName, scopeLabel, mode, providerLa
   function finish({ count = lastQuestionsCount, coveredPages = lastCoveredPages, stoppedEarly = false } = {}) {
     finished = true;
     stopTimer();
+    state.scanSessionActive = false;
+    state.scanStarting = false;
     setScanRunning(false);
     setAiLocked(false);
     steps[0].status = 'done';
@@ -3689,11 +3705,18 @@ function createScanProgressController({ sourceName, scopeLabel, mode, providerLa
     dom.scanPillStopBtn?.classList.add('hidden');
     if (dom.scanPillSummary) dom.scanPillSummary.textContent = stoppedEarly ? `Stopped · ${count} Qs` : `Done · ${count} Qs`;
     if (dom.scanPillPages) dom.scanPillPages.textContent = pagesText;
+    if (dom.scanPillExpandBtn) dom.scanPillExpandBtn.textContent = 'View';
+    if (dom.scanPillCloseBtn) {
+      dom.scanPillCloseBtn.classList.remove('hidden');
+      dom.scanPillCloseBtn.onclick = close;
+    }
   }
 
   function fail(message) {
     finished = true;
     stopTimer();
+    state.scanSessionActive = false;
+    state.scanStarting = false;
     setScanRunning(false);
     setAiLocked(false);
     setConnectBadge('Error', 'is-error');
@@ -3712,6 +3735,11 @@ function createScanProgressController({ sourceName, scopeLabel, mode, providerLa
     }
     dom.scanPillStopBtn?.classList.add('hidden');
     if (dom.scanPillSummary) dom.scanPillSummary.textContent = 'Scan failed';
+    if (dom.scanPillExpandBtn) dom.scanPillExpandBtn.textContent = 'View';
+    if (dom.scanPillCloseBtn) {
+      dom.scanPillCloseBtn.classList.remove('hidden');
+      dom.scanPillCloseBtn.onclick = close;
+    }
   }
 
   function minimize() {
@@ -3730,9 +3758,18 @@ function createScanProgressController({ sourceName, scopeLabel, mode, providerLa
     closed = true;
     finished = true;
     stopTimer();
+    if (dom.scanContinueBtn) dom.scanContinueBtn.onclick = null;
+    if (dom.scanRetryBtn) dom.scanRetryBtn.onclick = null;
+    if (dom.scanPillCloseBtn) {
+      dom.scanPillCloseBtn.onclick = null;
+      dom.scanPillCloseBtn.classList.add('hidden');
+    }
+    if (dom.scanPillExpandBtn) dom.scanPillExpandBtn.textContent = 'Expand';
     if (activeScanModalCtrl === api) {
       activeScanModalCtrl = null;
     }
+    state.scanSessionActive = false;
+    state.scanStarting = false;
     setScanRunning(false);
     closeModal('scanProgressModal');
     dom.scanProgressPill?.classList.add('hidden');
@@ -3741,7 +3778,7 @@ function createScanProgressController({ sourceName, scopeLabel, mode, providerLa
 
   if (dom.scanMinimizeBtn) {
     dom.scanMinimizeBtn.onclick = () => {
-      if (!state.scanRunning || finished || closed) {
+      if (finished || closed) {
         close();
         return;
       }
@@ -3802,12 +3839,34 @@ function createScanProgressController({ sourceName, scopeLabel, mode, providerLa
     get isMinimized() {
       return minimized;
     },
+    get isFinished() {
+      return finished || closed;
+    },
+    get isClosed() {
+      return closed;
+    },
   };
   return api;
 }
 
 async function persistScanItemsBatch(sourceId, items, { latencyMs = null } = {}) {
   if (!items?.length) return [];
+
+  const normStem = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const existingKeys = new Set(
+    state.questions
+      .filter((q) => q.source_id === sourceId)
+      .map((q) => `${Number(q.source_page) || 1}|${normStem(q.defaultVariant?.question_text)}`),
+  );
+  const uniqueItems = [];
+  for (const item of items) {
+    const key = `${Number(item.source_page) || 1}|${normStem(item.question_text)}`;
+    if (existingKeys.has(key)) continue;
+    existingKeys.add(key);
+    uniqueItems.push(item);
+  }
+  if (!uniqueItems.length) return [];
+  items = uniqueItems;
 
   const sectionId = state.activeSectionFilter !== 'all' ? state.activeSectionFilter : (state.sections[0]?.id || null);
   const baseSortOrder = state.questions.length;
@@ -3926,10 +3985,10 @@ async function persistScanItemsBatch(sourceId, items, { latencyMs = null } = {})
         .insert({
           quiz_id: state.quizId,
           user_id: state.user.id,
-          generation_version: 'v16-predicate',
+          generation_version: 'v17-predicate',
           provider,
           model_id: modelId,
-          prompt_template_version: 'v16',
+          prompt_template_version: 'v17',
           generated_count: newQuestions.length,
           verified_count: verifiedCount,
           latency_ms: Number.isFinite(latencyMs) ? Math.max(0, Math.round(latencyMs)) : null,
@@ -4016,35 +4075,53 @@ async function runScanWithProgress({
   maxChunkTokens = null,
   mode = 'deep',
 }) {
-  const preProvider = getActiveProvider();
-  const preModel = getActiveModel(preProvider);
-  const vramDecision = await guardGpuVramBeforeLoad({
-    targetProvider: preProvider,
-    targetModel: preModel,
-    targetLabel: getProviderDisplayLabel(),
-  });
-  if (vramDecision === 'cancel') {
-    return { savedCount: 0, coveredPages: [], stoppedEarly: false, closed: true };
-  }
-
-  const existingCp = loadScanCheckpoint(sourceId);
-  let checkpoint = null;
-  if (
-    existingCp &&
-    existingCp.mode === mode &&
-    (existingCp.pageStart ?? null) === (pageStart ?? null) &&
-    (existingCp.pageEnd ?? null) === (pageEnd ?? null) &&
-    Number(existingCp.completedPasses) > 0 &&
-    Number(existingCp.completedPasses) < Number(existingCp.totalPasses)
-  ) {
-    const resume = window.confirm(
-      `Resume previous scan of "${sourceName}" from Pass ${existingCp.completedPasses + 1} of ${existingCp.totalPasses} (${existingCp.savedCount || 0} Qs already saved)?\n\nClick OK to resume, or Cancel to start fresh.`
-    );
-    if (resume) {
-      checkpoint = existingCp;
-    } else {
-      clearScanCheckpoint(sourceId);
+  if (isScanBusy()) {
+    toast('A scan is already in progress.', 'info');
+    if (activeScanModalCtrl?.isMinimized) {
+      dom.scanProgressPill?.classList.remove('hidden');
     }
+    return { savedCount: 0, coveredPages: [], stoppedEarly: false, blocked: true };
+  }
+  state.scanStarting = true;
+  syncScanTriggerUi();
+
+  let checkpoint = null;
+  try {
+    const preProvider = getActiveProvider();
+    const preModel = getActiveModel(preProvider);
+    const vramDecision = await guardGpuVramBeforeLoad({
+      targetProvider: preProvider,
+      targetModel: preModel,
+      targetLabel: getProviderDisplayLabel(),
+    });
+    if (vramDecision === 'cancel') {
+      state.scanStarting = false;
+      syncScanTriggerUi();
+      return { savedCount: 0, coveredPages: [], stoppedEarly: false, cancelledPreStart: true };
+    }
+
+    const existingCp = loadScanCheckpoint(sourceId);
+    if (
+      existingCp &&
+      existingCp.mode === mode &&
+      (existingCp.pageStart ?? null) === (pageStart ?? null) &&
+      (existingCp.pageEnd ?? null) === (pageEnd ?? null) &&
+      Number(existingCp.completedPasses) > 0 &&
+      Number(existingCp.completedPasses) < Number(existingCp.totalPasses)
+    ) {
+      const resume = window.confirm(
+        `Resume previous scan of "${sourceName}" from Pass ${existingCp.completedPasses + 1} of ${existingCp.totalPasses} (${existingCp.savedCount || 0} Qs already saved)?\n\nClick OK to resume, or Cancel to start fresh.`
+      );
+      if (resume) {
+        checkpoint = existingCp;
+      } else {
+        clearScanCheckpoint(sourceId);
+      }
+    }
+  } catch (err) {
+    state.scanStarting = false;
+    syncScanTriggerUi();
+    throw err;
   }
 
   let resolveDone;
@@ -4053,6 +4130,8 @@ async function runScanWithProgress({
   });
 
   let session = null;
+  state.scanSessionActive = true;
+  state.scanStarting = false;
   setScanRunning(true);
   const ctrl = createScanProgressController({
     sourceName,
@@ -4111,12 +4190,15 @@ async function runScanWithProgress({
         onActivity: ctrl.onActivity,
       });
 
+      if (ctrl.isClosed) return;
+
       let createdIds = [];
       if (passResult.questions.length > 0) {
         const latencyMs = Math.round(performance.now() - passStartedAt);
         createdIds = await persistScanItemsBatch(sourceId, passResult.questions, { latencyMs });
         session.savedCount += createdIds.length;
       }
+      if (ctrl.isClosed) return;
 
       saveScanCheckpoint(sourceId, serializeScanSession(session, { pageStart, pageEnd }));
 
@@ -4157,6 +4239,7 @@ async function runScanWithProgress({
         });
       }
     } catch (err) {
+      if (ctrl.isClosed) return;
       const isCancelled = Boolean(err?.isCancelled || signal.aborted);
       ctrl.onPassError(isCancelled ? 'Pass stopped.' : (err?.message || 'Pass failed.'), {
         passNum,
@@ -4438,13 +4521,33 @@ function setScanActivityPanelExpanded(expanded) {
   dom.scanActivityToggleBtn.setAttribute('aria-expanded', String(Boolean(expanded)));
 }
 
+function isScanBusy() {
+  return Boolean(state.scanStarting || state.scanRunning || state.scanSessionActive);
+}
+
+function syncScanTriggerUi() {
+  const busy = isScanBusy();
+  if (dom.runScanRangeBtn) {
+    dom.runScanRangeBtn.disabled = busy;
+    dom.runScanRangeBtn.textContent = busy ? 'Scanning…' : 'Scan Range';
+  }
+  if (dom.scanPageBtn) dom.scanPageBtn.disabled = busy;
+  if (dom.scanRangeBtn) dom.scanRangeBtn.disabled = busy;
+  if (dom.scanStartNowBtn) dom.scanStartNowBtn.disabled = busy;
+  dom.sourceList?.querySelectorAll('[data-scan-source]').forEach((btn) => {
+    btn.disabled = busy || Boolean(state.scanningSourceId);
+  });
+}
+
 function setScanRunning(running) {
   state.scanRunning = Boolean(running);
-  if (!state.scanRunning) {
+  if (!state.scanRunning && !state.scanSessionActive) {
     if (state.scanningSourceId !== null) {
       state.scanningSourceId = null;
       renderSourceList();
     }
+  }
+  if (!state.scanRunning) {
     if (dom.scanStopBtn) {
       dom.scanStopBtn.disabled = false;
       if (dom.scanStopBtn.textContent === 'Stopping…') dom.scanStopBtn.textContent = 'Cancel';
@@ -4454,16 +4557,12 @@ function setScanRunning(running) {
       if (dom.scanPillStopBtn.textContent === 'Stopping…') dom.scanPillStopBtn.textContent = 'Cancel';
     }
   }
-  const busy = state.scanRunning;
-  if (dom.runScanRangeBtn) {
-    dom.runScanRangeBtn.disabled = busy;
-    dom.runScanRangeBtn.textContent = busy ? 'Scanning…' : 'Scan Range';
-  }
+  syncScanTriggerUi();
 }
 
 function minimizeOrCloseScanModal() {
   if (dom.scanProgressModal?.classList.contains('hidden')) return;
-  if (state.scanRunning && activeScanModalCtrl?.minimize) {
+  if (activeScanModalCtrl && !activeScanModalCtrl.isFinished) {
     activeScanModalCtrl.minimize();
   } else if (activeScanModalCtrl) {
     activeScanModalCtrl.close();
@@ -4595,8 +4694,13 @@ function openUnifiedScanSetup({
 }
 
 async function handleWholeSourceScan(sourceId) {
+  if (isScanBusy()) {
+    toast('A scan is already in progress.', 'info');
+    if (activeScanModalCtrl?.isMinimized) dom.scanProgressPill?.classList.remove('hidden');
+    return;
+  }
   const src = state.sources.find((s) => s.id === sourceId);
-  if (!src || state.scanningSourceId || state.scanRunning) return;
+  if (!src || state.scanningSourceId) return;
   openUnifiedScanSetup({
     sourceId,
     pageStart: 1,
@@ -4607,12 +4711,16 @@ async function handleWholeSourceScan(sourceId) {
 }
 
 async function handleScanCurrentPage() {
+  if (isScanBusy()) {
+    toast('A scan is already in progress.', 'info');
+    if (activeScanModalCtrl?.isMinimized) dom.scanProgressPill?.classList.remove('hidden');
+    return;
+  }
   const src = getActiveSource();
   if (!src) {
     toast('Select a source first', 'error');
     return;
   }
-  if (state.scanRunning) return;
   openUnifiedScanSetup({
     sourceId: src.id,
     pageStart: state.activePageNo,
@@ -4623,7 +4731,10 @@ async function handleScanCurrentPage() {
 }
 
 async function handleStartPendingScan() {
-  if (state.scanRunning) return;
+  if (isScanBusy()) {
+    toast('A scan is already in progress.', 'info');
+    return;
+  }
   const cfg = state.pendingScanConfig;
   const src = (cfg?.sourceId && state.sources.find((s) => s.id === cfg.sourceId)) || getActiveSource();
   if (!src) {
@@ -4635,6 +4746,16 @@ async function handleStartPendingScan() {
   const pageStart = Math.max(1, Math.min(maxP, Number(useInputs ? dom.scanStartInput?.value : cfg.pageStart) || 1));
   const pageEnd = Math.max(pageStart, Math.min(maxP, Number(useInputs ? dom.scanEndInput?.value : cfg.pageEnd) || pageStart));
   const mode = (useInputs ? dom.scanRangeDepthSelect?.value : cfg.mode) || 'fast';
+  const skipScanned = useInputs && Boolean(dom.scanSkipScannedChk?.checked);
+  let pageNumbers = null;
+  if (skipScanned) {
+    const { effectivePages } = getSelectedWindowPages(src.id, pageStart, pageEnd, true);
+    if (!effectivePages.length) {
+      toast('All pages in this range were already scanned. Uncheck "Skip already-scanned" to re-scan.', 'info');
+      return;
+    }
+    pageNumbers = effectivePages;
+  }
   const scopeLabel = (!useInputs && cfg?.scopeLabel)
     ? cfg.scopeLabel
     : (pageStart === 1 && pageEnd === maxP && mode === 'deep'
@@ -4642,6 +4763,7 @@ async function handleStartPendingScan() {
       : (pageStart === pageEnd ? `Page ${pageStart}` : `Pages ${pageStart}–${pageEnd}`));
   const isWholeSource = pageStart === 1 && pageEnd === maxP && mode === 'deep';
 
+  const savedCfg = state.pendingScanConfig;
   state.pendingScanConfig = null;
   dom.scanStartNowBtn?.classList.add('hidden');
 
@@ -4656,8 +4778,14 @@ async function handleStartPendingScan() {
       scopeLabel,
       pageStart,
       pageEnd,
+      pageNumbers,
       mode,
     });
+    if (res?.cancelledPreStart) {
+      state.pendingScanConfig = savedCfg;
+      dom.scanStartNowBtn?.classList.remove('hidden');
+      return;
+    }
     if (isWholeSource && res?.savedCount > 0) {
       logFeatureEvent('aqg_whole_source', state.quiz.subject_id, { quiz_id: state.quizId, source_id: src.id });
     }
@@ -4671,7 +4799,10 @@ async function handleStartPendingScan() {
 
 async function handleRunScanRange(e) {
   e?.preventDefault?.();
-  if (state.scanRunning) return;
+  if (isScanBusy()) {
+    toast('A scan is already in progress.', 'info');
+    return;
+  }
   const src = getActiveSource();
   if (!src) {
     toast('Select a source first', 'error');
@@ -4702,7 +4833,7 @@ async function handleRunScanRange(e) {
 }
 
 async function runAiAssist(q) {
-  if (state.scanRunning) {
+  if (isScanBusy()) {
     toast('Finish or stop the active scan before running another AI action.', 'info');
     return;
   }
@@ -4739,7 +4870,7 @@ async function runAiAssist(q) {
 }
 
 async function runRegenerateChoices(q) {
-  if (state.scanRunning) {
+  if (isScanBusy()) {
     toast('Finish or stop the active scan before running another AI action.', 'info');
     return;
   }
@@ -4880,7 +5011,7 @@ async function handleSelectionHighlight() {
 }
 
 async function handleSelectionAiGenerate() {
-  if (state.scanRunning) {
+  if (isScanBusy()) {
     toast('Finish or stop the active scan before generating from selection.', 'info');
     return;
   }
@@ -5607,8 +5738,14 @@ function bindGlobalEvents() {
   dom.selSetAnswerBtn.addEventListener('click', () => handleSelectionAssignSlot('answer_snippet'));
   dom.selSetAnswerOutsideBtn?.addEventListener('click', () => handleSelectionAssignSlot('answer_outside'));
 
-  // Unified Scan Window (Setup + Live Progress + Queue)
+  // Unified Scan Window (Setup + Live Progress)
+  setModalDismissHandler('scanProgressModal', minimizeOrCloseScanModal);
   dom.scanRangeBtn?.addEventListener('click', () => {
+    if (isScanBusy()) {
+      toast('A scan is already in progress.', 'info');
+      if (activeScanModalCtrl?.isMinimized) dom.scanProgressPill?.classList.remove('hidden');
+      return;
+    }
     openUnifiedScanSetup({ expandAdvanced: true });
   });
   dom.scanStartNowBtn?.addEventListener('click', handleStartPendingScan);
@@ -6040,7 +6177,7 @@ function bindGlobalEvents() {
   });
   dom.closeQwenModalBtn?.addEventListener('click', () => closeModal('qwenModal'));
   dom.qwenLoadBtn?.addEventListener('click', async () => {
-    if (state.scanRunning) {
+    if (isScanBusy()) {
       toast('Stop or finish the active scan before loading models.', 'info');
       return;
     }
@@ -6069,7 +6206,7 @@ function bindGlobalEvents() {
   }
 
   dom.gpuOffloadAllBtn?.addEventListener('click', async () => {
-    if (state.scanRunning) {
+    if (isScanBusy()) {
       toast('Stop or finish the active scan before offloading models.', 'info');
       return;
     }
@@ -6164,7 +6301,6 @@ function bindGlobalEvents() {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       closeModal('qwenModal');
-      minimizeOrCloseScanModal();
       closeModal('dupeCompareModal');
       dom.scanCoveredPopover?.classList.add('hidden');
       dom.scanCoveredToggleBtn?.setAttribute('aria-expanded', 'false');
