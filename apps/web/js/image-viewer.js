@@ -2,35 +2,14 @@
 // Renders a transparent selectable text layer + colored highlight overlay boxes over an <img>.
 
 import { normalizeText } from './highlighter.js';
+import { recognizeImageWords } from './ocr-engine.js';
 
-const TESSERACT_CDN = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
 const ocrCache = new Map(); // sourceId -> Promise<{ width, height, words }>
-let tesseractPromise = null;
-
-function loadTesseract() {
-  if (window.Tesseract) return Promise.resolve(window.Tesseract);
-  if (!tesseractPromise) {
-    tesseractPromise = new Promise((resolve, reject) => {
-      const s = document.createElement('script');
-      s.src = TESSERACT_CDN;
-      s.async = true;
-      s.onload = () => (window.Tesseract ? resolve(window.Tesseract) : reject(new Error('Tesseract failed to load')));
-      s.onerror = () => { tesseractPromise = null; reject(new Error('Failed to load Tesseract.js')); };
-      document.head.appendChild(s);
-    });
-  }
-  return tesseractPromise;
-}
 
 async function runImageOcr(sourceId, url, width, height) {
   if (ocrCache.has(sourceId)) return ocrCache.get(sourceId);
   const p = (async () => {
-    const Tesseract = await loadTesseract();
-    const res = await Tesseract.recognize(url, 'eng');
-    const words = (res?.data?.words || []).map((w) => ({
-      text: String(w.text || '').trim(),
-      bbox: w.bbox || { x0: 0, y0: 0, x1: 0, y1: 0 },
-    })).filter((w) => w.text.length > 0);
+    const words = await recognizeImageWords(url);
     return { width, height, words };
   })().catch((err) => {
     ocrCache.delete(sourceId);

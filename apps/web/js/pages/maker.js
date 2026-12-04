@@ -55,6 +55,14 @@ import {
   summarizeGpuState,
 } from '../maker-engine/gpu-monitor.js';
 import {
+  getOcrEngineMode,
+  setOcrEngineMode,
+  checkOcrModelCached,
+  preDownloadOcrModel,
+  detectOllamaPaddleOcr,
+  getOllamaOcrModel,
+} from '../ocr-engine.js';
+import {
   DEFAULT_CHUNK_TOKENS,
   LS_CHUNK_TOKENS,
   getConfiguredChunkTokens,
@@ -181,6 +189,8 @@ function cacheDom() {
     'qwenLoadBtn', 'qwenCancelBtn', 'qwenUnloadBtn',
     'gpuStatusPanel', 'gpuVramSummary', 'gpuOfflineBadge', 'gpuOffloadPolicySelect',
     'qwenPredownloadBtn', 'gpuOffloadAllBtn',
+    'ocrSettingsPanel', 'ocrCacheBadge', 'ocrEngineSelect', 'ocrEngineStatus',
+    'ocrProgressWrap', 'ocrProgressBar', 'ocrProgressText', 'ocrPredownloadBtn',
     'byokSection', 'aiBaseUrlRow', 'aiBaseUrlInput', 'aiModelInput', 'aiModelSelect', 'aiModelList', 'aiDetectModelsBtn', 'aiModelStatus',
     'aiApiKeyInput', 'aiKeyToggleBtn', 'aiKeyClearBtn',
     'scanModalShell', 'closeScanModalBtn',
@@ -5678,10 +5688,13 @@ function bindGlobalEvents() {
   async function refreshGpuMonitorUi() {
     try {
       const presetKey = dom.qwenPresetSelect?.value || getSelectedQwenPresetKey();
-      const [ollamaStatus, lmStudioStatus, cacheInfo] = await Promise.all([
-        probeOllamaGpuStatus(getActiveBaseUrl() || 'http://localhost:11434'),
+      const baseUrl = getActiveBaseUrl() || 'http://localhost:11434';
+      const [ollamaStatus, lmStudioStatus, cacheInfo, ocrCacheInfo, paddleInfo] = await Promise.all([
+        probeOllamaGpuStatus(baseUrl),
         probeLmStudioGpuStatus(),
         checkQwenModelCached(presetKey),
+        checkOcrModelCached(),
+        detectOllamaPaddleOcr(baseUrl),
       ]);
       const qwenSt = getQwenStatus();
       const summary = summarizeGpuState({
@@ -5702,10 +5715,52 @@ function bindGlobalEvents() {
       if (dom.gpuOfflineBadge) {
         dom.gpuOfflineBadge.textContent = summary.offlineReady ? 'Offline: Ready' : 'Offline: Not Cached';
       }
+      if (dom.ocrCacheBadge) {
+        dom.ocrCacheBadge.textContent = ocrCacheInfo?.cached ? 'Offline: Ready' : 'Offline: Not Cached';
+      }
+      if (dom.ocrEngineSelect) {
+        dom.ocrEngineSelect.value = getOcrEngineMode();
+      }
+      if (dom.ocrEngineStatus) {
+        const tessState = ocrCacheInfo?.cached ? 'Self-Hosted Tesseract v7 (Cached)' : 'Self-Hosted Tesseract v7 (Downloads on 1st scan)';
+        dom.ocrEngineStatus.textContent = paddleInfo?.available
+          ? `Ollama ${paddleInfo.modelName} detected (fallback: ${tessState})`
+          : tessState;
+      }
     } catch {
       // ignore probe errors
     }
   }
+
+  dom.ocrEngineSelect?.addEventListener('change', () => {
+    setOcrEngineMode(dom.ocrEngineSelect.value);
+    refreshGpuMonitorUi();
+  });
+
+  dom.ocrPredownloadBtn?.addEventListener('click', async () => {
+    if (dom.ocrPredownloadBtn) dom.ocrPredownloadBtn.disabled = true;
+    dom.ocrProgressWrap?.classList.remove('hidden');
+    if (dom.ocrProgressBar) dom.ocrProgressBar.style.width = '5%';
+    if (dom.ocrProgressText) dom.ocrProgressText.textContent = 'Downloading OCR weights…';
+    try {
+      const res = await preDownloadOcrModel({
+        onProgress: (evt) => {
+          const pct = Math.max(5, Math.min(100, Math.round((evt?.progress || 0) * 100)));
+          if (dom.ocrProgressBar) dom.ocrProgressBar.style.width = `${pct}%`;
+          if (dom.ocrProgressText && evt?.detail) dom.ocrProgressText.textContent = evt.detail;
+        },
+      });
+      if (res?.ok) {
+        toast('OCR weights cached for offline use', 'success');
+      } else {
+        toast(res?.error || 'Failed to pre-download OCR weights', 'error');
+      }
+    } finally {
+      if (dom.ocrPredownloadBtn) dom.ocrPredownloadBtn.disabled = false;
+      setTimeout(() => dom.ocrProgressWrap?.classList.add('hidden'), 1200);
+      refreshGpuMonitorUi();
+    }
+  });
 
   if (dom.gpuOffloadPolicySelect) {
     dom.gpuOffloadPolicySelect.value = getGpuOffloadPolicy();
@@ -5760,6 +5815,7 @@ function bindGlobalEvents() {
       if (getActiveProvider() === 'openai-compatible') {
         await offloadOllamaModel(getActiveModel('openai-compatible'), getActiveBaseUrl()).catch(() => {});
       }
+      await offloadOllamaModel(getOllamaOcrModel(), getActiveBaseUrl() || 'http://localhost:11434').catch(() => {});
       requestCrossTabGpuOffload();
     });
     toast('Requested GPU offload across active engines', 'info');

@@ -6,7 +6,7 @@ import tseslint from "typescript-eslint";
 const forbid = (path) => ({ "no-restricted-imports": ["error", { paths: [{ name: path, message: "Cross-project DB access is forbidden (CLAUDE.md §4.2)." }] }] });
 
 export default [
-  { ignores: ["**/node_modules/**", "**/.turbo/**", "**/.vercel/**", "archive/**", "packages/db/src/*.types.ts", "packages/doc-ingest/reference/**", "apps/*/vendor/**", "apps/web/js/vendor/**"] },
+  { ignores: ["**/node_modules/**", "**/.turbo/**", "**/.vercel/**", "archive/**", "packages/db/src/*.types.ts", "packages/doc-ingest/reference/**", "apps/*/vendor/**", "apps/web/js/vendor/**", "apps/web/ocr/**"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   { files: ["apps/*/js/**/*.js"], languageOptions: { sourceType: "module", globals: globals.browser } },

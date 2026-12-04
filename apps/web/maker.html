@@ -352,6 +352,28 @@
             Stored only in your browser's localStorage — never saved to the database.
           </p>
         </div>
+
+        <div id="ocrSettingsPanel" style="display:flex;flex-direction:column;gap:8px;padding:10px;background:var(--bg-subtle, rgba(255,255,255,0.03));border:1px solid var(--border-color, rgba(255,255,255,0.08));border-radius:6px;font-size:0.8rem;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <span class="field-label" style="margin:0;">OCR Engine (Scanned PDFs &amp; Images)</span>
+            <span id="ocrCacheBadge" class="badge badge-neutral" style="font-size:0.7rem;">Offline: Checking…</span>
+          </div>
+          <select id="ocrEngineSelect" class="input-base" style="font-size:0.8rem;padding:4px 8px;" aria-label="OCR Engine">
+            <option value="auto">Auto (Local Ollama PaddleOCR-VL if ready, else Self-Hosted Tesseract)</option>
+            <option value="tesseract">Self-Hosted Browser Tesseract v7 (~8 MB)</option>
+            <option value="ollama-paddle">Prefer Local Ollama PaddleOCR-VL (with Tesseract fallback)</option>
+          </select>
+          <p id="ocrEngineStatus" class="text-mute font-mono" style="margin:0;font-size:0.72rem;">Self-Hosted Tesseract v7 · Checking cache…</p>
+          <div id="ocrProgressWrap" class="hidden" style="display:flex;flex-direction:column;gap:4px;">
+            <div class="qwen-progress-track">
+              <div id="ocrProgressBar" class="qwen-progress-fill" style="width:0%;"></div>
+            </div>
+            <span id="ocrProgressText" class="text-mute font-mono" style="font-size:0.72rem;">Downloading OCR weights…</span>
+          </div>
+          <div style="display:flex;justify-content:flex-end;">
+            <button id="ocrPredownloadBtn" type="button" class="btn btn-ghost btn-sm">Pre-Download OCR (~8 MB)</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
