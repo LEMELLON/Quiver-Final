@@ -113,14 +113,8 @@ function loadWebLlmModule() {
         try {
           return await import(/* webpackIgnore: true */ customUrl);
         } catch {
-          // fall back to vendor or cdn
+          // fall back to cdn
         }
-      }
-
-      try {
-        return await import(/* webpackIgnore: true */ './vendor/web-llm.mjs');
-      } catch {
-        // fall back to CDN
       }
 
       return await import(/* webpackIgnore: true */ WEBLLM_CDN_URL);

@@ -248,6 +248,8 @@
   align-items: center;
   gap: 10px;
   margin-left: auto;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .studio-content {

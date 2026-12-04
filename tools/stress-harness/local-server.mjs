@@ -124,13 +124,96 @@ function buildFixtureData() {
   const subjects = [
     {
       id: 'fixture-subject-1',
+      title: 'Software Security & Engineering',
       name: 'Software Security & Engineering',
+      description: 'Database security, access control models, and SDLC.',
+      owner_id: 'mock-user-1',
       user_id: 'mock-user-1',
       created_at: '2026-11-26T00:00:00Z',
+      updated_at: '2026-12-01T00:00:00Z',
+      subject_members: [{ role: 'owner', user_id: 'mock-user-1' }],
+    },
+    {
+      id: 'fixture-subject-2',
+      title: 'Distributed Systems',
+      name: 'Distributed Systems',
+      description: 'Replication, consensus, and fault tolerance.',
+      owner_id: 'mock-user-1',
+      user_id: 'mock-user-1',
+      created_at: '2026-11-27T00:00:00Z',
+      updated_at: '2026-12-02T00:00:00Z',
+      subject_members: [{ role: 'owner', user_id: 'mock-user-1' }],
     },
   ];
 
-  return { quiz, sources, sourcePages, sections, questions, answerKeys, subjects };
+  const topics = [
+    { id: 'topic-1', subject_id: 'fixture-subject-1', title: 'Access Control', sort_order: 0, created_at: '2026-11-26T00:00:00Z' },
+    { id: 'topic-2', subject_id: 'fixture-subject-1', title: 'SDLC Models', sort_order: 1, created_at: '2026-11-26T00:00:01Z' },
+  ];
+
+  const extraQuestions = [
+    {
+      id: 'q-2',
+      quiz_id: 'fixture-quiz-1',
+      section_id: 'sec-1',
+      source_id: 'src-dbsec',
+      source_page: 2,
+      target_term: 'Role-Based Access Control',
+      source_snippet: 'Role-Based Access Control assigns permissions to roles rather than individual users.',
+      question_snippet: 'Role-Based Access Control assigns permissions to roles rather than individual users.',
+      answer_snippet: 'Role-Based Access Control',
+      answer_scope: 'inside',
+      answer_page: null,
+      tier: 1,
+      definition_type: 'new',
+      sort_order: 1,
+      question_variants: [
+        {
+          id: 'qv-2',
+          question_id: 'q-2',
+          variant_type: 'true_false',
+          stem_style: 'blank',
+          question_text: 'Role-Based Access Control assigns permissions to roles rather than individual users.',
+          choices: ['True', 'False'],
+          is_default: true,
+        },
+      ],
+    },
+    {
+      id: 'q-3',
+      quiz_id: 'fixture-quiz-1',
+      section_id: 'sec-1',
+      source_id: 'src-sdlc',
+      source_page: 1,
+      target_term: 'SDLC Phases',
+      source_snippet: 'SDLC involves planning, design, and testing.',
+      question_snippet: 'SDLC involves planning, design, and testing.',
+      answer_snippet: 'Planning and Testing',
+      answer_scope: 'inside',
+      answer_page: null,
+      tier: 2,
+      definition_type: 'new',
+      sort_order: 2,
+      question_variants: [
+        {
+          id: 'qv-3',
+          question_id: 'q-3',
+          variant_type: 'checkbox',
+          stem_style: 'blank',
+          question_text: 'Select the phases included in the SDLC.',
+          choices: ['Planning', 'Testing', 'Guessing', 'Skipping'],
+          is_default: true,
+        },
+      ],
+    },
+  ];
+  questions.push(...extraQuestions);
+  answerKeys.push(
+    { variant_id: 'qv-2', correct_answer_index: 0, correct_answer_indices: null, expected_text_answers: null },
+    { variant_id: 'qv-3', correct_answer_index: null, correct_answer_indices: [0, 1], expected_text_answers: null }
+  );
+
+  return { quiz, sources, sourcePages, sections, questions, answerKeys, subjects, topics };
 }
 
 function sendJson(res, statusCode, data) {
@@ -215,11 +298,24 @@ export function startLocalServer({ rootDir, port = 4173, fixtureMode = false }) 
 
             if (req.method === 'GET') {
               if (table === 'quizzes') {
-                sendJson(res, 200, wantsSingle ? fixture.quiz : [fixture.quiz]);
+                const sidParam = parsedUrl.searchParams.get('subject_id');
+                if (sidParam === 'eq.fixture-subject-2') {
+                  sendJson(res, 200, wantsSingle ? null : []);
+                } else {
+                  sendJson(res, 200, wantsSingle ? fixture.quiz : [fixture.quiz]);
+                }
                 return;
               }
               if (table === 'sources' || table === 'quiz_sources') {
-                sendJson(res, 200, wantsSingle ? fixture.sources[0] : fixture.sources);
+                const sidParam = parsedUrl.searchParams.get('subject_id');
+                const list = sidParam === 'eq.fixture-subject-2' ? [] : fixture.sources;
+                sendJson(res, 200, wantsSingle ? (list[0] || null) : list);
+                return;
+              }
+              if (table === 'topics') {
+                const sidParam = parsedUrl.searchParams.get('subject_id');
+                const list = sidParam === 'eq.fixture-subject-2' ? [] : fixture.topics;
+                sendJson(res, 200, wantsSingle ? (list[0] || null) : list);
                 return;
               }
               if (table === 'source_pages' || table === 'quiz_source_pages') {
@@ -249,7 +345,7 @@ export function startLocalServer({ rootDir, port = 4173, fixtureMode = false }) 
                 sendJson(res, 200, wantsSingle ? fixture.subjects[0] : fixture.subjects);
                 return;
               }
-              if (table === 'standalone_highlights') {
+              if (table === 'standalone_highlights' || table === 'user_question_mastery' || table === 'study_schedule_items') {
                 sendJson(res, 200, wantsSingle ? null : []);
                 return;
               }
@@ -259,6 +355,72 @@ export function startLocalServer({ rootDir, port = 4173, fixtureMode = false }) 
 
             if (table === 'get_quiz_answer_keys') {
               sendJson(res, 200, fixture.answerKeys);
+              return;
+            }
+
+            if (table === 'get_taker_quiz') {
+              const takerQuestions = fixture.questions.map((q) => ({
+                id: q.id,
+                section_id: q.section_id,
+                tier: q.tier,
+                source_page: q.source_page,
+                variant: q.question_variants[0],
+              }));
+              sendJson(res, 200, {
+                quiz: fixture.quiz,
+                sections: fixture.sections,
+                questions: takerQuestions,
+              });
+              return;
+            }
+
+            if (table === 'suggest_exam_level') {
+              sendJson(res, 200, { level: 1, reason: 'Mock baseline' });
+              return;
+            }
+
+            if (table === 'get_question_stats') {
+              sendJson(res, 200, []);
+              return;
+            }
+
+            if (table === 'start_quiz_session') {
+              await new Promise((r) => setTimeout(r, 350));
+              sendJson(res, 200, `mock-session-${Date.now()}`);
+              return;
+            }
+
+            if (table === 'grade_attempt') {
+              await new Promise((r) => setTimeout(r, 400));
+              sendJson(res, 200, {
+                is_correct: true,
+                correct_index: 0,
+                correct_indices: [0, 1],
+                answer_snippet: 'Discretionary Access Control enforces access rules.',
+                source_page: 1,
+                next_review_at: '2026-12-06T00:00:00Z',
+                suggest_retire: false,
+              });
+              return;
+            }
+
+            if (table === 'reveal_answer') {
+              await new Promise((r) => setTimeout(r, 400));
+              sendJson(res, 200, {
+                answer_text: 'Discretionary Access Control',
+                answer_snippet: 'Discretionary Access Control enforces access rules.',
+                source_page: 1,
+              });
+              return;
+            }
+
+            if (table === 'finish_session' || table === 'save_question' || table === 'reorder_quiz' || table === 'log_feature_event') {
+              sendJson(res, 200, { ok: true });
+              return;
+            }
+
+            if (req.method === 'DELETE') {
+              sendJson(res, 200, []);
               return;
             }
 
@@ -274,32 +436,65 @@ export function startLocalServer({ rootDir, port = 4173, fixtureMode = false }) 
             return;
           }
 
+          if (reqPath === '/__mock_ai__/v1/models' && req.method === 'GET') {
+            sendJson(res, 200, { data: [{ id: 'qwen3:4b' }] });
+            return;
+          }
+
           if (reqPath === '/__mock_ai__/v1/chat/completions' && req.method === 'POST') {
-            await readRequestBody(req);
-            await new Promise((r) => setTimeout(r, 1200));
+            const reqBody = await readRequestBody(req);
+            const promptTxt = JSON.stringify(reqBody || {});
+            await new Promise((r) => setTimeout(r, 900));
+            let contentObj;
+            if (promptTxt.includes('repaired_stem')) {
+              contentObj = {
+                items: [
+                  { id: 0, keep: true, repaired_stem: '' },
+                  { id: 1, keep: true, repaired_stem: '' },
+                ],
+              };
+            } else if (promptTxt.includes('distractors') && promptTxt.includes('"items"')) {
+              contentObj = {
+                items: [
+                  { id: 0, distractors: ['Buffer Overflow', 'SQL Injection', 'Plaintext Logging'] },
+                  { id: 1, distractors: ['Data Corruption', 'Replay Attack', 'Spoofing'] },
+                ],
+              };
+            } else if (promptTxt.includes('distractors') && !promptTxt.includes('"questions"')) {
+              contentObj = {
+                distractors: ['Buffer Overflow', 'SQL Injection', 'Plaintext Logging'],
+              };
+            } else if (promptTxt.includes('rewritten_stem') || promptTxt.includes('stem_rewrite')) {
+              contentObj = {
+                rewritten_stem: 'Which access control mechanism enforces rules in a DBMS?',
+                question: 'Which access control mechanism enforces rules in a DBMS?',
+              };
+            } else {
+              contentObj = {
+                questions: [
+                  {
+                    type: 'mcq',
+                    target_term: 'Database Security',
+                    question: 'Which mechanism enforces access control in a DBMS?',
+                    choices: [
+                      'Discretionary Access Control',
+                      'Buffer Overflow',
+                      'SQL Injection',
+                      'Plaintext Logging',
+                    ],
+                    correctAnswerIndex: 0,
+                    answerSnippet: 'Discretionary Access Control',
+                    containerSnippet: 'Discretionary Access Control enforces access rules.',
+                    page: 1,
+                  },
+                ],
+              };
+            }
             sendJson(res, 200, {
               choices: [
                 {
                   message: {
-                    content: JSON.stringify({
-                      questions: [
-                        {
-                          type: 'mcq',
-                          target_term: 'Database Security',
-                          question: 'Which mechanism enforces access control in a DBMS?',
-                          choices: [
-                            'Discretionary Access Control',
-                            'Buffer Overflow',
-                            'SQL Injection',
-                            'Plaintext Logging',
-                          ],
-                          correctAnswerIndex: 0,
-                          answerSnippet: 'Discretionary Access Control',
-                          containerSnippet: 'Discretionary Access Control enforces access rules.',
-                          page: 1,
-                        },
-                      ],
-                    }),
+                    content: JSON.stringify(contentObj),
                   },
                 },
               ],

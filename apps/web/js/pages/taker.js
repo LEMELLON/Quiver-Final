@@ -49,6 +49,9 @@ const state = {
   selectedIndices: new Set(),
   revealed: null,
   isFlipped: false,
+  isRevealing: false,
+  startingMode: false,
+  renderSeq: 0,
   // Tiered mastery tracking
 };
 
@@ -126,12 +129,14 @@ async function init() {
 }
 
 async function renderQuizPicker() {
+  const seq = ++state.renderSeq;
   app().innerHTML = `<div class="card"><p class="text-mute font-mono">Loading available quizzes…</p></div>`;
 
   const { data: quizzes, error } = await state.supabase
     .from('quizzes')
     .select('id, title, description, subject_id, created_at')
     .order('created_at', { ascending: false });
+  if (state.renderSeq !== seq) return;
 
   if (error) {
     app().innerHTML = `
@@ -208,6 +213,7 @@ async function loadQuizAndShowHub(quizId) {
 }
 
 function renderModeHub() {
+  state.renderSeq += 1;
   stopTimer();
   const tiers = getTierCounts(state.questions);
 
@@ -369,11 +375,13 @@ function setupShell(title, bodyHtml) {
 }
 
 async function renderLevelSetup() {
+  const seq = ++state.renderSeq;
   setupShell('Choose Exam Level', '<p class="text-mute font-mono">Checking your mastery…</p>');
   const { data, error } = await state.supabase.rpc('suggest_exam_level', {
     p_quiz_id: state.quizId,
     p_section_ids: sectionArg(),
   });
+  if (state.renderSeq !== seq) return;
   const suggested = error ? null : Number(data);
   const selected = suggested || 1;
 
@@ -412,9 +420,11 @@ function renderKahootSetup() {
 }
 
 async function renderStats(sort = 'default') {
+  const seq = ++state.renderSeq;
   if (!state.statsRows) {
     app().innerHTML = `<div class="card"><p class="text-mute font-mono">Loading stats…</p></div>`;
     const { data, error } = await state.supabase.rpc('get_question_stats', { p_quiz_id: state.quizId });
+    if (state.renderSeq !== seq) return;
     if (error) {
       toast(error.message || 'Failed to load stats.', 'error');
       renderModeHub();
@@ -472,70 +482,81 @@ async function renderStats(sort = 'default') {
 }
 
 async function startMode(mode, level) {
-  stopTimer();
-  state.config = { mode, level };
-  state.mode = mode;
-  state.examLevel = level;
-  state.results = [];
-  state.index = 0;
-  state.kahootScore = 0;
-  state.answered = false;
-  state.selectedIndex = null;
-  state.selectedIndices = new Set();
-  state.revealed = null;
-  state.isFlipped = false;
-  state.statsRows = null; // stale after new attempts
+  if (state.startingMode) return;
+  state.startingMode = true;
+  const seq = ++state.renderSeq;
+  try {
+    stopTimer();
+    state.config = { mode, level };
+    state.mode = mode;
+    state.examLevel = level;
+    state.results = [];
+    state.index = 0;
+    state.kahootScore = 0;
+    state.answered = false;
+    state.selectedIndex = null;
+    state.selectedIndices = new Set();
+    state.revealed = null;
+    state.isFlipped = false;
+    state.isRevealing = false;
+    state.statsRows = null; // stale after new attempts
 
-  const { data: sessionId, error } = await state.supabase.rpc('start_quiz_session', {
-    p_quiz_id: state.quizId,
-    p_mode: mode,
-    p_exam_level: level,
-    p_section_ids: sectionArg(),
-  });
-  if (error || !sessionId) {
-    toast(error?.message || 'Failed to start quiz session.', 'error');
-    return;
+    const { data: sessionId, error } = await state.supabase.rpc('start_quiz_session', {
+      p_quiz_id: state.quizId,
+      p_mode: mode,
+      p_exam_level: level,
+      p_section_ids: sectionArg(),
+    });
+    if (state.renderSeq !== seq) return;
+    if (error || !sessionId) {
+      toast(error?.message || 'Failed to start quiz session.', 'error');
+      return;
+    }
+    state.sessionId = sessionId;
+
+    // Server orders questions/choices for the session's level and sections.
+    const { data, error: loadErr } = await state.supabase.rpc('get_taker_quiz', {
+      p_quiz_id: state.quizId,
+      p_session_id: sessionId,
+    });
+    if (state.renderSeq !== seq) return;
+    if (loadErr || !data) {
+      toast(loadErr?.message || 'Failed to load session questions.', 'error');
+      return;
+    }
+    let queue = Array.isArray(data.questions) ? data.questions : [];
+    const playable = playableLessonIds();
+    if (playable.length > 0 && state.selectedSections.size < playable.length) {
+      queue = queue.filter((q) =>
+        q.section_id ? state.selectedSections.has(q.section_id) : state.selectedSections.has(UNSECTIONED_ID)
+      );
+    }
+    if (mode === 'kahoot_solo') queue = queue.filter(isKahootEligible);
+    if (mode === 'tiered') queue = [...queue].sort((a, b) => (Number(a.tier) || 1) - (Number(b.tier) || 1));
+    state.queue = queue;
+
+    if (queue.length === 0) {
+      toast('No eligible questions for this mode.', 'error');
+      return;
+    }
+
+    state.startedAtMs = Date.now();
+    logFeatureEvent('quiz_session_started', state.quiz.subject_id, {
+      quiz_id: state.quizId,
+      session_id: state.sessionId,
+      mode,
+      exam_level: level,
+      question_count: queue.length,
+    });
+
+    renderCurrentQuestion();
+  } finally {
+    state.startingMode = false;
   }
-  state.sessionId = sessionId;
-
-  // Server orders questions/choices for the session's level and sections.
-  const { data, error: loadErr } = await state.supabase.rpc('get_taker_quiz', {
-    p_quiz_id: state.quizId,
-    p_session_id: sessionId,
-  });
-  if (loadErr || !data) {
-    toast(loadErr?.message || 'Failed to load session questions.', 'error');
-    return;
-  }
-  let queue = Array.isArray(data.questions) ? data.questions : [];
-  const playable = playableLessonIds();
-  if (playable.length > 0 && state.selectedSections.size < playable.length) {
-    queue = queue.filter((q) =>
-      q.section_id ? state.selectedSections.has(q.section_id) : state.selectedSections.has(UNSECTIONED_ID)
-    );
-  }
-  if (mode === 'kahoot_solo') queue = queue.filter(isKahootEligible);
-  if (mode === 'tiered') queue = [...queue].sort((a, b) => (Number(a.tier) || 1) - (Number(b.tier) || 1));
-  state.queue = queue;
-
-  if (queue.length === 0) {
-    toast('No eligible questions for this mode.', 'error');
-    return;
-  }
-
-  state.startedAtMs = Date.now();
-  logFeatureEvent('quiz_session_started', state.quiz.subject_id, {
-    quiz_id: state.quizId,
-    session_id: state.sessionId,
-    mode,
-    exam_level: level,
-    question_count: queue.length,
-  });
-
-  renderCurrentQuestion();
 }
 
 function renderCurrentQuestion() {
+  state.renderSeq += 1;
   stopTimer();
   if (state.index >= state.queue.length) {
     finishQuizSession();
@@ -770,10 +791,12 @@ async function submitStandardAttempt(q, isSkipped) {
     }
   }
 
+  state.answered = true;
+  const seq = state.renderSeq;
   const submitBtn = document.getElementById('submitAnswerBtn');
   const skipBtn = document.getElementById('skipQuestionBtn');
-  submitBtn.disabled = true;
-  skipBtn.disabled = true;
+  if (submitBtn) submitBtn.disabled = true;
+  if (skipBtn) skipBtn.disabled = true;
 
   const payload = {
     p_session_id: state.sessionId,
@@ -791,14 +814,14 @@ async function submitStandardAttempt(q, isSkipped) {
   };
 
   const { data, error } = await state.supabase.rpc('grade_attempt', payload);
+  if (state.renderSeq !== seq) return;
   if (error) {
+    state.answered = false;
     toast(friendlyDbError(error, 'Failed to grade attempt.'), 'error');
-    submitBtn.disabled = false;
-    skipBtn.disabled = false;
+    if (submitBtn) submitBtn.disabled = false;
+    if (skipBtn) skipBtn.disabled = false;
     return;
   }
-
-  state.answered = true;
   state.results.push({
     question: q,
     is_correct: Boolean(data.is_correct),
@@ -927,6 +950,7 @@ async function submitKahootSoloAnswer(q, selectedIdx, timedOut) {
   if (state.answered) return;
   stopTimer();
   state.answered = true;
+  const seq = state.renderSeq;
 
   const timeMs = Math.min(state.kahootSeconds * 1000, Math.max(0, Date.now() - state.questionStartedAtMs));
   app()
@@ -953,6 +977,7 @@ async function submitKahootSoloAnswer(q, selectedIdx, timedOut) {
     p_time_ms: timeMs,
     p_self_correct: null,
   });
+  if (state.renderSeq !== seq) return;
 
   if (error) {
     toast(error.message || 'Failed to grade answer.', 'error');
@@ -1059,38 +1084,57 @@ function renderFlashcardQuestion(q) {
 }
 
 async function revealFlashcard(q) {
-  if (state.isFlipped) return;
+  if (state.isFlipped || state.isRevealing) return;
+  state.isRevealing = true;
+  const seq = state.renderSeq;
   const flipBtn = document.getElementById('flipCardBtn');
-  flipBtn.disabled = true;
-  flipBtn.textContent = 'Revealing…';
-
-  const { data, error } = await state.supabase.rpc('reveal_answer', {
-    p_session_id: state.sessionId,
-    p_question_id: q.id,
-  });
-
-  if (error || !data) {
-    toast(error?.message || 'Failed to reveal answer.', 'error');
-    flipBtn.disabled = false;
-    flipBtn.textContent = 'Flip & Reveal Answer';
-    return;
+  if (flipBtn) {
+    flipBtn.disabled = true;
+    flipBtn.textContent = 'Revealing…';
   }
 
-  state.isFlipped = true;
-  state.revealed = data;
-  document.getElementById('flashcardInner').classList.add('is-flipped');
-  document.getElementById('revealedAnswerText').textContent = data.answer_text || '(No answer text)';
-  document.getElementById('revealedSnippet').textContent = data.answer_snippet || '';
-  document.getElementById('cardSourcePage').textContent = data.source_page ? `Page ${data.source_page}` : '';
-  document.getElementById('gradeMissedBtn').disabled = false;
-  document.getElementById('gradeGotItBtn').disabled = false;
+  try {
+    const { data, error } = await state.supabase.rpc('reveal_answer', {
+      p_session_id: state.sessionId,
+      p_question_id: q.id,
+    });
+    if (state.renderSeq !== seq) return;
+
+    if (error || !data) {
+      toast(error?.message || 'Failed to reveal answer.', 'error');
+      if (flipBtn) {
+        flipBtn.disabled = false;
+        flipBtn.textContent = 'Flip & Reveal Answer';
+      }
+      return;
+    }
+
+    state.isFlipped = true;
+    state.revealed = data;
+    document.getElementById('flashcardInner')?.classList.add('is-flipped');
+    const ansEl = document.getElementById('revealedAnswerText');
+    if (ansEl) ansEl.textContent = data.answer_text || '(No answer text)';
+    const snipEl = document.getElementById('revealedSnippet');
+    if (snipEl) snipEl.textContent = data.answer_snippet || '';
+    const pgEl = document.getElementById('cardSourcePage');
+    if (pgEl) pgEl.textContent = data.source_page ? `Page ${data.source_page}` : '';
+    const missedBtn = document.getElementById('gradeMissedBtn');
+    const gotItBtn = document.getElementById('gradeGotItBtn');
+    if (missedBtn) missedBtn.disabled = false;
+    if (gotItBtn) gotItBtn.disabled = false;
+  } finally {
+    state.isRevealing = false;
+  }
 }
 
 async function submitFlashcardGrade(q, gotIt) {
   if (state.answered) return;
   state.answered = true;
-  document.getElementById('gradeMissedBtn').disabled = true;
-  document.getElementById('gradeGotItBtn').disabled = true;
+  const seq = state.renderSeq;
+  const missedBtn = document.getElementById('gradeMissedBtn');
+  const gotItBtn = document.getElementById('gradeGotItBtn');
+  if (missedBtn) missedBtn.disabled = true;
+  if (gotItBtn) gotItBtn.disabled = true;
 
   const timeMs = Math.max(0, Date.now() - state.questionStartedAtMs);
   const { data, error } = await state.supabase.rpc('grade_attempt', {
@@ -1105,12 +1149,13 @@ async function submitFlashcardGrade(q, gotIt) {
     p_time_ms: timeMs,
     p_self_correct: gotIt,
   });
+  if (state.renderSeq !== seq) return;
 
   if (error) {
     toast(error.message || 'Failed to record self-grade.', 'error');
     state.answered = false;
-    document.getElementById('gradeMissedBtn').disabled = false;
-    document.getElementById('gradeGotItBtn').disabled = false;
+    if (missedBtn) missedBtn.disabled = false;
+    if (gotItBtn) gotItBtn.disabled = false;
     return;
   }
 
@@ -1129,10 +1174,12 @@ async function submitFlashcardGrade(q, gotIt) {
 }
 
 async function finishQuizSession() {
+  const seq = ++state.renderSeq;
   stopTimer();
   const elapsedSeconds = Math.max(0, Math.round((Date.now() - state.startedAtMs) / 1000));
 
   const { error } = await state.supabase.rpc('finish_session', { p_session_id: state.sessionId });
+  if (state.renderSeq !== seq) return;
   if (error) toast(error.message || 'Could not finalize session.', 'error');
 
   // One definition for the whole screen: correct / presented (skips count as not correct).

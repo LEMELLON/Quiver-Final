@@ -248,7 +248,23 @@ function renderSubjects() {
   });
 }
 
+let workspaceLoadSeq = 0;
+const busyLocks = new Set();
+
+async function runWithLock(key, btn, fn) {
+  if (busyLocks.has(key)) return;
+  busyLocks.add(key);
+  if (btn) btn.disabled = true;
+  try {
+    return await fn();
+  } finally {
+    busyLocks.delete(key);
+    if (btn) btn.disabled = false;
+  }
+}
+
 async function loadSubjectWorkspace(subjectId) {
+  const seq = ++workspaceLoadSeq;
   const subj = subjects.find((s) => s.id === subjectId);
   if (!subj) return;
   activeRole = subj.myRole;
@@ -270,6 +286,7 @@ async function loadSubjectWorkspace(subjectId) {
     supabase.from('sources').select('*').eq('subject_id', subjectId).order('created_at', { ascending: false }),
     supabase.from('quizzes').select('*').eq('subject_id', subjectId).order('updated_at', { ascending: false }),
   ]);
+  if (seq !== workspaceLoadSeq) return;
 
   topics = tRes.data || [];
   sources = sRes.data || [];
@@ -690,12 +707,15 @@ function wireEvents() {
   });
 
   document.getElementById('deleteSubjectBtn').addEventListener('click', async () => {
+    const btn = document.getElementById('deleteSubjectBtn');
     if (!activeSubjectId || !confirm('Delete this subject and all its sources and quizzes?')) return;
-    const { error } = await supabase.from('subjects').delete().eq('id', activeSubjectId);
-    if (error) return toast(error.message, 'error');
-    toast('Subject deleted', 'info');
-    activeSubjectId = null;
-    await loadSubjects();
+    await runWithLock('delete-subject', btn, async () => {
+      const { error } = await supabase.from('subjects').delete().eq('id', activeSubjectId);
+      if (error) return toast(error.message, 'error');
+      toast('Subject deleted', 'info');
+      activeSubjectId = null;
+      await loadSubjects();
+    });
   });
 
   document.getElementById('subjectForm').addEventListener('submit', async (e) => {
@@ -703,26 +723,29 @@ function wireEvents() {
     const title = document.getElementById('subjectTitleInput').value.trim();
     const description = document.getElementById('subjectDescInput').value.trim();
     if (!title) return;
+    const submitBtn = e.currentTarget.querySelector('button[type="submit"]');
 
-    if (editingSubjectId) {
-      const { error } = await supabase
-        .from('subjects')
-        .update({ title, description, updated_at: new Date().toISOString() })
-        .eq('id', editingSubjectId);
-      if (error) return toast(error.message, 'error');
-      toast('Subject updated', 'success');
-    } else {
-      const newId = crypto.randomUUID();
-      const { error } = await supabase
-        .from('subjects')
-        .insert({ id: newId, owner_id: currentUser.id, title, description });
-      if (error) return toast(error.message, 'error');
-      activeSubjectId = newId;
-      await logFeatureEvent('subject_created', newId, { title });
-      toast('Subject created', 'success');
-    }
-    closeModal('subjectModal');
-    await loadSubjects();
+    await runWithLock('subject-submit', submitBtn, async () => {
+      if (editingSubjectId) {
+        const { error } = await supabase
+          .from('subjects')
+          .update({ title, description, updated_at: new Date().toISOString() })
+          .eq('id', editingSubjectId);
+        if (error) return toast(error.message, 'error');
+        toast('Subject updated', 'success');
+      } else {
+        const newId = crypto.randomUUID();
+        const { error } = await supabase
+          .from('subjects')
+          .insert({ id: newId, owner_id: currentUser.id, title, description });
+        if (error) return toast(error.message, 'error');
+        activeSubjectId = newId;
+        await logFeatureEvent('subject_created', newId, { title });
+        toast('Subject created', 'success');
+      }
+      closeModal('subjectModal');
+      await loadSubjects();
+    });
   });
 
   document.getElementById('membersBtn').addEventListener('click', openMembersModal);
@@ -731,16 +754,19 @@ function wireEvents() {
     const raw = document.getElementById('memberEmailInput').value.trim();
     const role = document.getElementById('memberRoleSelect').value;
     if (!raw || !activeSubjectId) return;
-    const email = usernameToEmail(raw);
-    const { error } = await supabase.rpc('upsert_subject_member', {
-      p_subject_id: activeSubjectId,
-      p_email: email,
-      p_role: role,
+    const submitBtn = e.currentTarget.querySelector('button[type="submit"]');
+    await runWithLock('member-submit', submitBtn, async () => {
+      const email = usernameToEmail(raw);
+      const { error } = await supabase.rpc('upsert_subject_member', {
+        p_subject_id: activeSubjectId,
+        p_email: email,
+        p_role: role,
+      });
+      if (error) return toast(error.message, 'error');
+      document.getElementById('memberEmailInput').value = '';
+      toast('Member updated', 'success');
+      await refreshMembersList();
     });
-    if (error) return toast(error.message, 'error');
-    document.getElementById('memberEmailInput').value = '';
-    toast('Member updated', 'success');
-    await refreshMembersList();
   });
 
   document.getElementById('newTopicBtn').addEventListener('click', () => openQuickCreate('topic'));
@@ -755,92 +781,100 @@ function wireEvents() {
     const val1 = document.getElementById('quickCreateInput1').value.trim();
     const val2 = document.getElementById('quickCreateInput2').value.trim();
     if (!val1 || !activeSubjectId) return;
+    const submitBtn = e.currentTarget.querySelector('button[type="submit"]');
 
-    try {
-      if (quickCreateKind === 'topic') {
-        const { error } = await supabase.from('topics').insert({
-          subject_id: activeSubjectId,
-          title: val1,
-          sort_order: topics.length,
-        });
-        if (error) throw error;
-        toast('Topic added', 'success');
-      } else if (quickCreateKind === 'quiz') {
-        const { error } = await supabase.from('quizzes').insert({
-          subject_id: activeSubjectId,
-          topic_id: selectedTopicId,
-          owner_id: currentUser.id,
-          title: val1,
-          description: val2 || null,
-        });
-        if (error) throw error;
-        toast('Quiz created', 'success');
-      } else if (quickCreateKind === 'schedule') {
-        if (val2 && !/^\d+$/.test(val2)) {
-          toast('Enter a whole number of days (0 or more).', 'error');
+    await runWithLock('quick-create-submit', submitBtn, async () => {
+      try {
+        if (quickCreateKind === 'topic') {
+          const { error } = await supabase.from('topics').insert({
+            subject_id: activeSubjectId,
+            title: val1,
+            sort_order: topics.length,
+          });
+          if (error) throw error;
+          toast('Topic added', 'success');
+        } else if (quickCreateKind === 'quiz') {
+          const { error } = await supabase.from('quizzes').insert({
+            subject_id: activeSubjectId,
+            topic_id: selectedTopicId,
+            owner_id: currentUser.id,
+            title: val1,
+            description: val2 || null,
+          });
+          if (error) throw error;
+          toast('Quiz created', 'success');
+        } else if (quickCreateKind === 'schedule') {
+          if (val2 && !/^\d+$/.test(val2)) {
+            toast('Enter a whole number of days (0 or more).', 'error');
+            return;
+          }
+          const days = val2 ? Number(val2) : 1;
+          const target = new Date(Date.now() + days * 86400000).toISOString();
+          const { error } = await supabase.from('study_schedule_items').insert({
+            user_id: currentUser.id,
+            subject_id: activeSubjectId,
+            scheduled_for: target,
+            reason: val1,
+          });
+          if (error) throw error;
+          toast('Study session scheduled', 'success');
+          closeModal('quickCreateModal');
+          await loadFsrsSidebar();
           return;
         }
-        const days = val2 ? Number(val2) : 1;
-        const target = new Date(Date.now() + days * 86400000).toISOString();
-        const { error } = await supabase.from('study_schedule_items').insert({
-          user_id: currentUser.id,
-          subject_id: activeSubjectId,
-          scheduled_for: target,
-          reason: val1,
-        });
-        if (error) throw error;
-        toast('Study session scheduled', 'success');
-        closeModal('quickCreateModal');
-        await loadFsrsSidebar();
-        return;
-      }
 
-      closeModal('quickCreateModal');
-      await loadSubjectWorkspace(activeSubjectId);
-    } catch (err) {
-      toast(err?.message || 'Failed to save', 'error');
-    }
+        closeModal('quickCreateModal');
+        await loadSubjectWorkspace(activeSubjectId);
+      } catch (err) {
+        toast(err?.message || 'Failed to save', 'error');
+      }
+    });
   });
 
   // Source upload
   const fileInput = document.getElementById('sourceFileInput');
-  document.getElementById('uploadSourceBtn').addEventListener('click', () => fileInput.click());
+  const uploadBtn = document.getElementById('uploadSourceBtn');
+  uploadBtn.addEventListener('click', () => {
+    if (!busyLocks.has('upload-source')) fileInput.click();
+  });
   fileInput.addEventListener('change', async () => {
     const file = fileInput.files?.[0];
     fileInput.value = '';
     if (!file || !activeSubjectId) return;
 
-    const box = document.getElementById('ingestProgressBox');
-    const txt = document.getElementById('ingestProgressText');
-    const pct = document.getElementById('ingestProgressPct');
-    const bar = document.getElementById('ingestProgressBar');
-    box.classList.remove('hidden');
+    await runWithLock('upload-source', uploadBtn, async () => {
+      const box = document.getElementById('ingestProgressBox');
+      const txt = document.getElementById('ingestProgressText');
+      const pct = document.getElementById('ingestProgressPct');
+      const bar = document.getElementById('ingestProgressBar');
+      box.classList.remove('hidden');
 
-    try {
-      const res = await ingestSourceFile({
-        supabase,
-        userId: currentUser.id,
-        subjectId: activeSubjectId,
-        topicId: selectedTopicId,
-        file,
-        onProgress: ({ percent, detail }) => {
-          txt.textContent = detail || 'Processing...';
-          pct.textContent = `${percent}%`;
-          bar.style.width = `${percent}%`;
-        },
-      });
-      await logFeatureEvent('source_ingested', activeSubjectId, {
-        sourceId: res.sourceId,
-        pageCount: res.pageCount,
-        chunkCount: res.chunkCount,
-      });
-      toast(`Ingested ${file.name} (${res.pageCount} pages, ${res.chunkCount} chunks)`, 'success');
-      await loadSubjectWorkspace(activeSubjectId);
-    } catch (err) {
-      toast(err?.message || 'Source upload failed', 'error');
-    } finally {
-      setTimeout(() => box.classList.add('hidden'), 1200);
-    }
+      try {
+        const res = await ingestSourceFile({
+          supabase,
+          userId: currentUser.id,
+          subjectId: activeSubjectId,
+          topicId: selectedTopicId,
+          file,
+          onProgress: ({ percent, detail }) => {
+            txt.textContent = detail || 'Processing...';
+            pct.textContent = `${percent}%`;
+            bar.style.width = `${percent}%`;
+          },
+        });
+        await logFeatureEvent('source_ingested', activeSubjectId, {
+          sourceId: res.sourceId,
+          pageCount: res.pageCount,
+          chunkCount: res.chunkCount,
+        });
+        toast(`Ingested ${file.name} (${res.pageCount} pages, ${res.chunkCount} chunks)`, 'success');
+        await loadSubjectWorkspace(activeSubjectId);
+      } catch (err) {
+        toast(err?.message || 'Source upload failed', 'error');
+      } finally {
+        setTimeout(() => box.classList.add('hidden'), 1200);
+      }
+    });
   });
 
   // Import v2 JSON

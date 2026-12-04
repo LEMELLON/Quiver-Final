@@ -61,6 +61,7 @@ import {
   preDownloadOcrModel,
   detectOllamaPaddleOcr,
   getOllamaOcrModel,
+  createOcrSession,
 } from '../ocr-engine.js';
 import {
   DEFAULT_CHUNK_TOKENS,
@@ -137,6 +138,11 @@ const state = {
   dirtyQuestionIds: new Set(),
   scanningSourceId: null,
   scanRunning: false,
+  aiActionBusy: false,
+  isCreatingQuestion: false,
+  isMutatingQuestion: false,
+  isFlushingDirty: false,
+  sourceViewSeq: 0,
   pendingScanConfig: null,
   scanQueue: [],
   scanQueueRunning: false,
@@ -1665,7 +1671,9 @@ async function saveQuestionToSupabase(q, { skipSourceUpdate = false } = {}) {
 }
 
 async function flushDirtyQuestions() {
-  if (!state.dirtyQuestionIds.size) return;
+  if (state.isFlushingDirty || !state.dirtyQuestionIds.size) return;
+  state.isFlushingDirty = true;
+  try {
   const ids = Array.from(state.dirtyQuestionIds);
   const targets = ids
     .map((id) => state.questions.find((q) => q.id === id))
@@ -1724,6 +1732,9 @@ async function flushDirtyQuestions() {
     if (anySnippetChanged) {
       await renderSourceHighlights();
     }
+  }
+  } finally {
+    state.isFlushingDirty = false;
   }
 }
 
@@ -1789,32 +1800,6 @@ async function getSignedSourceUrl(source) {
   return data.signedUrl;
 }
 
-let tesseractLoadPromise = null;
-
-async function loadTesseractCdn() {
-  if (window.Tesseract) return window.Tesseract;
-  if (!tesseractLoadPromise) {
-    tesseractLoadPromise = new Promise((resolve, reject) => {
-      const script = document.createElement('script');
-      script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
-      script.async = true;
-      script.onload = () => {
-        if (window.Tesseract) resolve(window.Tesseract);
-        else {
-          tesseractLoadPromise = null;
-          reject(new Error('Tesseract.js failed to initialize'));
-        }
-      };
-      script.onerror = () => {
-        tesseractLoadPromise = null;
-        reject(new Error('Failed to load Tesseract.js from CDN'));
-      };
-      document.head.appendChild(script);
-    });
-  }
-  return tesseractLoadPromise;
-}
-
 async function runOcrOnSourcePage(source, pageNo) {
   if (!source) throw new Error('No source selected for OCR.');
   const ext = getSourceExt(source);
@@ -1840,23 +1825,32 @@ async function runOcrOnSourcePage(source, pageNo) {
           .filter((p) => /^ppt\/media\/.*\.(png|jpe?g|webp)$/i.test(p))
       )];
       if (mediaPaths.length > 0) {
-        const Tesseract = await loadTesseractCdn();
-        const chunks = [];
-        for (const mediaPath of mediaPaths) {
-          const mediaFile = zip.file(mediaPath);
-          if (!mediaFile) continue;
-          const blob = await mediaFile.async('blob');
-          const { data } = await Tesseract.recognize(blob, 'eng');
-          const txt = (data?.text || '').trim();
-          if (txt) chunks.push(txt);
+        const ocr = createOcrSession();
+        try {
+          const chunks = [];
+          for (const mediaPath of mediaPaths) {
+            const mediaFile = zip.file(mediaPath);
+            if (!mediaFile) continue;
+            const blob = await mediaFile.async('blob');
+            const txt = (await ocr.recognizeBlob(blob)).trim();
+            if (txt) chunks.push(txt);
+          }
+          ocrText = chunks.join('\n\n');
+        } finally {
+          await ocr.finish();
         }
-        ocrText = chunks.join('\n\n');
       }
     }
   } else if (ext === 'image') {
-    const Tesseract = await loadTesseractCdn();
-    const { data } = await Tesseract.recognize(signedUrl, 'eng');
-    ocrText = data?.text || '';
+    const resp = await fetch(signedUrl);
+    if (!resp.ok) throw new Error(`Failed to fetch image (${resp.status})`);
+    const blob = await resp.blob();
+    const ocr = createOcrSession();
+    try {
+      ocrText = await ocr.recognizeBlob(blob, { skipVisualGate: true });
+    } finally {
+      await ocr.finish();
+    }
   }
 
   const cacheKey = `${source.id}:${pageNo}`;
@@ -1931,6 +1925,7 @@ async function loadPageTextAndHighlights(sourceId, pageNo) {
 }
 
 async function loadSourceView() {
+  const seq = ++state.sourceViewSeq;
   const source = getActiveSource();
   if (!source) {
     dom.docPanelTitle.textContent = 'No source';
@@ -1951,7 +1946,9 @@ async function loadSourceView() {
 
   renderPane3QuestionChips();
   await prefetchSourcePages(source.id);
+  if (seq !== state.sourceViewSeq) return;
   const pageData = await loadPageTextAndHighlights(source.id, state.activePageNo);
+  if (seq !== state.sourceViewSeq) return;
   await renderPane3Visual(source, pageData);
 }
 
@@ -2417,6 +2414,7 @@ function openDupeCompareModal(q, matchQ) {
 }
 
 async function handleRemoveDuplicates() {
+  if (state.isMutatingQuestion) return;
   const dupes = getDuplicateMap();
   if (!dupes.size) return;
 
@@ -2434,30 +2432,40 @@ async function handleRemoveDuplicates() {
   }
   if (!window.confirm(`Delete ${toDelete.length} confirmed duplicate question(s)?`)) return;
 
-  const { error } = await state.supabase.from('questions').delete().in('id', toDelete);
-  if (error) {
-    toast(error.message, 'error');
-    return;
-  }
-  const delSet = new Set(toDelete);
-  state.questions = state.questions.filter((q) => !delSet.has(q.id));
-  toDelete.forEach((id) => {
-    state.dirtyQuestionIds.delete(id);
-    state.uncheckedIds.delete(id);
-    state.extensionIds.delete(id);
-    state.dismissedDupeIds.delete(id);
-  });
-  removeLocalDrafts(toDelete);
-  saveIdSetToStorage('unchecked', state.uncheckedIds);
-  saveIdSetToStorage('extensions', state.extensionIds);
-  saveIdSetToStorage('dupeDismissed', state.dismissedDupeIds);
+  state.isMutatingQuestion = true;
+  try {
+    const { error } = await state.supabase.from('questions').delete().in('id', toDelete);
+    if (error) {
+      toast(error.message, 'error');
+      return;
+    }
+    const delSet = new Set(toDelete);
+    state.questions = state.questions.filter((q) => !delSet.has(q.id));
+    toDelete.forEach((id) => {
+      state.dirtyQuestionIds.delete(id);
+      state.uncheckedIds.delete(id);
+      state.extensionIds.delete(id);
+      state.dismissedDupeIds.delete(id);
+    });
+    removeLocalDrafts(toDelete);
+    saveIdSetToStorage('unchecked', state.uncheckedIds);
+    saveIdSetToStorage('extensions', state.extensionIds);
+    saveIdSetToStorage('dupeDismissed', state.dismissedDupeIds);
+    if (state.dirtyQuestionIds.size === 0) {
+      setSaveStatus('saved', 'Saved');
+    } else {
+      setSaveStatus('saving', `Cached locally (${state.dirtyQuestionIds.size} pending)`);
+    }
 
-  if (!state.questions.some((q) => q.id === state.activeQuestionId)) {
-    state.activeQuestionId = state.questions[0]?.id || null;
+    if (!state.questions.some((q) => q.id === state.activeQuestionId)) {
+      state.activeQuestionId = state.questions[0]?.id || null;
+    }
+    renderAll();
+    await renderSourceHighlights();
+    toast(`Removed ${toDelete.length} confirmed duplicate(s)`, 'success');
+  } finally {
+    state.isMutatingQuestion = false;
   }
-  renderAll();
-  await renderSourceHighlights();
-  toast(`Removed ${toDelete.length} confirmed duplicate(s)`, 'success');
 }
 
 /* -------------------- CRUD, Duplicate & Reorder -------------------- */
@@ -2537,6 +2545,10 @@ function toggleQuestionSection(q, secId, checked) {
 }
 
 async function createQuestionWithFields(overrides = {}, { autoSave = false } = {}) {
+  if (state.isCreatingQuestion) return null;
+  state.isCreatingQuestion = true;
+  if (dom.addQuestionBtn) dom.addQuestionBtn.disabled = true;
+  try {
   const sectionId = overrides.section_id !== undefined
     ? overrides.section_id
     : (state.activeSectionFilter !== 'all' ? state.activeSectionFilter : (state.sections[0]?.id || null));
@@ -2607,115 +2619,149 @@ async function createQuestionWithFields(overrides = {}, { autoSave = false } = {
   }
   renderAll();
   return hydrated;
+  } finally {
+    state.isCreatingQuestion = false;
+    if (dom.addQuestionBtn) dom.addQuestionBtn.disabled = false;
+  }
 }
 
 async function handleDuplicateAs(q, mode) {
-  if (mode === 'copy') {
-    await createQuestionWithFields({
-      section_id: q.section_id,
-      source_id: q.source_id,
-      source_page: q.source_page,
-      target_term: q.target_term,
-      source_snippet: q.source_snippet,
-      question_snippet: q.question_snippet,
-      answer_snippet: q.answer_snippet,
-      tier: q.tier,
-      variant_type: q.defaultVariant.variant_type,
-      question_text: q.defaultVariant.question_text,
-      choices: [...(q.defaultVariant.choices || [])],
-      correct_answer_index: q.answerKey.correct_answer_index,
-      correct_answer_indices: q.answerKey.correct_answer_indices ? [...q.answerKey.correct_answer_indices] : null,
-      expected_text_answers: q.answerKey.expected_text_answers ? [...q.answerKey.expected_text_answers] : null,
-    }, { autoSave: true });
-    toast('Duplicated question', 'success');
+  if (!q) return;
+  if (mode !== 'copy' && state.scanRunning) {
+    toast('Finish or stop the active scan before generating a variant.', 'info');
     return;
   }
-
-  setSaveStatus('saving', 'Generating variant…');
+  if (state.isMutatingQuestion || (mode !== 'copy' && state.aiActionBusy)) return;
+  state.isMutatingQuestion = true;
+  if (mode !== 'copy') state.aiActionBusy = true;
   try {
-    const r = await generateVariantQuestion(q, mode);
-    await createQuestionWithFields({
-      section_id: q.section_id,
-      source_id: q.source_id,
-      source_page: q.source_page,
-      target_term: q.target_term,
-      source_snippet: q.source_snippet,
-      question_snippet: q.question_snippet,
-      answer_snippet: q.answer_snippet,
-      answer_scope: q.answer_scope,
-      answer_page: q.answer_page,
-      tier: q.tier,
-      variant_type: r.variant_type,
-      stem_style: r.stem_style,
-      question_text: r.question_text || q.defaultVariant.question_text,
-      choices: Array.isArray(r.choices) ? r.choices : undefined,
-      correct_answer_index: typeof r.correct_answer_index === 'number' ? r.correct_answer_index : 0,
-      correct_answer_indices: Array.isArray(r.correct_answer_indices) ? r.correct_answer_indices : null,
-      expected_text_answers: Array.isArray(r.expected_text_answers) ? r.expected_text_answers : null,
-    }, { autoSave: true });
-    toast(`Created ${mode} variant`, 'success');
-  } catch (err) {
-    setSaveStatus('error', 'Variant failed');
-    toast(err.message || 'Variant generation failed', 'error');
+    if (mode === 'copy') {
+      await createQuestionWithFields({
+        section_id: q.section_id,
+        source_id: q.source_id,
+        source_page: q.source_page,
+        target_term: q.target_term,
+        source_snippet: q.source_snippet,
+        question_snippet: q.question_snippet,
+        answer_snippet: q.answer_snippet,
+        tier: q.tier,
+        variant_type: q.defaultVariant.variant_type,
+        question_text: q.defaultVariant.question_text,
+        choices: [...(q.defaultVariant.choices || [])],
+        correct_answer_index: q.answerKey.correct_answer_index,
+        correct_answer_indices: q.answerKey.correct_answer_indices ? [...q.answerKey.correct_answer_indices] : null,
+        expected_text_answers: q.answerKey.expected_text_answers ? [...q.answerKey.expected_text_answers] : null,
+      }, { autoSave: true });
+      toast('Duplicated question', 'success');
+      return;
+    }
+
+    setSaveStatus('saving', 'Generating variant…');
+    try {
+      const r = await generateVariantQuestion(q, mode);
+      await createQuestionWithFields({
+        section_id: q.section_id,
+        source_id: q.source_id,
+        source_page: q.source_page,
+        target_term: q.target_term,
+        source_snippet: q.source_snippet,
+        question_snippet: q.question_snippet,
+        answer_snippet: q.answer_snippet,
+        answer_scope: q.answer_scope,
+        answer_page: q.answer_page,
+        tier: q.tier,
+        variant_type: r.variant_type,
+        stem_style: r.stem_style,
+        question_text: r.question_text || q.defaultVariant.question_text,
+        choices: Array.isArray(r.choices) ? r.choices : undefined,
+        correct_answer_index: typeof r.correct_answer_index === 'number' ? r.correct_answer_index : 0,
+        correct_answer_indices: Array.isArray(r.correct_answer_indices) ? r.correct_answer_indices : null,
+        expected_text_answers: Array.isArray(r.expected_text_answers) ? r.expected_text_answers : null,
+      }, { autoSave: true });
+      toast(`Created ${mode} variant`, 'success');
+    } catch (err) {
+      setSaveStatus('error', 'Variant failed');
+      toast(err.message || 'Variant generation failed', 'error');
+    }
+  } finally {
+    state.isMutatingQuestion = false;
+    if (mode !== 'copy') state.aiActionBusy = false;
   }
 }
 
 async function moveActiveQuestion(delta) {
+  if (state.isMutatingQuestion) return;
   const idx = state.questions.findIndex((q) => q.id === state.activeQuestionId);
   if (idx === -1) return;
   const nextIdx = idx + delta;
   if (nextIdx < 0 || nextIdx >= state.questions.length) return;
 
-  const [item] = state.questions.splice(idx, 1);
-  state.questions.splice(nextIdx, 0, item);
+  state.isMutatingQuestion = true;
+  try {
+    const [item] = state.questions.splice(idx, 1);
+    state.questions.splice(nextIdx, 0, item);
 
-  const payloadQuestions = state.questions.map((q, i) => {
-    q.sort_order = i;
-    q._displayIndex = i;
-    return { id: q.id, section_id: q.section_id || null, sort_order: i };
-  });
-  const payloadSections = state.sections.map((s, i) => ({ id: s.id, sort_order: i }));
+    const payloadQuestions = state.questions.map((q, i) => {
+      q.sort_order = i;
+      q._displayIndex = i;
+      return { id: q.id, section_id: q.section_id || null, sort_order: i };
+    });
+    const payloadSections = state.sections.map((s, i) => ({ id: s.id, sort_order: i }));
 
-  renderQuestionNav();
-  const { error } = await state.supabase.rpc('reorder_quiz', {
-    p_quiz_id: state.quizId,
-    p_sections: payloadSections,
-    p_questions: payloadQuestions,
-  });
-  if (error) {
-    toast(error.message || 'Reorder failed', 'error');
-  } else {
-    setSaveStatus('saved', 'Reordered');
+    renderQuestionNav();
+    const { error } = await state.supabase.rpc('reorder_quiz', {
+      p_quiz_id: state.quizId,
+      p_sections: payloadSections,
+      p_questions: payloadQuestions,
+    });
+    if (error) {
+      toast(error.message || 'Reorder failed', 'error');
+    } else {
+      setSaveStatus('saved', 'Reordered');
+    }
+  } finally {
+    state.isMutatingQuestion = false;
   }
 }
 
 async function deleteQuestionById(qid, { skipConfirm = false } = {}) {
+  if (state.isMutatingQuestion) return false;
   const q = state.questions.find((x) => x.id === qid);
   if (!q) return false;
   const idx = state.questions.indexOf(q) + 1;
   if (!skipConfirm && !window.confirm(`Delete Q${String(idx).padStart(2, '0')}? This cannot be undone.`)) return false;
 
-  const { error } = await state.supabase.from('questions').delete().eq('id', q.id);
-  if (error) {
-    toast(error.message, 'error');
-    return false;
+  state.isMutatingQuestion = true;
+  try {
+    const { error } = await state.supabase.from('questions').delete().eq('id', q.id);
+    if (error) {
+      toast(error.message, 'error');
+      return false;
+    }
+    state.questions = state.questions.filter((x) => x.id !== q.id);
+    state.dirtyQuestionIds.delete(q.id);
+    state.uncheckedIds.delete(q.id);
+    state.extensionIds.delete(q.id);
+    state.dismissedDupeIds.delete(q.id);
+    removeLocalDrafts([q.id]);
+    saveIdSetToStorage('unchecked', state.uncheckedIds);
+    saveIdSetToStorage('extensions', state.extensionIds);
+    saveIdSetToStorage('dupeDismissed', state.dismissedDupeIds);
+    if (state.dirtyQuestionIds.size === 0) {
+      setSaveStatus('saved', 'Saved');
+    } else {
+      setSaveStatus('saving', `Cached locally (${state.dirtyQuestionIds.size} pending)`);
+    }
+    if (state.activeQuestionId === q.id || !state.questions.some((x) => x.id === state.activeQuestionId)) {
+      state.activeQuestionId = state.questions[0]?.id || null;
+    }
+    renderAll();
+    await renderSourceHighlights();
+    toast('Question deleted', 'info');
+    return true;
+  } finally {
+    state.isMutatingQuestion = false;
   }
-  state.questions = state.questions.filter((x) => x.id !== q.id);
-  state.dirtyQuestionIds.delete(q.id);
-  state.uncheckedIds.delete(q.id);
-  state.extensionIds.delete(q.id);
-  state.dismissedDupeIds.delete(q.id);
-  removeLocalDrafts([q.id]);
-  saveIdSetToStorage('unchecked', state.uncheckedIds);
-  saveIdSetToStorage('extensions', state.extensionIds);
-  saveIdSetToStorage('dupeDismissed', state.dismissedDupeIds);
-  if (state.activeQuestionId === q.id || !state.questions.some((x) => x.id === state.activeQuestionId)) {
-    state.activeQuestionId = state.questions[0]?.id || null;
-  }
-  renderAll();
-  await renderSourceHighlights();
-  toast('Question deleted', 'info');
-  return true;
 }
 
 async function handleDeleteQuestion() {
@@ -3345,6 +3391,7 @@ function createScanProgressController({ sourceName, scopeLabel, mode, providerLa
     dom.scanRetryBtn?.classList.add('hidden');
     if (dom.scanContinueBtn) {
       dom.scanContinueBtn.textContent = `Continue to Pass ${passNum + 1} →`;
+      dom.scanContinueBtn.disabled = false;
       dom.scanContinueBtn.classList.remove('hidden');
     }
     if (dom.scanDoneBtn) {
@@ -3370,6 +3417,7 @@ function createScanProgressController({ sourceName, scopeLabel, mode, providerLa
     dom.scanContinueBtn?.classList.add('hidden');
     if (dom.scanRetryBtn) {
       dom.scanRetryBtn.textContent = `↻ Retry Pass ${passNum}`;
+      dom.scanRetryBtn.disabled = false;
       dom.scanRetryBtn.classList.remove('hidden');
     }
     if (dom.scanDoneBtn) {
@@ -3463,8 +3511,19 @@ function createScanProgressController({ sourceName, scopeLabel, mode, providerLa
     if (dom.scanPillSummary) dom.scanPillSummary.textContent = 'Scan failed';
   }
 
+  function minimize() {
+    if (closed || finished) return;
+    minimized = true;
+    closeModal('scanProgressModal');
+    dom.scanProgressPill?.classList.remove('hidden');
+  }
+
   function close() {
     if (closed) return;
+    if (!finished && abortController && !abortController.signal.aborted) {
+      abortController.abort();
+      cancelQwen();
+    }
     closed = true;
     finished = true;
     stopTimer();
@@ -3483,9 +3542,7 @@ function createScanProgressController({ sourceName, scopeLabel, mode, providerLa
         close();
         return;
       }
-      minimized = true;
-      closeModal('scanProgressModal');
-      dom.scanProgressPill?.classList.remove('hidden');
+      minimize();
     };
   }
   if (dom.scanPillExpandBtn) {
@@ -3537,6 +3594,7 @@ function createScanProgressController({ sourceName, scopeLabel, mode, providerLa
     setSaving,
     finish,
     fail,
+    minimize,
     close,
     get isMinimized() {
       return minimized;
@@ -3901,10 +3959,18 @@ async function runScanWithProgress({
   }
 
   if (dom.scanContinueBtn) {
-    dom.scanContinueBtn.onclick = () => executePass(currentPass + 1);
+    dom.scanContinueBtn.onclick = () => {
+      if (state.scanRunning) return;
+      dom.scanContinueBtn.disabled = true;
+      executePass(currentPass + 1);
+    };
   }
   if (dom.scanRetryBtn) {
-    dom.scanRetryBtn.onclick = () => executePass(currentPass);
+    dom.scanRetryBtn.onclick = () => {
+      if (state.scanRunning) return;
+      dom.scanRetryBtn.disabled = true;
+      executePass(currentPass);
+    };
   }
 
   executePass(currentPass);
@@ -4233,18 +4299,18 @@ function setScanRunning(running) {
       if (dom.scanPillStopBtn.textContent === 'Stopping…') dom.scanPillStopBtn.textContent = 'Cancel';
     }
   }
+  const busy = state.scanRunning || state.scanQueueRunning;
   if (dom.runScanRangeBtn) {
-    dom.runScanRangeBtn.disabled = state.scanRunning;
-    dom.runScanRangeBtn.textContent = state.scanRunning ? 'Scanning…' : 'Scan Range';
+    dom.runScanRangeBtn.disabled = busy;
+    dom.runScanRangeBtn.textContent = busy ? 'Scanning…' : 'Scan Range';
   }
   renderScanQueueList();
 }
 
 function minimizeOrCloseScanModal() {
   if (dom.scanProgressModal?.classList.contains('hidden')) return;
-  if (state.scanRunning) {
-    closeModal('scanProgressModal');
-    dom.scanProgressPill?.classList.remove('hidden');
+  if (state.scanRunning && activeScanModalCtrl?.minimize) {
+    activeScanModalCtrl.minimize();
   } else if (activeScanModalCtrl) {
     activeScanModalCtrl.close();
   } else {
@@ -4377,7 +4443,7 @@ function openUnifiedScanSetup({
 
 async function handleWholeSourceScan(sourceId) {
   const src = state.sources.find((s) => s.id === sourceId);
-  if (!src || state.scanningSourceId || state.scanRunning) return;
+  if (!src || state.scanningSourceId || state.scanRunning || state.scanQueueRunning) return;
   openUnifiedScanSetup({
     sourceId,
     pageStart: 1,
@@ -4393,7 +4459,7 @@ async function handleScanCurrentPage() {
     toast('Select a source first', 'error');
     return;
   }
-  if (state.scanRunning) return;
+  if (state.scanRunning || state.scanQueueRunning) return;
   openUnifiedScanSetup({
     sourceId: src.id,
     pageStart: state.activePageNo,
@@ -4452,7 +4518,7 @@ async function handleStartPendingScan() {
 
 async function handleRunScanRange(e) {
   e?.preventDefault?.();
-  if (state.scanRunning) return;
+  if (state.scanRunning || state.scanQueueRunning) return;
   const src = getActiveSource();
   if (!src) {
     toast('Select a source first', 'error');
@@ -4528,6 +4594,12 @@ async function handleRunScanQueue() {
 }
 
 async function runAiAssist(q) {
+  if (state.scanRunning) {
+    toast('Finish or stop the active scan before running another AI action.', 'info');
+    return;
+  }
+  if (state.aiActionBusy) return;
+  state.aiActionBusy = true;
   const btn = document.getElementById('edAiAssistBtn');
   if (btn) {
     btn.disabled = true;
@@ -4544,6 +4616,7 @@ async function runAiAssist(q) {
   } catch (err) {
     toast(err.message || 'AI Rewrite failed', 'error');
   } finally {
+    state.aiActionBusy = false;
     if (btn) {
       btn.disabled = false;
       btn.textContent = '✦ Rewrite Stem';
@@ -4552,6 +4625,12 @@ async function runAiAssist(q) {
 }
 
 async function runRegenerateChoices(q) {
+  if (state.scanRunning) {
+    toast('Finish or stop the active scan before running another AI action.', 'info');
+    return;
+  }
+  if (state.aiActionBusy) return;
+  state.aiActionBusy = true;
   const btn = document.getElementById('edRegenChoicesBtn');
   if (btn) {
     btn.disabled = true;
@@ -4573,6 +4652,7 @@ async function runRegenerateChoices(q) {
   } catch (err) {
     toast(err.message || 'Regenerate choices failed', 'error');
   } finally {
+    state.aiActionBusy = false;
     if (btn) {
       btn.disabled = false;
       btn.textContent = '↻ Regen Choices';
@@ -4649,13 +4729,15 @@ function hideSelectionToolbar(clearRange = true) {
 
 async function handleSelectionHighlight() {
   const snippet = state.pendingSelectionText;
-  if (!snippet || !state.activeSourceId) return;
+  const targetSourceId = state.activeSourceId;
+  const targetPageNo = state.activePageNo;
+  if (!snippet || !targetSourceId) return;
   const { data, error } = await state.supabase
     .from('standalone_highlights')
     .insert({
-      source_id: state.activeSourceId,
+      source_id: targetSourceId,
       user_id: state.user.id,
-      page_no: state.activePageNo,
+      page_no: targetPageNo,
       snippet,
       color: 'cyan',
     })
@@ -4666,26 +4748,39 @@ async function handleSelectionHighlight() {
     toast(error.message, 'error');
     return;
   }
-  state.standaloneHighlights.push(data);
-  state.highlightsCache.set(`${state.activeSourceId}:${state.activePageNo}`, state.standaloneHighlights);
-  await renderSourceHighlights();
+  const cacheKey = `${targetSourceId}:${targetPageNo}`;
+  const cachedList = state.highlightsCache.get(cacheKey) || (targetSourceId === state.activeSourceId && targetPageNo === state.activePageNo ? state.standaloneHighlights : []);
+  cachedList.push(data);
+  state.highlightsCache.set(cacheKey, cachedList);
+  if (targetSourceId === state.activeSourceId && targetPageNo === state.activePageNo) {
+    state.standaloneHighlights = cachedList;
+    await renderSourceHighlights();
+  }
   toast('Saved standalone highlight', 'success');
 }
 
 async function handleSelectionAiGenerate() {
+  if (state.scanRunning) {
+    toast('Finish or stop the active scan before generating from selection.', 'info');
+    return;
+  }
+  if (state.aiActionBusy) return;
   const snippet = state.pendingSelectionText;
   const variantType = dom.selTypeSelect?.value || 'mcq';
+  const targetSourceId = state.activeSourceId;
+  const targetPageNo = state.activePageNo;
   if (!snippet) return;
 
+  state.aiActionBusy = true;
   dom.selAiGenBtn.disabled = true;
   dom.selAiGenBtn.textContent = 'Generating…';
   try {
-    const r = await generateQuestionFromSnippet(snippet, variantType, { pageNo: state.activePageNo });
+    const r = await generateQuestionFromSnippet(snippet, variantType, { pageNo: targetPageNo });
     hideSelectionToolbar();
 
     await createQuestionWithFields({
-      source_id: state.activeSourceId,
-      source_page: state.activePageNo,
+      source_id: targetSourceId,
+      source_page: targetPageNo,
       target_term: r.target_term || '',
       source_snippet: r.source_snippet || snippet,
       question_snippet: r.question_snippet || snippet,
@@ -4705,6 +4800,7 @@ async function handleSelectionAiGenerate() {
   } catch (err) {
     toast(err.message || 'AI generate failed', 'error');
   } finally {
+    state.aiActionBusy = false;
     dom.selAiGenBtn.disabled = false;
     dom.selAiGenBtn.textContent = '✨ AI Generate';
   }
@@ -4713,11 +4809,13 @@ async function handleSelectionAiGenerate() {
 async function handleSelectionCreateQuestion() {
   const snippet = state.pendingSelectionText;
   const variantType = dom.selTypeSelect?.value || 'mcq';
+  const targetSourceId = state.activeSourceId;
+  const targetPageNo = state.activePageNo;
   hideSelectionToolbar();
   if (!snippet) return;
   const q = await createQuestionWithFields({
-    source_id: state.activeSourceId,
-    source_page: state.activePageNo,
+    source_id: targetSourceId,
+    source_page: targetPageNo,
     variant_type: variantType,
     source_snippet: snippet,
     question_snippet: snippet,
@@ -5527,6 +5625,10 @@ function bindGlobalEvents() {
   });
 
   dom.scanClearQueueBtn?.addEventListener('click', () => {
+    if (state.scanQueueRunning) {
+      toast('Wait for or stop the active queue before clearing.', 'info');
+      return;
+    }
     state.scanQueue = [];
     refreshScanRangeUi();
   });
@@ -5557,6 +5659,11 @@ function bindGlobalEvents() {
       });
     }
     dom.aiProviderSelect.addEventListener('change', () => {
+      if (state.scanRunning) {
+        dom.aiProviderSelect.value = getAiProvider();
+        toast('Stop or finish the active scan before switching AI providers.', 'info');
+        return;
+      }
       localStorage.setItem(LS_AI_PROVIDER, dom.aiProviderSelect.value);
       applyAiProviderUi();
       if (dom.aiProviderSelect.value === 'openai-compatible' &&
@@ -5781,6 +5888,10 @@ function bindGlobalEvents() {
   });
   dom.closeQwenModalBtn?.addEventListener('click', () => closeModal('qwenModal'));
   dom.qwenLoadBtn?.addEventListener('click', () => {
+    if (state.scanRunning) {
+      toast('Stop or finish the active scan before loading models.', 'info');
+      return;
+    }
     loadQwenModel(dom.qwenPresetSelect?.value || getSelectedQwenPresetKey()).catch((err) => {
       toast(err.message || 'Failed to load Qwen', 'error');
     });
@@ -5810,6 +5921,10 @@ function bindGlobalEvents() {
   }
 
   dom.gpuOffloadAllBtn?.addEventListener('click', async () => {
+    if (state.scanRunning) {
+      toast('Stop or finish the active scan before offloading models.', 'info');
+      return;
+    }
     await withGpuActionProgress('Offloading models from GPU…', async () => {
       await unloadQwenModel().catch(() => {});
       if (getActiveProvider() === 'openai-compatible') {
@@ -5823,6 +5938,10 @@ function bindGlobalEvents() {
   });
   dom.qwenCancelBtn?.addEventListener('click', () => cancelQwen());
   dom.qwenUnloadBtn?.addEventListener('click', async () => {
+    if (state.scanRunning) {
+      toast('Stop or finish the active scan before unloading models.', 'info');
+      return;
+    }
     await withGpuActionProgress('Unloading Qwen from GPU…', async () => {
       await unloadQwenModel().catch(() => {});
     });
