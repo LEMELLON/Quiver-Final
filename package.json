@@ -8,8 +8,7 @@
     "build": "turbo build",
     "typecheck": "turbo typecheck",
     "lint": "eslint .",
-    "test": "vitest run",
-    "stress:chaos": "node tools/stress-harness/cdp-chaos.mjs"
+    "test": "vitest run"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",
