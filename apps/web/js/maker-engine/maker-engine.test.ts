@@ -920,7 +920,7 @@ describe('maker-engine Qwen Q1-Q5 fixes', () => {
     vi.unstubAllGlobals();
   });
 
-  it('Q3: ensureProviderReady blocks small 0.5B when purpose is generate but allows rewrite', async () => {
+  it('Q3: ensureProviderReady permits small 0.5B for both generate (AQG) and rewrite', async () => {
     const { ensureProviderReady } = await import('./ai-provider.js');
     const store: Record<string, string> = {
       'quiver.aiProvider': 'qwen-browser',
@@ -931,7 +931,7 @@ describe('maker-engine Qwen Q1-Q5 fixes', () => {
       setItem: (key: string, val: string) => { store[key] = val; },
     });
 
-    expect(() => ensureProviderReady('Missing key', { purpose: 'generate' })).toThrowError(/0\.5B/i);
+    expect(() => ensureProviderReady('Missing key', { purpose: 'generate' })).not.toThrow();
     expect(() => ensureProviderReady('Missing key', { purpose: 'rewrite' })).not.toThrow();
     vi.unstubAllGlobals();
   });
@@ -1463,5 +1463,83 @@ describe('maker-engine split-judge (3-stage salvage)', () => {
     expect(result[0].choices[result[0].correct_answer_index]).toBe(cands[hbIdx].correct_answer);
     expect(result[0].choices).toEqual(expect.arrayContaining(cands[hbIdx].peer_terms));
     vi.unstubAllGlobals();
+  });
+
+  it('isLocalSmallQwenModel / isQwenModel covers all Qwen & QwQ options across providers', async () => {
+    const { isLocalSmallQwenModel, isQwenModel } = await import('./ai-provider.js');
+    expect(isQwenModel('qwen-browser', 'small')).toBe(true);
+    expect(isQwenModel('qwen-browser', 'xlarge')).toBe(true);
+    expect(isLocalSmallQwenModel('openai-compatible', 'qwen3:4b')).toBe(true);
+    expect(isLocalSmallQwenModel('openai-compatible', 'qwq:32b')).toBe(true);
+    expect(isLocalSmallQwenModel('openai', 'qwen2.5-72b-instruct')).toBe(true);
+    expect(isLocalSmallQwenModel('openai-compatible', 'llama3:8b')).toBe(false);
+    expect(isLocalSmallQwenModel('gemini', 'gemini-2.5-flash')).toBe(false);
+  });
+
+  it('runTierPass runs AQG split-judge on small 0.5B and skips minimal fallback when 0 candidates exist', async () => {
+    const { runTierPass } = await import('./scan-pipeline.js');
+    const { qwenGenerate } = await import('../qwen-local.js');
+    const qwenMock = vi.mocked(qwenGenerate);
+    qwenMock.mockReset();
+
+    const store: Record<string, string> = {
+      'quiver.aiProvider': 'qwen-browser',
+      'quiver.qwenBrowserModel': 'small',
+    };
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => store[key] || null,
+      setItem: (key: string, val: string) => { store[key] = val; },
+    });
+
+    const pages = [{ pageNumber: 1, text: 'Just a short narrative remark without definitions.' }];
+    const result = await runTierPass(1, pages, new Map(), [], pages, { onActivity: () => {} });
+    expect(result).toEqual([]);
+    expect(qwenMock).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it('generateQuestionFromSnippet uses AQG split-judge for Qwen MCQ before direct prompt', async () => {
+    const { generateQuestionFromSnippet } = await import('./scan-pipeline.js');
+    const { qwenGenerate } = await import('../qwen-local.js');
+    const qwenMock = vi.mocked(qwenGenerate);
+    qwenMock.mockReset();
+    qwenStore();
+
+    qwenMock
+      .mockResolvedValueOnce(JSON.stringify({
+        items: [{ id: 0, keep: true, repaired_stem: '___ enforces strict role-based permissions.' }],
+      }))
+      .mockResolvedValueOnce(JSON.stringify({
+        items: [{ id: 0, distractors: ['DAC', 'MAC', 'ACL'] }],
+      }));
+
+    const snippet = 'RBAC (Role-Based Access Control) enforces strict role-based permissions in databases.';
+    const q = await generateQuestionFromSnippet(snippet, 'mcq', { pageNo: 3 });
+    expect(qwenMock).toHaveBeenCalledTimes(2);
+    expect(q.source_page).toBe(3);
+    expect(q.choices).toHaveLength(4);
+    expect(q.choices[q.correct_answer_index]).toBe('Role-Based Access Control');
+    vi.unstubAllGlobals();
+  });
+
+  it('estimateScanPlan returns total token fields and sets usesAqg=true for Qwen vs false for Gemini', async () => {
+    const pages = [
+      {
+        pageNumber: 1,
+        text: 'Confidentiality: ensures data is only accessible to authorized users.\nIntegrity: protects data from unauthorized modification.',
+      },
+    ];
+    const qwenPlan = estimateScanPlan(pages, { provider: 'qwen-browser', model: 'medium', mode: 'fast' });
+    const geminiPlan = estimateScanPlan(pages, { provider: 'gemini', model: 'gemini-2.5-flash', mode: 'deep' });
+
+    expect(qwenPlan.usesAqg).toBe(true);
+    expect(qwenPlan.totalPasses).toBe(1);
+    expect(qwenPlan.estTotalTokens).toBe(qwenPlan.estInputTokensTotal + qwenPlan.estOutputTokensTotal);
+    expect(qwenPlan.estTotalTokens).toBeGreaterThan(0);
+
+    expect(geminiPlan.usesAqg).toBe(false);
+    expect(geminiPlan.totalPasses).toBe(3);
+    expect(geminiPlan.totalRequests).toBe(geminiPlan.chunkCount * 3);
+    expect(geminiPlan.estTotalTokens).toBe(geminiPlan.estInputTokensTotal + geminiPlan.estOutputTokensTotal);
   });
 });

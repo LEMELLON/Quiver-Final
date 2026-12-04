@@ -9,9 +9,9 @@ const LS_PRESET_KEY = 'quiver.qwenBrowserModel';
 
 const QWEN_PRESETS = {
   small: {
-    key: 'small', label: 'Qwen2.5 0.5B — rewrite only (too small for quiz gen)', params: '0.5B',
+    key: 'small', label: 'Qwen2.5 0.5B — lightweight AQG (lower distractor quality)', params: '0.5B',
     idF16: 'Qwen2.5-0.5B-Instruct-q4f16_1-MLC', idF32: 'Qwen2.5-0.5B-Instruct-q4f32_1-MLC',
-    vramMB: 945, contextWindow: 4096, generationBlocked: true,
+    vramMB: 945, contextWindow: 4096,
   },
   medium: {
     key: 'medium', label: 'Qwen2.5 1.5B — balanced (recommended minimum)', params: '1.5B',
@@ -219,6 +219,19 @@ function requestCrossTabGpuOffload() {
   }
 }
 
+async function pingOtherTabGpuModels(waitMs = 120) {
+  if (!crossTabChannel) return getOtherTabGpuModels();
+  try {
+    crossTabChannel.postMessage({ type: 'gpu_ping', tabId: TAB_ID });
+  } catch {
+    return getOtherTabGpuModels();
+  }
+  if (waitMs > 0) {
+    await new Promise((r) => setTimeout(r, waitMs));
+  }
+  return getOtherTabGpuModels();
+}
+
 function onCrossTabGpuChange(fn) {
   crossTabListeners.add(fn);
   return () => crossTabListeners.delete(fn);
@@ -312,7 +325,7 @@ function setStatus(patch) {
     }
   }
 }
-function getQwenStatus() { return { ...status }; }
+function getQwenStatus() { return { ...status, vramMB: getActiveVramMB() }; }
 function onQwenStatusChange(fn) { statusListeners.add(fn); return () => statusListeners.delete(fn); }
 
 function makeError(message, flags = {}) {
@@ -639,6 +652,7 @@ export {
   computePageBudgetChars,
   planPageChunks,
   getOtherTabGpuModels,
+  pingOtherTabGpuModels,
   requestCrossTabGpuOffload,
   onCrossTabGpuChange,
   checkQwenModelCached,

@@ -2,7 +2,6 @@
 // Supports: 'qwen-browser' (WebGPU), 'gemini', 'openai', 'openai-compatible' (Ollama/LM Studio/local).
 
 import {
-  QWEN_PRESETS,
   getSelectedQwenPresetKey,
   qwenGenerate,
 } from '../qwen-local.js';
@@ -124,29 +123,25 @@ export function providerNeedsThrottle(provider) {
   return provider === 'qwen-browser';
 }
 
-export function isLocalSmallQwenModel(provider, model) {
+export function isQwenModel(provider, model) {
   if (provider === 'qwen-browser') return true;
-  if (provider === 'openai-compatible') {
-    return /qwen/i.test(String(model || ''));
+  if (provider === 'openai-compatible' || provider === 'openai') {
+    return /\b(qwen|qwq)|qwen/i.test(String(model || ''));
   }
   return false;
 }
+
+export const isLocalSmallQwenModel = isQwenModel;
 
 export function providerNeedsKey(provider) {
   return provider === 'gemini' || provider === 'openai';
 }
 
-export function ensureProviderReady(missingKeyMessage, { purpose = 'generate' } = {}) {
+export function ensureProviderReady(missingKeyMessage) {
   const provider = getActiveProvider();
   const apiKey = getActiveApiKey();
   if (providerNeedsKey(provider) && !apiKey) {
     throw new Error(missingKeyMessage || 'Enter your Gemini or OpenAI API key in AI Settings first.');
-  }
-  if (provider === 'qwen-browser') {
-    const presetKey = getSelectedQwenPresetKey();
-    if (QWEN_PRESETS[presetKey]?.generationBlocked && purpose === 'generate') {
-      throw new Error('0.5B (Small) is too small for quiz generation. Switch to 1.5B (Medium) or higher in AI Settings.');
-    }
   }
   if (provider === 'openai-compatible') {
     if (!getActiveBaseUrl()) {
@@ -300,7 +295,7 @@ export async function callOpenAiDirect(apiKey, model, systemPrompt, userPrompt, 
       ],
       stream: false,
       think: false,
-      options: { temperature, num_predict: 900 },
+      options: { temperature, num_predict: 1500 },
     };
     if (useJsonMode) nativeBody.format = 'json';
     if (keepAlive != null) nativeBody.keep_alive = keepAlive;

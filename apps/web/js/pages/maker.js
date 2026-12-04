@@ -29,6 +29,7 @@ import {
   getQwenStatus,
   onQwenStatusChange,
   getOtherTabGpuModels,
+  pingOtherTabGpuModels,
   requestCrossTabGpuOffload,
   onCrossTabGpuChange,
   checkQwenModelCached,
@@ -39,6 +40,7 @@ import {
   LS_AI_MODEL,
   LS_AI_KEY,
   LS_AI_BASE_URL,
+  getActiveApiKey,
   getActiveBaseUrl,
   getActiveModel,
   getActiveProvider,
@@ -50,9 +52,11 @@ import {
   setGpuOffloadPolicy,
   offloadOllamaModel,
   preloadOllamaModel,
-  probeOllamaGpuStatus,
-  probeLmStudioGpuStatus,
   summarizeGpuState,
+  detectLoadedGpuModels,
+  findVramConflicts,
+  pickDefaultLoadedGpuModel,
+  offloadAllDetectedOllamaModels,
 } from '../maker-engine/gpu-monitor.js';
 import {
   getOcrEngineMode,
@@ -144,8 +148,8 @@ const state = {
   isFlushingDirty: false,
   sourceViewSeq: 0,
   pendingScanConfig: null,
-  scanQueue: [],
-  scanQueueRunning: false,
+  gpuInventory: { allLoaded: [], usableChatModels: [], totalVramMB: 0, ollamaStatus: null, lmStudioStatus: null },
+  gpuAutoDefaultApplied: false,
   scanAdvOpen: false,
   scanPreviewPage: 1,
   scanPreviewTimer: null,
@@ -192,8 +196,10 @@ function cacheDom() {
     'qwenToggleBtn', 'qwenModal', 'closeQwenModalBtn', 'aiProviderSelect',
     'qwenSection', 'qwenPresetSelect', 'qwenProgressBar', 'qwenStatusText',
     'gpuActionProgressWrap', 'gpuActionProgressBar', 'gpuActionStatusText',
-    'qwenLoadBtn', 'qwenCancelBtn', 'qwenUnloadBtn',
+    'qwenLoadBtn', 'qwenCancelBtn',
     'gpuStatusPanel', 'gpuVramSummary', 'gpuOfflineBadge', 'gpuOffloadPolicySelect',
+    'gpuDetectedBanner', 'gpuDetectedSelectWrap', 'gpuDetectedModelSelect', 'gpuUseDetectedBtn',
+    'gpuVramWarnModal', 'gpuVramWarnBody', 'gpuWarnUseLoadedBtn', 'gpuWarnOffloadAndLoadBtn', 'gpuWarnLoadAnywayBtn', 'gpuWarnCancelBtn',
     'qwenPredownloadBtn', 'gpuOffloadAllBtn',
     'ocrSettingsPanel', 'ocrCacheBadge', 'ocrEngineSelect', 'ocrEngineStatus',
     'ocrProgressWrap', 'ocrProgressBar', 'ocrProgressText', 'ocrPredownloadBtn',
@@ -207,7 +213,8 @@ function cacheDom() {
     'scanMiniPreviewLabel', 'scanMiniPreviewBadge', 'scanMiniCanvas', 'scanMiniPptx', 'scanMiniImg', 'scanMiniText',
     'scanOverlapWarn',
     'scanSkipScannedChk', 'scanAdvTokenSummary', 'scanChunkTokensSlider', 'scanChunkTokensVal',
-    'scanQueueSection', 'scanQueueList', 'scanClearQueueBtn', 'scanAddQueueBtn', 'scanRunQueueBtn',
+    'scanTokenEstimateSection', 'scanTokenTotalVal', 'scanTokenBreakdown', 'scanTokenAqgBadge',
+    'scanGpuDetectedWrap', 'scanGpuDetectedSelect',
     'scanProgressModal', 'scanProgressTitle', 'scanProgressMeta', 'scanProgressModel',
     'scanProgressSplit', 'scanActivityToggleBtn', 'scanActivityPanel', 'scanActivityCount', 'scanCopyAllActivityBtn', 'scanActivityFeed',
     'scanMinimizeBtn', 'scanProgressSteps', 'scanProgressBar', 'scanLiveStatus',
@@ -266,12 +273,179 @@ function updateAiTopbarBadge(qwenStatus = getQwenStatus()) {
         : 'AI · Qwen GPU';
 }
 
+function hasSavedCloudApiKey() {
+  const provider = getActiveProvider();
+  return (provider === 'gemini' || provider === 'openai') && Boolean(getActiveApiKey());
+}
+
+function applyLoadedGpuModel(item) {
+  if (!item) return;
+  localStorage.setItem(LS_AI_PROVIDER, item.provider);
+  if (item.provider === 'qwen-browser') {
+    setSelectedQwenPresetKey(item.model);
+    if (dom.qwenPresetSelect) dom.qwenPresetSelect.value = item.model;
+  } else if (item.provider === 'openai-compatible') {
+    if (item.baseUrl) {
+      localStorage.setItem(LS_AI_BASE_URL, item.baseUrl);
+      if (dom.aiBaseUrlInput) dom.aiBaseUrlInput.value = item.baseUrl;
+    }
+    localStorage.setItem(LS_AI_MODEL, item.model);
+    if (dom.aiModelInput) dom.aiModelInput.value = item.model;
+  }
+  if (dom.aiProviderSelect) dom.aiProviderSelect.value = item.provider;
+  applyAiProviderUi();
+  syncScanAiControls();
+  if (dom.scanProgressModel) dom.scanProgressModel.textContent = getProviderDisplayLabel();
+  if (dom.scanProgressModal && !dom.scanProgressModal.classList.contains('hidden')) {
+    refreshScanRangeUi();
+  }
+}
+
+async function performFullGpuOffload() {
+  const baseUrl = getActiveBaseUrl() || 'http://localhost:11434';
+  await unloadQwenModel().catch(() => {});
+  const inv = await detectLoadedGpuModels({
+    webgpuStatus: null,
+    otherTabModels: [],
+    ollamaBaseUrl: baseUrl,
+  }).catch(() => null);
+  if (inv?.ollamaStatus) {
+    await offloadAllDetectedOllamaModels(inv.ollamaStatus, baseUrl).catch(() => {});
+  } else if (getActiveProvider() === 'openai-compatible') {
+    await offloadOllamaModel(getActiveModel('openai-compatible'), baseUrl).catch(() => {});
+  }
+  await offloadOllamaModel(getOllamaOcrModel(), baseUrl).catch(() => {});
+  requestCrossTabGpuOffload();
+  const lmLoaded = inv?.lmStudioStatus?.loaded?.length > 0;
+  return { lmStudioStillLoaded: lmLoaded };
+}
+
+function showGpuVramWarnModal({ conflicts, usableChatModels, targetLabel, totalVramMB }) {
+  return new Promise((resolve) => {
+    const modal = dom.gpuVramWarnModal;
+    if (!modal || !dom.gpuVramWarnBody) {
+      resolve('proceed');
+      return;
+    }
+    const conflictNames = conflicts.map((c) => c.label).join(', ');
+    const vramStr = totalVramMB > 0
+      ? ` (~${totalVramMB >= 1000 ? `${(totalVramMB / 1024).toFixed(1)} GB` : `${totalVramMB} MB`} VRAM in use)`
+      : '';
+    dom.gpuVramWarnBody.textContent =
+      `Already loaded in GPU VRAM${vramStr}: ${conflictNames}. Loading "${targetLabel}" without offloading first may cause a GPU VRAM overload crash.`;
+
+    const defaultLoaded = usableChatModels?.[0] || null;
+    if (dom.gpuWarnUseLoadedBtn) {
+      dom.gpuWarnUseLoadedBtn.classList.toggle('hidden', !defaultLoaded);
+      if (defaultLoaded) {
+        dom.gpuWarnUseLoadedBtn.textContent = `Use ${defaultLoaded.model}`;
+      }
+    }
+
+    let settled = false;
+    const cleanup = () => {
+      modal.classList.add('hidden');
+      dom.gpuWarnCancelBtn?.removeEventListener('click', onCancel);
+      dom.gpuWarnLoadAnywayBtn?.removeEventListener('click', onProceed);
+      dom.gpuWarnOffloadAndLoadBtn?.removeEventListener('click', onOffload);
+      dom.gpuWarnUseLoadedBtn?.removeEventListener('click', onUseLoaded);
+      modal.removeEventListener('click', onBackdrop);
+      document.removeEventListener('keydown', onKeydown);
+    };
+    const finish = (choice) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(choice);
+    };
+    const onCancel = () => finish('cancel');
+    const onProceed = () => finish('proceed');
+    const onUseLoaded = () => {
+      if (defaultLoaded) {
+        applyLoadedGpuModel(defaultLoaded);
+        toast(`Switched to loaded GPU model: ${defaultLoaded.label}`, 'info');
+        finish('switched');
+      } else {
+        finish('cancel');
+      }
+    };
+    const onOffload = async () => {
+      if (dom.gpuWarnOffloadAndLoadBtn) {
+        dom.gpuWarnOffloadAndLoadBtn.disabled = true;
+        dom.gpuWarnOffloadAndLoadBtn.textContent = 'Offloading…';
+      }
+      try {
+        await performFullGpuOffload();
+        await new Promise((r) => setTimeout(r, 250));
+      } finally {
+        if (dom.gpuWarnOffloadAndLoadBtn) {
+          dom.gpuWarnOffloadAndLoadBtn.disabled = false;
+          dom.gpuWarnOffloadAndLoadBtn.textContent = 'Offload AI & Load New';
+        }
+      }
+      finish('proceed');
+    };
+    const onBackdrop = (e) => {
+      if (e.target === modal) finish('cancel');
+    };
+    const onKeydown = (e) => {
+      if (e.key === 'Escape') finish('cancel');
+    };
+
+    dom.gpuWarnCancelBtn?.addEventListener('click', onCancel);
+    dom.gpuWarnLoadAnywayBtn?.addEventListener('click', onProceed);
+    dom.gpuWarnOffloadAndLoadBtn?.addEventListener('click', onOffload);
+    dom.gpuWarnUseLoadedBtn?.addEventListener('click', onUseLoaded);
+    modal.addEventListener('click', onBackdrop);
+    document.addEventListener('keydown', onKeydown);
+    modal.classList.remove('hidden');
+  });
+}
+
+async function guardGpuVramBeforeLoad({ targetProvider, targetModel, targetLabel }) {
+  if (targetProvider === 'gemini' || targetProvider === 'openai') {
+    return 'proceed';
+  }
+  const otherTabs = await pingOtherTabGpuModels(100).catch(() => getOtherTabGpuModels());
+  const qwenSt = getQwenStatus();
+  const inv = await detectLoadedGpuModels({
+    webgpuStatus: {
+      loaded: qwenSt.state === 'ready' || qwenSt.state === 'generating',
+      vramMB: qwenSt.vramMB || 0,
+      presetKey: qwenSt.presetKey || getSelectedQwenPresetKey(),
+      params: QWEN_PRESETS[qwenSt.presetKey || getSelectedQwenPresetKey()]?.params,
+    },
+    otherTabModels: otherTabs,
+    ollamaBaseUrl: getActiveBaseUrl() || 'http://localhost:11434',
+  }).catch(() => null);
+
+  if (!inv) return 'proceed';
+  state.gpuInventory = inv;
+  const conflicts = findVramConflicts({
+    allLoaded: inv.allLoaded,
+    targetProvider,
+    targetModel,
+  });
+  if (!conflicts.length) return 'proceed';
+
+  return showGpuVramWarnModal({
+    conflicts,
+    usableChatModels: inv.usableChatModels,
+    targetLabel: targetLabel || targetModel || targetProvider,
+    totalVramMB: inv.totalVramMB,
+  });
+}
+
 function applyAiProviderUi() {
   const provider = getAiProvider();
   const isQwen = provider === 'qwen-browser';
   dom.qwenSection?.classList.toggle('hidden', !isQwen);
   dom.byokSection?.classList.toggle('hidden', isQwen);
   dom.aiBaseUrlRow?.classList.toggle('hidden', provider !== 'openai-compatible');
+  if (dom.gpuStatusPanel) {
+    const showGpu = provider === 'qwen-browser' || provider === 'openai-compatible' || (state.gpuInventory?.allLoaded?.length || 0) > 0;
+    dom.gpuStatusPanel.classList.toggle('hidden', !showGpu);
+  }
   updateAiTopbarBadge();
 }
 
@@ -2939,14 +3113,42 @@ function clearScanCheckpoint(sourceId) {
 
 const RING_CIRCUMFERENCE = 125.66;
 
-function updateScanTokenBudget(pages, mode) {
-  if (!dom.scanTokenBudget) return;
+function formatTokenCount(n) {
+  const num = Math.max(0, Math.round(Number(n) || 0));
+  if (num >= 1000) return `${(num / 1000).toFixed(1)}k`;
+  return String(num);
+}
+
+function updateScanTokenBudget(pages, mode, maxChunkTokens = null) {
   if (!Array.isArray(pages) || !pages.length) {
-    dom.scanTokenBudget.textContent = '';
+    if (dom.scanTokenBudget) dom.scanTokenBudget.textContent = '';
+    if (dom.scanTokenTotalVal) dom.scanTokenTotalVal.textContent = '0 tok';
+    if (dom.scanTokenBreakdown) dom.scanTokenBreakdown.textContent = '0 pages selected (all already scanned)';
+    if (dom.scanTokenAqgBadge) dom.scanTokenAqgBadge.classList.add('hidden');
     return;
   }
-  const plan = estimateScanPlan(pages, { provider: getActiveProvider(), mode });
-  dom.scanTokenBudget.textContent = `${plan.chunkCount} chunk(s) · ~${(plan.estTokensPerReq / 1000).toFixed(1)}k tok/req`;
+  const provider = getActiveProvider();
+  const model = getActiveModel(provider);
+  const resolvedChunkTokens = maxChunkTokens ?? state.chunkTokens ?? getConfiguredChunkTokens(provider);
+  const plan = estimateScanPlan(pages, { provider, model, mode, maxChunkTokens: resolvedChunkTokens });
+  const isPlaceholder = pages.every((p) => /^x+$/i.test(String(p?.extracted_text ?? p?.text ?? '').trim()));
+  const estPrefix = isPlaceholder ? '~' : '';
+
+  if (dom.scanTokenBudget) {
+    dom.scanTokenBudget.textContent = `${plan.chunkCount} chunk(s) · ~${(plan.estTotalTokens / 1000).toFixed(1)}k total tok`;
+  }
+  if (dom.scanTokenAqgBadge) {
+    dom.scanTokenAqgBadge.classList.toggle('hidden', !plan.usesAqg);
+  }
+  if (dom.scanTokenTotalVal) {
+    dom.scanTokenTotalVal.textContent = `${estPrefix}${plan.estTotalTokens.toLocaleString()} tok`;
+  }
+  if (dom.scanTokenBreakdown) {
+    const modeNote = plan.usesAqg ? 'AQG split-judge' : `${plan.chunkCount} chunk(s) × ${plan.totalPasses} pass(es)`;
+    const estSuffix = isPlaceholder ? ' · est. until pages load' : '';
+    dom.scanTokenBreakdown.textContent =
+      `Input ${estPrefix}${formatTokenCount(plan.estInputTokensTotal)} + Output ${estPrefix}${formatTokenCount(plan.estOutputTokensTotal)} · ${modeNote} (${plan.totalRequests} reqs)${estSuffix}`;
+  }
 }
 
 let activeScanTimerId = null;
@@ -3813,6 +4015,17 @@ async function runScanWithProgress({
   maxChunkTokens = null,
   mode = 'deep',
 }) {
+  const preProvider = getActiveProvider();
+  const preModel = getActiveModel(preProvider);
+  const vramDecision = await guardGpuVramBeforeLoad({
+    targetProvider: preProvider,
+    targetModel: preModel,
+    targetLabel: getProviderDisplayLabel(),
+  });
+  if (vramDecision === 'cancel') {
+    return { savedCount: 0, coveredPages: [], stoppedEarly: false, closed: true };
+  }
+
   const existingCp = loadScanCheckpoint(sourceId);
   let checkpoint = null;
   if (
@@ -3990,23 +4203,6 @@ function getScannedPagesMap(sourceId) {
   return map;
 }
 
-function getQueuedPagesSet(sourceId) {
-  const set = new Set();
-  if (!sourceId) return set;
-  for (const item of state.scanQueue) {
-    if (item.sourceId !== sourceId) continue;
-    if (item.status === 'done' || item.status === 'error') continue;
-    if (Array.isArray(item.pageNumbers) && item.pageNumbers.length) {
-      item.pageNumbers.forEach((p) => set.add(Number(p)));
-    } else {
-      const s = Number(item.pageStart) || 1;
-      const e = Number(item.pageEnd) || s;
-      for (let p = s; p <= e; p++) set.add(p);
-    }
-  }
-  return set;
-}
-
 function getSelectedWindowPages(sourceId, start, end, skipScanned) {
   const s = Math.max(1, Number(start) || 1);
   const e = Math.max(s, Number(end) || s);
@@ -4029,43 +4225,6 @@ function getScanTotalPages(src) {
   return Math.max(1, src?.page_count || Number(dom.totalPages?.textContent) || 1);
 }
 
-function renderScanQueueList() {
-  if (dom.scanQueueSection) {
-    dom.scanQueueSection.classList.toggle('hidden', state.scanQueue.length === 0);
-  }
-  if (dom.scanQueueList) {
-    if (!state.scanQueue.length) {
-      dom.scanQueueList.innerHTML = '<div class="scan-queue-empty">No queued scan ranges yet.</div>';
-    } else {
-      const statusLabels = { queued: 'Queued', running: 'Running…', done: 'Done', error: 'Error' };
-      dom.scanQueueList.innerHTML = state.scanQueue.map((item, idx) => {
-        const status = item.status || 'queued';
-        const statusLabel = statusLabels[status] || status;
-        return `
-          <div class="scan-queue-item is-${esc(status)}" data-queue-idx="${idx}">
-            <div class="scan-queue-item-meta">
-              <strong>${esc(item.scopeLabel)}</strong>
-              <span class="text-mute">${esc(item.sourceName)} · ${esc(item.mode === 'deep' ? 'Deep' : 'Fast')} · ${item.pageNumbers.length}p</span>
-            </div>
-            <div style="display:flex;align-items:center;gap:6px;">
-              <span class="badge scan-queue-status is-${esc(status)}">${esc(statusLabel)}</span>
-              <button type="button" class="icon-btn btn-sm scan-queue-rm" data-remove-queue="${idx}" title="Remove from queue" ${state.scanQueueRunning ? 'disabled' : ''}>✕</button>
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
-  }
-  const pendingCount = state.scanQueue.filter((j) => !j.status || j.status === 'queued').length;
-  if (dom.scanClearQueueBtn) dom.scanClearQueueBtn.disabled = state.scanQueueRunning || state.scanQueue.length === 0;
-  if (dom.scanRunQueueBtn) {
-    dom.scanRunQueueBtn.disabled = state.scanQueueRunning || state.scanRunning || pendingCount === 0;
-    dom.scanRunQueueBtn.textContent = state.scanQueueRunning
-      ? 'Running Queue…'
-      : `▶ Run Queue (${pendingCount})`;
-  }
-}
-
 function renderScanMiniPreview(source, pageNo, { immediate = false } = {}) {
   const total = getScanTotalPages(source);
   const start = Math.max(1, Math.min(total, Number(dom.scanStartInput?.value) || 1));
@@ -4077,7 +4236,6 @@ function renderScanMiniPreview(source, pageNo, { immediate = false } = {}) {
   }
 
   const scannedMap = getScannedPagesMap(source?.id);
-  const queuedSet = getQueuedPagesSet(source?.id);
   const pageData = source?.id ? state.pageCache.get(`${source.id}:${clampedPage}`) : null;
 
   if (dom.scanMiniPreviewBadge) {
@@ -4085,9 +4243,6 @@ function renderScanMiniPreview(source, pageNo, { immediate = false } = {}) {
     if (qCount > 0) {
       dom.scanMiniPreviewBadge.textContent = `Scanned · ${qCount}Q`;
       dom.scanMiniPreviewBadge.className = 'badge is-scanned';
-    } else if (queuedSet.has(clampedPage)) {
-      dom.scanMiniPreviewBadge.textContent = 'Queued';
-      dom.scanMiniPreviewBadge.className = 'badge is-queued';
     } else {
       const tok = pageData?.extracted_text?.trim()
         ? Math.max(1, Math.round(pageData.extracted_text.trim().length / 4))
@@ -4254,24 +4409,23 @@ function refreshScanRangeUi() {
   if (dom.scanChunkTokensSlider) dom.scanChunkTokensSlider.value = String(maxChunkTokens);
   if (dom.scanChunkTokensVal) dom.scanChunkTokensVal.textContent = `${maxChunkTokens} tok`;
 
+  const mode = dom.scanRangeDepthSelect?.value || 'fast';
+  const estPages = buildEstimatedScanPages(src?.id, start, end).filter((p) => effectivePages.includes(p.page_no));
+
   if (dom.scanAdvTokenSummary) {
     if (!effectivePages.length) {
       dom.scanAdvTokenSummary.textContent = '0 pages selected (all skipped)';
     } else {
-      const mode = dom.scanRangeDepthSelect?.value || 'fast';
-      const estPages = effectivePages.map((p) => {
-        const cached = src?.id ? state.pageCache.get(`${src.id}:${p}`) : null;
-        const text = cached?.extracted_text?.trim() ? cached.extracted_text : 'x'.repeat(1600);
-        return { page_no: p, extracted_text: text };
-      });
-      const plan = estimateScanPlan(estPages, { provider: getActiveProvider(), mode, maxChunkTokens });
+      const plan = estimateScanPlan(estPages, { provider: getActiveProvider(), model: getActiveModel(), mode, maxChunkTokens });
       const passes = mode === 'deep' ? 3 : 1;
-      const totalReqs = plan.chunkCount * passes;
-      dom.scanAdvTokenSummary.textContent = `${effectivePages.length}p · ~${plan.estTokensPerReq} tok/req · ${plan.chunkCount} chunk(s) × ${passes} pass(es) (${totalReqs} reqs)`;
+      const totalReqs = plan.totalRequests || (plan.chunkCount * passes);
+      dom.scanAdvTokenSummary.textContent = `${effectivePages.length}p · ~${formatTokenCount(plan.estTotalTokens)} total tok · ${plan.chunkCount} chunk(s) (${totalReqs} reqs)`;
     }
   }
 
-  renderScanQueueList();
+  if (!state.scanRunning) {
+    updateScanTokenBudget(estPages, mode, maxChunkTokens);
+  }
 }
 
 let activeScanModalCtrl = null;
@@ -4299,12 +4453,11 @@ function setScanRunning(running) {
       if (dom.scanPillStopBtn.textContent === 'Stopping…') dom.scanPillStopBtn.textContent = 'Cancel';
     }
   }
-  const busy = state.scanRunning || state.scanQueueRunning;
+  const busy = state.scanRunning;
   if (dom.runScanRangeBtn) {
     dom.runScanRangeBtn.disabled = busy;
     dom.runScanRangeBtn.textContent = busy ? 'Scanning…' : 'Scan Range';
   }
-  renderScanQueueList();
 }
 
 function minimizeOrCloseScanModal() {
@@ -4437,13 +4590,12 @@ function openUnifiedScanSetup({
   }).catch(() => {});
 
   refreshScanRangeUi();
-  renderScanQueueList();
   renderScanMiniPreview(src, state.scanPreviewPage, { immediate: true });
 }
 
 async function handleWholeSourceScan(sourceId) {
   const src = state.sources.find((s) => s.id === sourceId);
-  if (!src || state.scanningSourceId || state.scanRunning || state.scanQueueRunning) return;
+  if (!src || state.scanningSourceId || state.scanRunning) return;
   openUnifiedScanSetup({
     sourceId,
     pageStart: 1,
@@ -4459,7 +4611,7 @@ async function handleScanCurrentPage() {
     toast('Select a source first', 'error');
     return;
   }
-  if (state.scanRunning || state.scanQueueRunning) return;
+  if (state.scanRunning) return;
   openUnifiedScanSetup({
     sourceId: src.id,
     pageStart: state.activePageNo,
@@ -4518,7 +4670,7 @@ async function handleStartPendingScan() {
 
 async function handleRunScanRange(e) {
   e?.preventDefault?.();
-  if (state.scanRunning || state.scanQueueRunning) return;
+  if (state.scanRunning) return;
   const src = getActiveSource();
   if (!src) {
     toast('Select a source first', 'error');
@@ -4548,51 +4700,6 @@ async function handleRunScanRange(e) {
   });
 }
 
-async function handleRunScanQueue() {
-  const hasQueued = state.scanQueue.some((j) => !j.status || j.status === 'queued');
-  if (state.scanQueueRunning || state.scanRunning || !hasQueued) return;
-  state.scanQueueRunning = true;
-  renderScanQueueList();
-
-  try {
-    for (const job of state.scanQueue) {
-      if (job.status && job.status !== 'queued') continue;
-      job.status = 'running';
-      if (job.sourceId && state.activeSourceId !== job.sourceId) {
-        state.activeSourceId = job.sourceId;
-        renderSourceList();
-      }
-      renderScanQueueList();
-      try {
-        const res = await runScanWithProgress({
-          sourceId: job.sourceId,
-          sourceName: job.sourceName,
-          scopeLabel: job.scopeLabel,
-          pageStart: job.pageStart,
-          pageEnd: job.pageEnd,
-          pageNumbers: job.pageNumbers,
-          maxChunkTokens: job.maxChunkTokens,
-          mode: job.mode,
-        });
-        if (res?.stoppedEarly || res?.closed) {
-          job.status = 'error';
-          renderScanQueueList();
-          break;
-        }
-        job.status = 'done';
-        renderScanQueueList();
-      } catch (err) {
-        console.error('Queued scan job failed:', err);
-        job.status = 'error';
-        renderScanQueueList();
-      }
-    }
-  } finally {
-    state.scanQueueRunning = false;
-    renderScanQueueList();
-  }
-}
-
 async function runAiAssist(q) {
   if (state.scanRunning) {
     toast('Finish or stop the active scan before running another AI action.', 'info');
@@ -4606,6 +4713,12 @@ async function runAiAssist(q) {
     btn.textContent = 'Rewriting…';
   }
   try {
+    const decision = await guardGpuVramBeforeLoad({
+      targetProvider: getActiveProvider(),
+      targetModel: getActiveModel(),
+      targetLabel: getProviderDisplayLabel(),
+    });
+    if (decision === 'cancel') return;
     const nextStem = await rewriteQuestionStem(q);
     if (nextStem) {
       q.defaultVariant.question_text = nextStem;
@@ -4637,6 +4750,12 @@ async function runRegenerateChoices(q) {
     btn.textContent = 'Generating…';
   }
   try {
+    const decision = await guardGpuVramBeforeLoad({
+      targetProvider: getActiveProvider(),
+      targetModel: getActiveModel(),
+      targetLabel: getProviderDisplayLabel(),
+    });
+    if (decision === 'cancel') return;
     const res = await regenerateChoicesForQuestion(q);
     q.defaultVariant.choices = res.choices;
     if (res.correct_answer_indices !== undefined) {
@@ -4775,6 +4894,12 @@ async function handleSelectionAiGenerate() {
   dom.selAiGenBtn.disabled = true;
   dom.selAiGenBtn.textContent = 'Generating…';
   try {
+    const decision = await guardGpuVramBeforeLoad({
+      targetProvider: getActiveProvider(),
+      targetModel: getActiveModel(),
+      targetLabel: getProviderDisplayLabel(),
+    });
+    if (decision === 'cancel') return;
     const r = await generateQuestionFromSnippet(snippet, variantType, { pageNo: targetPageNo });
     hideSelectionToolbar();
 
@@ -5583,68 +5708,6 @@ function bindGlobalEvents() {
     refreshScanRangeUi();
   });
 
-  dom.scanAddQueueBtn?.addEventListener('click', () => {
-    const src = getActiveSource();
-    if (!src) {
-      toast('Select a source first', 'error');
-      return;
-    }
-    const total = getScanTotalPages(src);
-    const pageStart = Math.max(1, Number(dom.scanStartInput?.value) || 1);
-    const pageEnd = Math.max(pageStart, Math.min(total, Number(dom.scanEndInput?.value) || pageStart));
-    const mode = dom.scanRangeDepthSelect?.value || 'fast';
-    const skipScanned = Boolean(dom.scanSkipScannedChk?.checked);
-    const { effectivePages } = getSelectedWindowPages(src.id, pageStart, pageEnd, skipScanned);
-    if (!effectivePages.length) {
-      toast('No unscanned pages in this range to queue.', 'info');
-      return;
-    }
-    const maxChunkTokens = state.chunkTokens || getConfiguredChunkTokens() || DEFAULT_CHUNK_TOKENS;
-    const scopeLabel = pageStart === pageEnd ? `Page ${pageStart}` : `Pages ${pageStart}–${pageEnd}`;
-    state.scanQueue.push({
-      sourceId: src.id,
-      sourceName: src.filename,
-      scopeLabel,
-      pageStart,
-      pageEnd,
-      pageNumbers: effectivePages,
-      maxChunkTokens,
-      mode,
-      status: 'queued',
-    });
-    if (pageEnd < total) {
-      const winSize = Math.max(1, pageEnd - pageStart + 1);
-      const nextStart = pageEnd + 1;
-      dom.scanStartInput.value = String(nextStart);
-      dom.scanEndInput.value = String(Math.min(total, nextStart + winSize - 1));
-      state.scanPreviewPage = nextStart;
-    }
-    refreshScanRangeUi();
-    const rangeTag = pageStart === pageEnd ? `p.${pageStart}` : `p.${pageStart}–${pageEnd}`;
-    toast(`Queued ${rangeTag} (${effectivePages.length}p)`, 'success');
-  });
-
-  dom.scanClearQueueBtn?.addEventListener('click', () => {
-    if (state.scanQueueRunning) {
-      toast('Wait for or stop the active queue before clearing.', 'info');
-      return;
-    }
-    state.scanQueue = [];
-    refreshScanRangeUi();
-  });
-
-  dom.scanQueueList?.addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-remove-queue]');
-    if (!btn || state.scanQueueRunning) return;
-    const idx = Number(btn.dataset.removeQueue);
-    if (Number.isFinite(idx) && idx >= 0 && idx < state.scanQueue.length) {
-      state.scanQueue.splice(idx, 1);
-      refreshScanRangeUi();
-    }
-  });
-
-  dom.scanRunQueueBtn?.addEventListener('click', handleRunScanQueue);
-
   // Unified AI Engine & Browser-Only API Settings Modal
   if (dom.aiProviderSelect) {
     const savedProvider = localStorage.getItem(LS_AI_PROVIDER);
@@ -5792,29 +5855,43 @@ function bindGlobalEvents() {
       }
     });
   }
-  async function refreshGpuMonitorUi() {
+  async function refreshGpuMonitorUi({ allowAutoDefault = false } = {}) {
     try {
       const presetKey = dom.qwenPresetSelect?.value || getSelectedQwenPresetKey();
       const baseUrl = getActiveBaseUrl() || 'http://localhost:11434';
-      const [ollamaStatus, lmStudioStatus, cacheInfo, ocrCacheInfo, paddleInfo] = await Promise.all([
-        probeOllamaGpuStatus(baseUrl),
-        probeLmStudioGpuStatus(),
+      const qwenSt = getQwenStatus();
+      const webgpuLoaded = qwenSt.state === 'ready' || qwenSt.state === 'generating';
+      const otherTabs = await pingOtherTabGpuModels(80).catch(() => getOtherTabGpuModels());
+
+      const [inv, cacheInfo, ocrCacheInfo, paddleInfo] = await Promise.all([
+        detectLoadedGpuModels({
+          webgpuStatus: {
+            loaded: webgpuLoaded,
+            vramMB: qwenSt.vramMB || 0,
+            presetKey: qwenSt.presetKey || presetKey,
+            params: QWEN_PRESETS[qwenSt.presetKey || presetKey]?.params,
+          },
+          otherTabModels: otherTabs,
+          ollamaBaseUrl: baseUrl,
+        }),
         checkQwenModelCached(presetKey),
         checkOcrModelCached(),
         detectOllamaPaddleOcr(baseUrl),
       ]);
-      const qwenSt = getQwenStatus();
+
+      state.gpuInventory = inv;
       const summary = summarizeGpuState({
         webgpuStatus: {
-          loaded: qwenSt.state === 'ready' || qwenSt.state === 'generating',
+          loaded: webgpuLoaded,
           cached: cacheInfo?.cached,
           vramMB: qwenSt.vramMB || 0,
           presetKey: qwenSt.presetKey || presetKey,
         },
-        otherTabModels: getOtherTabGpuModels(),
-        ollamaStatus,
-        lmStudioStatus,
+        otherTabModels: otherTabs,
+        ollamaStatus: inv.ollamaStatus,
+        lmStudioStatus: inv.lmStudioStatus,
       });
+
       if (dom.gpuVramSummary) {
         dom.gpuVramSummary.textContent = summary.badgeText;
         dom.gpuVramSummary.title = summary.detailText;
@@ -5822,6 +5899,78 @@ function bindGlobalEvents() {
       if (dom.gpuOfflineBadge) {
         dom.gpuOfflineBadge.textContent = summary.offlineReady ? 'Offline: Ready' : 'Offline: Not Cached';
       }
+
+      if (allowAutoDefault && !state.gpuAutoDefaultApplied && inv.usableChatModels.length > 0) {
+        state.gpuAutoDefaultApplied = true;
+        const pick = pickDefaultLoadedGpuModel({
+          usableChatModels: inv.usableChatModels,
+          currentProvider: getActiveProvider(),
+          currentModel: getActiveModel(),
+          hasSavedCloudKey: hasSavedCloudApiKey(),
+        });
+        if (pick.shouldAutoSwitch && pick.recommended) {
+          applyLoadedGpuModel(pick.recommended);
+          toast(`Detected ${pick.recommended.label} in GPU VRAM — set as active AI`, 'info');
+        }
+      }
+
+      const usable = inv.usableChatModels;
+      const curProvider = getActiveProvider();
+      const curModel = String(getActiveModel(curProvider) || '').trim().toLowerCase();
+      const selectedItem = usable.find(
+        (m) => m.provider === curProvider && String(m.model || '').trim().toLowerCase() === curModel,
+      ) || usable[0] || null;
+
+      if (dom.gpuStatusPanel) {
+        const showGpu = curProvider === 'qwen-browser' || curProvider === 'openai-compatible' || inv.allLoaded.length > 0;
+        dom.gpuStatusPanel.classList.toggle('hidden', !showGpu);
+      }
+
+      if (dom.gpuDetectedBanner) {
+        if (usable.length === 1) {
+          dom.gpuDetectedBanner.textContent = hasSavedCloudApiKey()
+            ? `Detected in VRAM: ${usable[0].label} (keeping your saved API key active)`
+            : `In GPU VRAM: ${usable[0].label}`;
+          dom.gpuDetectedBanner.classList.remove('hidden');
+        } else if (inv.allLoaded.length > 0 && usable.length === 0) {
+          dom.gpuDetectedBanner.textContent = `In GPU VRAM: ${inv.allLoaded.map((m) => m.label).join(', ')}`;
+          dom.gpuDetectedBanner.classList.remove('hidden');
+        } else {
+          dom.gpuDetectedBanner.classList.add('hidden');
+        }
+      }
+
+      const showMultiSelect = usable.length >= 2;
+      const showSingleUseBtn = usable.length >= 1 && hasSavedCloudApiKey();
+      if (dom.gpuDetectedSelectWrap) {
+        dom.gpuDetectedSelectWrap.classList.toggle('hidden', !showMultiSelect && !showSingleUseBtn);
+      }
+      if (dom.gpuDetectedModelSelect) {
+        dom.gpuDetectedModelSelect.classList.toggle('hidden', !showMultiSelect);
+        if (showMultiSelect) {
+          dom.gpuDetectedModelSelect.innerHTML = usable
+            .map((m) => `<option value="${esc(m.id)}">${esc(m.label)}</option>`)
+            .join('');
+          if (selectedItem) dom.gpuDetectedModelSelect.value = selectedItem.id;
+        }
+      }
+      if (dom.gpuUseDetectedBtn) {
+        dom.gpuUseDetectedBtn.classList.toggle('hidden', !showSingleUseBtn);
+        if (showSingleUseBtn && selectedItem) {
+          dom.gpuUseDetectedBtn.textContent = showMultiSelect ? 'Use Selected' : `Use ${selectedItem.model}`;
+        }
+      }
+
+      if (dom.scanGpuDetectedWrap && dom.scanGpuDetectedSelect) {
+        dom.scanGpuDetectedWrap.classList.toggle('hidden', !showMultiSelect);
+        if (showMultiSelect) {
+          dom.scanGpuDetectedSelect.innerHTML = usable
+            .map((m) => `<option value="${esc(m.id)}">${esc(m.label)}</option>`)
+            .join('');
+          if (selectedItem) dom.scanGpuDetectedSelect.value = selectedItem.id;
+        }
+      }
+
       if (dom.ocrCacheBadge) {
         dom.ocrCacheBadge.textContent = ocrCacheInfo?.cached ? 'Offline: Ready' : 'Offline: Not Cached';
       }
@@ -5887,17 +6036,32 @@ function bindGlobalEvents() {
     refreshGpuMonitorUi();
   });
   dom.closeQwenModalBtn?.addEventListener('click', () => closeModal('qwenModal'));
-  dom.qwenLoadBtn?.addEventListener('click', () => {
+  dom.qwenLoadBtn?.addEventListener('click', async () => {
     if (state.scanRunning) {
       toast('Stop or finish the active scan before loading models.', 'info');
       return;
     }
-    loadQwenModel(dom.qwenPresetSelect?.value || getSelectedQwenPresetKey()).catch((err) => {
+    const presetKey = dom.qwenPresetSelect?.value || getSelectedQwenPresetKey();
+    const label = QWEN_PRESETS[presetKey]?.label || `Qwen ${presetKey}`;
+    const decision = await guardGpuVramBeforeLoad({
+      targetProvider: 'qwen-browser',
+      targetModel: presetKey,
+      targetLabel: label,
+    });
+    if (decision !== 'proceed') return;
+    loadQwenModel(presetKey).catch((err) => {
       toast(err.message || 'Failed to load Qwen', 'error');
     });
   });
   dom.qwenPredownloadBtn?.addEventListener('click', async () => {
     const key = dom.qwenPresetSelect?.value || getSelectedQwenPresetKey();
+    const label = QWEN_PRESETS[key]?.label || `Qwen ${key}`;
+    const decision = await guardGpuVramBeforeLoad({
+      targetProvider: 'qwen-browser',
+      targetModel: key,
+      targetLabel: label,
+    });
+    if (decision !== 'proceed') return;
     const res = await preDownloadQwenModel(key, { keepLoaded: false });
     if (res?.ok) {
       toast('Qwen model cached for offline use', 'success');
@@ -5910,13 +6074,11 @@ function bindGlobalEvents() {
     if (dom.gpuActionProgressWrap) dom.gpuActionProgressWrap.classList.remove('hidden');
     if (dom.gpuActionStatusText) dom.gpuActionStatusText.textContent = label || 'Working…';
     if (dom.gpuOffloadAllBtn) dom.gpuOffloadAllBtn.disabled = true;
-    if (dom.qwenUnloadBtn) dom.qwenUnloadBtn.disabled = true;
     try {
       return await fn();
     } finally {
       if (dom.gpuActionProgressWrap) dom.gpuActionProgressWrap.classList.add('hidden');
       if (dom.gpuOffloadAllBtn) dom.gpuOffloadAllBtn.disabled = false;
-      if (dom.qwenUnloadBtn) dom.qwenUnloadBtn.disabled = false;
     }
   }
 
@@ -5925,28 +6087,42 @@ function bindGlobalEvents() {
       toast('Stop or finish the active scan before offloading models.', 'info');
       return;
     }
-    await withGpuActionProgress('Offloading models from GPU…', async () => {
-      await unloadQwenModel().catch(() => {});
-      if (getActiveProvider() === 'openai-compatible') {
-        await offloadOllamaModel(getActiveModel('openai-compatible'), getActiveBaseUrl()).catch(() => {});
-      }
-      await offloadOllamaModel(getOllamaOcrModel(), getActiveBaseUrl() || 'http://localhost:11434').catch(() => {});
-      requestCrossTabGpuOffload();
-    });
-    toast('Requested GPU offload across active engines', 'info');
+    const res = await withGpuActionProgress('Offloading AI models from GPU…', performFullGpuOffload);
+    toast(
+      res?.lmStudioStillLoaded
+        ? 'Offloaded WebGPU & Ollama. Eject LM Studio models in LM Studio if still resident.'
+        : 'Offloaded AI models from GPU VRAM',
+      'info',
+    );
     refreshGpuMonitorUi();
+  });
+  dom.gpuDetectedModelSelect?.addEventListener('change', () => {
+    const id = dom.gpuDetectedModelSelect.value;
+    const item = state.gpuInventory?.usableChatModels?.find((m) => m.id === id);
+    if (item) {
+      applyLoadedGpuModel(item);
+      toast(`Switched to ${item.label}`, 'info');
+    }
+  });
+  dom.scanGpuDetectedSelect?.addEventListener('change', () => {
+    const id = dom.scanGpuDetectedSelect.value;
+    const item = state.gpuInventory?.usableChatModels?.find((m) => m.id === id);
+    if (item) {
+      applyLoadedGpuModel(item);
+      toast(`Switched to ${item.label}`, 'info');
+    }
+  });
+  dom.gpuUseDetectedBtn?.addEventListener('click', () => {
+    const usable = state.gpuInventory?.usableChatModels || [];
+    const selectedId = dom.gpuDetectedModelSelect?.value;
+    const item = (selectedId && usable.find((m) => m.id === selectedId)) || usable[0];
+    if (item) {
+      applyLoadedGpuModel(item);
+      toast(`Switched to ${item.label}`, 'info');
+      refreshGpuMonitorUi();
+    }
   });
   dom.qwenCancelBtn?.addEventListener('click', () => cancelQwen());
-  dom.qwenUnloadBtn?.addEventListener('click', async () => {
-    if (state.scanRunning) {
-      toast('Stop or finish the active scan before unloading models.', 'info');
-      return;
-    }
-    await withGpuActionProgress('Unloading Qwen from GPU…', async () => {
-      await unloadQwenModel().catch(() => {});
-    });
-    refreshGpuMonitorUi();
-  });
   onCrossTabGpuChange(() => refreshGpuMonitorUi());
   onQwenStatusChange((s) => {
     const pct = Math.max(0, Math.min(100, Math.round((s.progress || 0) * 100)));
@@ -5963,7 +6139,7 @@ function bindGlobalEvents() {
     refreshGpuMonitorUi();
   });
   applyAiProviderUi();
-  refreshGpuMonitorUi();
+  refreshGpuMonitorUi({ allowAutoDefault: true });
 
   // Question nav keyboard navigation (F6)
   document.querySelector('.question-nav-wrap')?.addEventListener('keydown', (e) => {

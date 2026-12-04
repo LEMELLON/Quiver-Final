@@ -562,13 +562,31 @@ function parseSplitItems(rawText) {
   return parsed && Array.isArray(parsed.items) ? parsed.items : null;
 }
 
-async function runSplitJudge({ contentPages, tier, registry, callOpts, isQwenBrowser, emitActivity }) {
+async function runSplitJudge({ contentPages, tier, registry, existingTerms = [], callOpts, isQwenBrowser, emitActivity }) {
   const mirrorTrace = isN8nMirrorEnabled() ? {} : null;
-  const candidates = dedupNlCandidates(extractNlCandidates(contentPages, {
-    maxCandidates: SPLIT_MAX_CANDIDATES,
+  const coveredKeys = new Set();
+  for (const term of existingTerms || []) {
+    const k = normalizeTermKey(term);
+    if (k) coveredKeys.add(k);
+  }
+  if (registry instanceof Map) {
+    for (const k of registry.keys()) {
+      if (k) coveredKeys.add(k);
+    }
+  }
+  const rawCands = dedupNlCandidates(extractNlCandidates(contentPages, {
+    maxCandidates: tier > 1 ? SPLIT_MAX_CANDIDATES * 2 : SPLIT_MAX_CANDIDATES,
     stemStyle: 'predicate',
     trace: mirrorTrace,
   }));
+  const filteredCands = coveredKeys.size > 0
+    ? rawCands.filter((c) => {
+        const tk = normalizeTermKey(c.target_term);
+        const ak = normalizeTermKey(c.correct_answer);
+        return (!tk || !coveredKeys.has(tk)) && (!ak || !coveredKeys.has(ak));
+      })
+    : rawCands;
+  const candidates = (filteredCands.length > 0 ? filteredCands : (tier === 1 ? rawCands : [])).slice(0, SPLIT_MAX_CANDIDATES);
   if (candidates.length < 1) return null;
   const topicOutline = buildDocumentTopicOutline(contentPages);
   const outlineBlock = topicOutline ? `DOCUMENT OUTLINE:\n${topicOutline}\n\n` : '';
@@ -595,13 +613,17 @@ async function runSplitJudge({ contentPages, tier, registry, callOpts, isQwenBro
       });
     }
     let items = null;
-    try {
-      items = parseSplitItems(await callAi(QWEN_SPLIT_REPAIR_PROMPT, userPrompt, {
-        ...callOpts,
-        jsonSchema: isQwenBrowser ? QWEN_SPLIT_REPAIR_JSON_SCHEMA : null,
-      }));
-    } catch (err) {
-      rethrowIfCancelled(err);
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        items = parseSplitItems(await callAi(QWEN_SPLIT_REPAIR_PROMPT, userPrompt, {
+          ...callOpts,
+          temperature: attempt === 2 ? 0.1 : callOpts.temperature,
+          jsonSchema: isQwenBrowser ? QWEN_SPLIT_REPAIR_JSON_SCHEMA : null,
+        }));
+        if (items) break;
+      } catch (err) {
+        rethrowIfCancelled(err);
+      }
     }
     if (!items) {
       emitActivity('chunk_retry', { error: 'Split-judge repair batch unparseable; dropping batch' });
@@ -904,12 +926,14 @@ export async function runTierPass(tier, contentPages, registry, existingTerms, a
 
   if (isLocalQwen) {
     // 3-Stage Salvage & Split-Judge: NL-AQG + dedup -> Qwen repair -> JS gate -> Qwen distractors
+    const isSmallQwen = isQwenBrowser && getSelectedQwenPresetKey() === 'small';
     let stage2EmittedStart = false;
     try {
       const split = await runSplitJudge({
         contentPages,
         tier,
         registry,
+        existingTerms,
         callOpts: { json: true, signal, onStatus, onTiming },
         isQwenBrowser,
         emitActivity,
@@ -919,16 +943,28 @@ export async function runTierPass(tier, contentPages, registry, existingTerms, a
         emitActivity('chunk_done', { questionCount: split.questions.length });
         return split.questions;
       }
+      if (isSmallQwen) {
+        emitActivity('chunk_done', { questionCount: 0 });
+        return [];
+      }
       if (split) {
         emitActivity('chunk_retry', { error: 'Split-judge kept 0 candidates; falling back to minimal direct generation' });
       }
     } catch (err) {
       if (signal?.aborted || err?.isCancelled) throw err;
+      if (isSmallQwen) {
+        emitActivity('chunk_done', { questionCount: 0 });
+        return [];
+      }
       stage2EmittedStart = true;
       emitActivity('chunk_retry', {
         rawText: '',
         error: `Split-judge failed (${err?.message || 'error'}); falling back to minimal direct generation`,
       });
+    }
+    if (isSmallQwen) {
+      emitActivity('chunk_done', { questionCount: 0 });
+      return [];
     }
 
     // Minimal-Schema Direct Fallback (4 fields instead of 8)
@@ -1026,7 +1062,7 @@ export function getProviderChunkBudget(provider, probePrompt, customMaxTokens = 
   return targetChars;
 }
 
-export function estimateScanPlan(rawPages, { provider = getActiveProvider(), mode = 'deep', maxChunkTokens = null } = {}) {
+export function estimateScanPlan(rawPages, { provider = getActiveProvider(), model = getActiveModel(provider), mode = 'deep', maxChunkTokens = null } = {}) {
   const pages = normalizePagesInput(rawPages);
   const contentPages = pages.filter((p) => p.text && p.text.trim().length > 0);
   const basePrompt = mode === 'fast' ? FAST_SINGLE_PASS_PROMPT : TIER_SYSTEM_PROMPTS[1];
@@ -1041,12 +1077,75 @@ export function estimateScanPlan(rawPages, { provider = getActiveProvider(), mod
   const chunkTokensBudget = maxChunkTokens != null
     ? clampChunkTokens(maxChunkTokens, getConfiguredChunkTokens(provider))
     : getConfiguredChunkTokens(provider);
+
+  const totalPasses = mode === 'fast' ? 1 : 3;
+  const usesAqg = isLocalSmallQwenModel(provider, model);
+
+  let totalRequests = 0;
+  let estInputTokensTotal = 0;
+  let estOutputTokensTotal = 0;
+  let estCandidates = 0;
+
+  if (usesAqg && chunks.length > 0) {
+    const outlineLen = Math.min(800, contentPages.length * 40);
+    let pass1Input = 0;
+    let pass1Output = 0;
+    let pass1Reqs = 0;
+    for (const ch of chunks) {
+      const chChars = ch.reduce((s, p) => s + (p.text ? p.text.length : 0), 0);
+      const isPlaceholder = ch.every((p) => /^x+$/i.test(String(p.text || '').trim()));
+      let candsCount = 0;
+      if (!isPlaceholder) {
+        candsCount = dedupNlCandidates(extractNlCandidates(ch, {
+          maxCandidates: SPLIT_MAX_CANDIDATES,
+          stemStyle: 'predicate',
+        })).length;
+      } else {
+        candsCount = Math.max(2, Math.min(SPLIT_MAX_CANDIDATES, Math.round(chChars / 320)));
+      }
+      if (candsCount < 1) {
+        pass1Reqs += 1;
+        pass1Input += Math.round((QWEN_MINIMAL_SYSTEM_PROMPT.length + chChars) / 3.2);
+        pass1Output += Math.min(600, Math.max(180, Math.round(chChars / 6)));
+      } else {
+        estCandidates += candsCount;
+        const repairBatches = Math.ceil(candsCount / SPLIT_REPAIR_BATCH);
+        const survivors = Math.max(1, Math.round(candsCount * 0.65));
+        const distractorBatches = Math.ceil(survivors / SPLIT_DISTRACTOR_BATCH);
+        pass1Reqs += repairBatches + distractorBatches;
+        pass1Input += Math.round((repairBatches * (QWEN_SPLIT_REPAIR_PROMPT.length + outlineLen) + candsCount * 320) / 3.2);
+        pass1Input += Math.round((distractorBatches * QWEN_SPLIT_DISTRACTORS_PROMPT.length + survivors * 130) / 3.2);
+        pass1Output += candsCount * 45 + survivors * 55;
+      }
+    }
+    const deepFactor = totalPasses === 1 ? 1.0 : 1.5;
+    totalRequests = Math.max(1, Math.round(pass1Reqs * deepFactor));
+    estInputTokensTotal = Math.round(pass1Input * deepFactor);
+    estOutputTokensTotal = Math.round(pass1Output * deepFactor);
+  } else if (chunks.length > 0) {
+    totalRequests = chunks.length * totalPasses;
+    const perPassInput = chunks.reduce((sum, ch) => {
+      const chChars = ch.reduce((s, p) => s + (p.text ? p.text.length : 0), 0);
+      return sum + Math.round((basePrompt.length + chChars) / 3.2);
+    }, 0);
+    estInputTokensTotal = perPassInput * totalPasses;
+    const estOutPerReq = Math.min(1200, Math.max(350, Math.round((avgChunkChars / 3.2) * 0.55)));
+    estOutputTokensTotal = totalRequests * estOutPerReq;
+  }
+
   return {
     totalPages: contentPages.length,
     chunkCount: chunks.length,
     docTokensTotal: Math.round(totalDocChars / 3.0),
     estTokensPerReq: Math.round((basePrompt.length + avgChunkChars) / 3.2),
     chunkTokensBudget,
+    totalPasses,
+    totalRequests,
+    estInputTokensTotal,
+    estOutputTokensTotal,
+    estTotalTokens: estInputTokensTotal + estOutputTokensTotal,
+    usesAqg,
+    estCandidates,
   };
 }
 
@@ -1367,6 +1466,30 @@ Rules:
 export async function generateQuestionFromSnippet(snippet, variantType = 'mcq', { pageNo = 1, onStatus } = {}) {
   const cleanSnippet = cleanExtractedText(snippet);
   if (!cleanSnippet) throw new Error('Highlight text in the Source Viewer first.');
+
+  const activeProvider = getActiveProvider();
+  const isQwen = isLocalSmallQwenModel(activeProvider, getActiveModel(activeProvider));
+  if (isQwen && variantType === 'mcq') {
+    try {
+      const split = await runSplitJudge({
+        contentPages: [{ pageNumber: pageNo, text: cleanSnippet }],
+        tier: 1,
+        registry: new Map(),
+        callOpts: { json: true, onStatus },
+        isQwenBrowser: activeProvider === 'qwen-browser',
+        emitActivity: () => {},
+      });
+      if (split?.questions?.length > 0) {
+        return {
+          ...split.questions[0],
+          source_snippet: snippet,
+          question_snippet: snippet,
+        };
+      }
+    } catch {
+      /* fall through to direct snippet prompt */
+    }
+  }
 
   const userPrompt = `Requested question type: "${variantType}"
 Source passage (page ${pageNo}):

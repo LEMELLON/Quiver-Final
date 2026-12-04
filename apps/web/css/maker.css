@@ -2956,56 +2956,43 @@ body.maker-body #q-toast-stack {
   cursor: pointer;
 }
 
-.scan-queue-section {
+.scan-token-estimate {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
   padding: 10px 12px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background: var(--bg-sidebar);
 }
 
-.scan-queue-section.hidden {
-  display: none;
-}
-
-.scan-queue-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.scan-queue-list {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  max-height: 130px;
-  overflow-y: auto;
-}
-
-.scan-queue-item {
+.scan-token-estimate-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 6px 8px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: var(--bg-input);
-  font-size: 0.73rem;
-  color: var(--text-secondary);
 }
 
-.scan-queue-item.is-running {
-  border-color: var(--accent);
-  background: rgba(51, 102, 255, 0.12);
+.scan-token-total {
+  font-size: 0.88rem;
   color: var(--text-primary);
 }
 
-.scan-queue-item.is-done {
-  border-color: rgba(34, 197, 94, 0.45);
-  color: #86efac;
+.scan-token-breakdown {
+  font-size: 0.73rem;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.scan-gpu-detected {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.scan-gpu-detected.hidden {
+  display: none;
 }
 
 @media (max-width: 820px) {

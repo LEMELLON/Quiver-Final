@@ -253,3 +253,179 @@ export function summarizeGpuState({ webgpuStatus, otherTabModels = [], ollamaSta
     offlineReady,
   };
 }
+
+function fmtVramTag(vramMB) {
+  const n = Number(vramMB) || 0;
+  if (n <= 0) return '';
+  return n >= 1000 ? ` (${(n / 1024).toFixed(1)} GB)` : ` (${n} MB)`;
+}
+
+export function isChatCapableModelName(name) {
+  const raw = String(name || '').trim();
+  if (!raw) return false;
+  return !/paddleocr|(^|[-_:/])ocr($|[-_:/])|embed|bge-|e5-|nomic-embed|mxbai-embed|snowflake-arctic-embed|whisper|rerank/i.test(raw);
+}
+
+export async function detectLoadedGpuModels({
+  webgpuStatus = null,
+  otherTabModels = [],
+  ollamaBaseUrl = 'http://localhost:11434',
+  lmStudioBaseUrl = 'http://localhost:1234',
+  fetchImpl = typeof fetch !== 'undefined' ? fetch : null,
+  timeoutMs = 1200,
+} = {}) {
+  const [ollamaStatus, lmStudioStatus] = await Promise.all([
+    probeOllamaGpuStatus(ollamaBaseUrl, { fetchImpl, timeoutMs }),
+    probeLmStudioGpuStatus(lmStudioBaseUrl, { fetchImpl, timeoutMs }),
+  ]);
+
+  const allLoaded = [];
+  const seenIds = new Set();
+  const pushItem = (item) => {
+    if (!item || !item.id || seenIds.has(item.id)) return;
+    seenIds.add(item.id);
+    allLoaded.push(item);
+  };
+
+  if (webgpuStatus?.loaded) {
+    const presetKey = webgpuStatus.presetKey || 'medium';
+    const vramMB = Number(webgpuStatus.vramMB) || 0;
+    const tag = webgpuStatus.params || presetKey;
+    pushItem({
+      id: `qwen-browser::${presetKey}`,
+      engine: 'qwen-browser',
+      provider: 'qwen-browser',
+      baseUrl: '',
+      model: presetKey,
+      label: `Browser WebGPU · Qwen ${tag}${fmtVramTag(vramMB)}`,
+      vramMB,
+      isChatCapable: true,
+      canUseDirectly: true,
+    });
+  }
+
+  for (const tab of Array.isArray(otherTabModels) ? otherTabModels : []) {
+    if (!tab) continue;
+    const presetKey = tab.presetKey || tab.modelId || 'medium';
+    const vramMB = Number(tab.vramMB) || 0;
+    pushItem({
+      id: `qwen-other-tab::${presetKey}`,
+      engine: 'qwen-other-tab',
+      provider: 'qwen-browser',
+      baseUrl: '',
+      model: presetKey,
+      label: `Other Quiver Tab · Qwen ${presetKey}${fmtVramTag(vramMB)}`,
+      vramMB,
+      isChatCapable: true,
+      canUseDirectly: false,
+    });
+  }
+
+  const ollamaOpenAiUrl = `${normalizeOllamaBaseUrl(ollamaBaseUrl)}/v1`;
+  for (const m of Array.isArray(ollamaStatus?.loaded) ? ollamaStatus.loaded : []) {
+    if (!m?.name) continue;
+    const vramMB = Number(m.sizeVramMB || m.sizeMB) || 0;
+    pushItem({
+      id: `ollama::${m.name}`,
+      engine: 'ollama',
+      provider: 'openai-compatible',
+      baseUrl: ollamaOpenAiUrl,
+      model: m.name,
+      label: `Ollama · ${m.name}${fmtVramTag(vramMB)}`,
+      vramMB,
+      isChatCapable: isChatCapableModelName(m.name),
+      canUseDirectly: true,
+    });
+  }
+
+  const lmOpenAiUrl = `${normalizeLmStudioBaseUrl(lmStudioBaseUrl)}/v1`;
+  for (const m of Array.isArray(lmStudioStatus?.loaded) ? lmStudioStatus.loaded : []) {
+    if (!m?.name) continue;
+    const vramMB = Number(m.sizeVramMB) || 0;
+    pushItem({
+      id: `lm-studio::${m.name}`,
+      engine: 'lm-studio',
+      provider: 'openai-compatible',
+      baseUrl: lmOpenAiUrl,
+      model: m.name,
+      label: `LM Studio · ${m.name}${fmtVramTag(vramMB)}`,
+      vramMB,
+      isChatCapable: isChatCapableModelName(m.name),
+      canUseDirectly: true,
+    });
+  }
+
+  const usableChatModels = allLoaded.filter((m) => m.isChatCapable && m.canUseDirectly);
+  const totalVramMB = allLoaded.reduce((sum, m) => sum + (Number(m.vramMB) || 0), 0);
+
+  return {
+    allLoaded,
+    usableChatModels,
+    totalVramMB,
+    ollamaStatus,
+    lmStudioStatus,
+  };
+}
+
+export function findVramConflicts({ allLoaded = [], targetProvider, targetModel = '' } = {}) {
+  if (targetProvider === 'gemini' || targetProvider === 'openai') return [];
+  const normTarget = String(targetModel || '').trim().toLowerCase();
+
+  if (targetProvider === 'qwen-browser') {
+    return (allLoaded || []).filter((item) => item && item.engine !== 'qwen-browser');
+  }
+
+  if (targetProvider === 'openai-compatible') {
+    return (allLoaded || []).filter((item) => {
+      if (!item) return false;
+      const isSameLocalModel = (item.engine === 'ollama' || item.engine === 'lm-studio')
+        && normTarget
+        && String(item.model || '').trim().toLowerCase() === normTarget;
+      return !isSameLocalModel;
+    });
+  }
+
+  return [];
+}
+
+export function pickDefaultLoadedGpuModel({
+  usableChatModels = [],
+  currentProvider = '',
+  currentModel = '',
+  hasSavedCloudKey = false,
+} = {}) {
+  const list = Array.isArray(usableChatModels) ? usableChatModels : [];
+  if (!list.length) {
+    return { shouldAutoSwitch: false, recommended: null };
+  }
+
+  const normModel = String(currentModel || '').trim().toLowerCase();
+  const exactMatch = list.find(
+    (m) => m.provider === currentProvider && String(m.model || '').trim().toLowerCase() === normModel,
+  );
+  const qwenMatch = list.find((m) => m.provider === 'qwen-browser' || /\b(qwen|qwq)|qwen/i.test(String(m.model || '')));
+  const recommended = exactMatch || qwenMatch || list[0];
+
+  if (hasSavedCloudKey) {
+    return { shouldAutoSwitch: false, recommended };
+  }
+  return { shouldAutoSwitch: true, recommended };
+}
+
+export async function offloadAllDetectedOllamaModels(
+  ollamaStatus,
+  baseUrl = 'http://localhost:11434',
+  opts = {},
+) {
+  const names = Array.from(new Set(
+    (ollamaStatus?.loaded || []).map((m) => String(m?.name || '').trim()).filter(Boolean),
+  ));
+  const offloaded = [];
+  const failed = [];
+  for (const name of names) {
+    const res = await offloadOllamaModel(name, baseUrl, opts);
+    if (res?.ok) offloaded.push(name);
+    else failed.push(name);
+  }
+  return { offloaded, failed };
+}

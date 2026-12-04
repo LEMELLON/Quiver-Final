@@ -6,6 +6,11 @@ import {
   preloadOllamaModel,
   probeOllamaGpuStatus,
   summarizeGpuState,
+  isChatCapableModelName,
+  detectLoadedGpuModels,
+  findVramConflicts,
+  pickDefaultLoadedGpuModel,
+  offloadAllDetectedOllamaModels,
 } from './gpu-monitor.js';
 
 describe('gpu-monitor', () => {
@@ -116,5 +121,100 @@ describe('gpu-monitor', () => {
       lmStudioStatus: { reachable: false, loaded: [] },
     });
     expect(cachedReady.offlineReady).toBe(true);
+  });
+
+  it('filters out OCR, embedding, and whisper models in isChatCapableModelName', () => {
+    expect(isChatCapableModelName('qwen3:4b')).toBe(true);
+    expect(isChatCapableModelName('llama3.2:3b')).toBe(true);
+    expect(isChatCapableModelName('paddleocr-vl:latest')).toBe(false);
+    expect(isChatCapableModelName('nomic-embed-text:latest')).toBe(false);
+    expect(isChatCapableModelName('bge-m3')).toBe(false);
+    expect(isChatCapableModelName('whisper-large-v3')).toBe(false);
+  });
+
+  it('detectLoadedGpuModels aggregates WebGPU, other tabs, Ollama (excluding OCR from usable), and LM Studio', async () => {
+    const fetchMock = vi.fn().mockImplementation(async (url: string) => {
+      if (url.includes('11434/api/ps')) {
+        return {
+          ok: true,
+          json: async () => ({
+            models: [
+              { name: 'qwen3:4b', size_vram: 2800 * 1024 * 1024 },
+              { name: 'paddleocr-vl', size_vram: 900 * 1024 * 1024 },
+            ],
+          }),
+        };
+      }
+      if (url.includes('11434/api/tags')) {
+        return { ok: true, json: async () => ({ models: [] }) };
+      }
+      if (url.includes('1234/api/v0/models')) {
+        return {
+          ok: true,
+          json: async () => ({
+            data: [{ id: 'mistral-7b-instruct', state: 'loaded', size_vram: 4200 * 1024 * 1024 }],
+          }),
+        };
+      }
+      return { ok: false };
+    });
+
+    const inv = await detectLoadedGpuModels({
+      webgpuStatus: { loaded: true, presetKey: 'medium', params: '1.5B', vramMB: 1630 },
+      otherTabModels: [{ presetKey: 'small', vramMB: 945 }],
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    expect(inv.allLoaded).toHaveLength(5);
+    expect(inv.usableChatModels.map((m) => m.model)).toEqual(['medium', 'qwen3:4b', 'mistral-7b-instruct']);
+    expect(inv.totalVramMB).toBe(1630 + 945 + 2800 + 900 + 4200);
+  });
+
+  it('findVramConflicts ignores cloud providers and same-model reloads, flags cross-engine/multi-model', () => {
+    const allLoaded = [
+      { id: 'qwen-browser::medium', engine: 'qwen-browser', provider: 'qwen-browser', model: 'medium' },
+      { id: 'ollama::qwen3:4b', engine: 'ollama', provider: 'openai-compatible', model: 'qwen3:4b' },
+    ];
+    expect(findVramConflicts({ allLoaded, targetProvider: 'gemini', targetModel: 'gemini-2.5-flash' })).toEqual([]);
+    expect(findVramConflicts({ allLoaded, targetProvider: 'qwen-browser', targetModel: 'large' })).toHaveLength(1);
+    expect(findVramConflicts({ allLoaded, targetProvider: 'openai-compatible', targetModel: 'qwen3:4b' })).toHaveLength(1);
+    expect(findVramConflicts({ allLoaded, targetProvider: 'openai-compatible', targetModel: 'llama3:8b' })).toHaveLength(2);
+  });
+
+  it('pickDefaultLoadedGpuModel auto-defaults for local/unset providers while respecting saved cloud API keys', () => {
+    const usable = [
+      { provider: 'openai-compatible', model: 'llama3:8b', label: 'Ollama · llama3:8b' },
+      { provider: 'openai-compatible', model: 'qwen3:4b', label: 'Ollama · qwen3:4b' },
+    ];
+
+    const cloudRes = pickDefaultLoadedGpuModel({
+      usableChatModels: usable,
+      currentProvider: 'gemini',
+      currentModel: 'gemini-2.5-flash',
+      hasSavedCloudKey: true,
+    });
+    expect(cloudRes.shouldAutoSwitch).toBe(false);
+    expect(cloudRes.recommended?.model).toBe('qwen3:4b');
+
+    const localRes = pickDefaultLoadedGpuModel({
+      usableChatModels: usable,
+      currentProvider: 'qwen-browser',
+      currentModel: 'medium',
+      hasSavedCloudKey: false,
+    });
+    expect(localRes.shouldAutoSwitch).toBe(true);
+    expect(localRes.recommended?.model).toBe('qwen3:4b');
+  });
+
+  it('offloadAllDetectedOllamaModels offloads every resident Ollama model including OCR', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+    const res = await offloadAllDetectedOllamaModels(
+      { loaded: [{ name: 'qwen3:4b' }, { name: 'paddleocr-vl' }, { name: 'qwen3:4b' }] },
+      'http://localhost:11434',
+      { fetchImpl: fetchMock as unknown as typeof fetch },
+    );
+    expect(res.offloaded).toEqual(['qwen3:4b', 'paddleocr-vl']);
+    expect(res.failed).toEqual([]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

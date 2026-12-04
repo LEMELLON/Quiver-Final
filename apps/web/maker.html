@@ -282,44 +282,53 @@
           </select>
         </div>
 
+        <!-- Unified GPU VRAM Detection, Selector & Offload Panel -->
+        <div id="gpuStatusPanel" style="display:flex;flex-direction:column;gap:8px;padding:10px;background:var(--bg-subtle, rgba(255,255,255,0.03));border:1px solid var(--border-color, rgba(255,255,255,0.08));border-radius:6px;font-size:0.8rem;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <span id="gpuVramSummary" class="font-mono" style="color:var(--text-main);">GPU VRAM: probing…</span>
+            <span id="gpuOfflineBadge" class="badge badge-neutral" style="font-size:0.7rem;">Offline: Checking…</span>
+          </div>
+          <p id="gpuDetectedBanner" class="text-mute font-mono hidden" style="margin:0;font-size:0.74rem;"></p>
+          <div id="gpuDetectedSelectWrap" class="hidden" style="display:flex;flex-direction:column;gap:6px;">
+            <label class="field-label" for="gpuDetectedModelSelect" style="font-size:0.75rem;margin-bottom:0;">Loaded in GPU VRAM</label>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <select id="gpuDetectedModelSelect" class="input-base" style="font-size:0.8rem;padding:4px 8px;flex:1;"></select>
+              <button id="gpuUseDetectedBtn" type="button" class="btn btn-primary btn-sm hidden">Use Loaded</button>
+            </div>
+          </div>
+          <div>
+            <label class="field-label" for="gpuOffloadPolicySelect" style="font-size:0.75rem;margin-bottom:2px;">GPU Offload Policy</label>
+            <select id="gpuOffloadPolicySelect" class="input-base" style="font-size:0.8rem;padding:4px 8px;">
+              <option value="keep-warm">Presentation / Offline (Keep Warm in VRAM)</option>
+              <option value="idle-90s">Auto-Offload after 90s Idle</option>
+              <option value="after-scan">Auto-Offload right after each scan</option>
+            </select>
+          </div>
+          <div id="gpuActionProgressWrap" class="gpu-action-progress hidden" aria-live="polite">
+            <div class="qwen-progress-track">
+              <div id="gpuActionProgressBar" class="qwen-progress-fill progress-indeterminate"></div>
+            </div>
+            <span id="gpuActionStatusText" class="text-mute font-mono" style="font-size:0.74rem;">Offloading AI…</span>
+          </div>
+          <div style="display:flex;justify-content:flex-end;">
+            <button id="gpuOffloadAllBtn" type="button" class="btn btn-ghost btn-sm" style="color:var(--danger);border-color:var(--danger);">Offload AI</button>
+          </div>
+        </div>
+
         <div id="qwenSection" style="display:flex;flex-direction:column;gap:10px;">
           <p class="text-mute" style="margin:0;font-size:0.82rem;">
             Runs Qwen2.5 directly on your GPU inside Chrome/Edge. First load downloads and caches locally; nothing is sent to any AI server.
           </p>
-          <!-- GPU & Offline Readiness status block -->
-          <div id="gpuStatusPanel" style="display:flex;flex-direction:column;gap:6px;padding:8px;background:var(--bg-subtle, rgba(255,255,255,0.03));border:1px solid var(--border-color, rgba(255,255,255,0.08));border-radius:6px;font-size:0.8rem;">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <span id="gpuVramSummary" class="font-mono" style="color:var(--text-main);">GPU VRAM: probing…</span>
-              <span id="gpuOfflineBadge" class="badge badge-neutral" style="font-size:0.7rem;">Offline: Checking…</span>
-            </div>
-            <div>
-              <label class="field-label" for="gpuOffloadPolicySelect" style="font-size:0.75rem;margin-bottom:2px;">GPU Offload Policy</label>
-              <select id="gpuOffloadPolicySelect" class="input-base" style="font-size:0.8rem;padding:4px 8px;">
-                <option value="keep-warm">Presentation / Offline (Keep Warm in VRAM)</option>
-                <option value="idle-90s">Auto-Offload after 90s Idle</option>
-                <option value="after-scan">Auto-Offload right after each scan</option>
-              </select>
-            </div>
-          </div>
-
           <div>
-            <label class="field-label" for="qwenPresetSelect">Model Size (1.5B minimum recommended)</label>
+            <label class="field-label" for="qwenPresetSelect">Model Size (AQG enabled on all sizes; 1.5B+ recommended)</label>
             <select id="qwenPresetSelect" class="input-base"></select>
           </div>
           <div class="qwen-progress-track">
             <div id="qwenProgressBar" class="qwen-progress-fill" style="width:0%;"></div>
           </div>
           <p id="qwenStatusText" class="text-mute font-mono" style="margin:0;font-size:0.76rem;">Idle — model loads automatically on first AI action, or click Load Model.</p>
-          <div id="gpuActionProgressWrap" class="gpu-action-progress hidden" aria-live="polite">
-            <div class="qwen-progress-track">
-              <div id="gpuActionProgressBar" class="qwen-progress-fill progress-indeterminate"></div>
-            </div>
-            <span id="gpuActionStatusText" class="text-mute font-mono" style="font-size:0.74rem;">Offloading GPU…</span>
-          </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
             <button id="qwenPredownloadBtn" type="button" class="btn btn-ghost btn-sm">Pre-Download Offline</button>
-            <button id="gpuOffloadAllBtn" type="button" class="btn btn-ghost btn-sm" style="color:var(--danger);border-color:var(--danger);">Offload GPU Now</button>
-            <button id="qwenUnloadBtn" type="button" class="btn btn-ghost btn-sm">Unload</button>
             <button id="qwenCancelBtn" type="button" class="btn btn-danger btn-sm hidden">Cancel</button>
             <button id="qwenLoadBtn" type="button" class="btn btn-primary btn-sm">Load Model</button>
           </div>
@@ -374,6 +383,22 @@
             <button id="ocrPredownloadBtn" type="button" class="btn btn-ghost btn-sm">Pre-Download OCR (~8 MB)</button>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pre-Load GPU VRAM Overload Warning Modal -->
+  <div id="gpuVramWarnModal" class="modal-backdrop hidden" role="alertdialog" aria-modal="true" aria-labelledby="gpuVramWarnTitle">
+    <div class="modal-box" style="max-width:460px;">
+      <div class="modal-header">
+        <h3 id="gpuVramWarnTitle" class="modal-title" style="color:var(--amber, #f59e0b);">⚠ GPU VRAM Overload Risk</h3>
+      </div>
+      <p id="gpuVramWarnBody" class="text-mute" style="margin:0 0 14px;font-size:0.84rem;line-height:1.5;"></p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+        <button id="gpuWarnCancelBtn" type="button" class="btn btn-ghost btn-sm">Cancel</button>
+        <button id="gpuWarnLoadAnywayBtn" type="button" class="btn btn-ghost btn-sm" style="color:var(--amber, #f59e0b);border-color:var(--amber, #f59e0b);">Load Anyway</button>
+        <button id="gpuWarnOffloadAndLoadBtn" type="button" class="btn btn-danger btn-sm">Offload AI &amp; Load New</button>
+        <button id="gpuWarnUseLoadedBtn" type="button" class="btn btn-primary btn-sm hidden">Use Loaded Model</button>
       </div>
     </div>
   </div>
@@ -453,7 +478,6 @@
         </div>
 
         <div class="scan-modal-footer">
-          <button id="scanAddQueueBtn" type="button" class="btn btn-ghost btn-sm">+ Add to Queue</button>
           <button id="runScanRangeBtn" type="button" class="btn btn-primary btn-sm">Scan Range</button>
         </div>
       </aside>
@@ -538,6 +562,10 @@
             <span class="field-label" style="margin:0;">AI Engine for Next Pass</span>
             <span id="scanAiLockNote" class="scan-ai-lock-note">Locked during active pass</span>
           </div>
+          <div id="scanGpuDetectedWrap" class="scan-gpu-detected hidden">
+            <label class="field-label" for="scanGpuDetectedSelect" style="margin:0;font-size:0.72rem;">Loaded in GPU VRAM</label>
+            <select id="scanGpuDetectedSelect" class="input-base" aria-label="Switch to loaded GPU model"></select>
+          </div>
           <div class="scan-ai-switch-controls">
             <select id="scanAiProviderSelect" class="input-base" aria-label="Scan AI provider">
               <option value="qwen-browser">Qwen GPU (Browser)</option>
@@ -550,15 +578,15 @@
           </div>
         </div>
 
-        <div id="scanQueueSection" class="scan-queue-section hidden">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
-            <span class="field-label" style="margin:0;">Scan Queue</span>
+        <div id="scanTokenEstimateSection" class="scan-token-estimate">
+          <div class="scan-token-estimate-head">
+            <span class="field-label" style="margin:0;">Estimated Token Usage</span>
             <div style="display:flex;align-items:center;gap:6px;">
-              <button id="scanRunQueueBtn" type="button" class="btn btn-violet btn-sm hidden">▶ Run Queue</button>
-              <button id="scanClearQueueBtn" type="button" class="icon-btn btn-sm">Clear</button>
+              <span id="scanTokenAqgBadge" class="badge badge-violet hidden">AQG</span>
+              <strong id="scanTokenTotalVal" class="scan-token-total font-mono">—</strong>
             </div>
           </div>
-          <div id="scanQueueList" class="scan-queue-list"></div>
+          <div id="scanTokenBreakdown" class="scan-token-breakdown font-mono">Select pages to estimate scan tokens…</div>
         </div>
 
         <div class="scan-progress-footer">
