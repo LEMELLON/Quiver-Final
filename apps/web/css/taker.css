@@ -247,6 +247,12 @@
   background: rgba(239, 68, 68, 0.14);
 }
 
+.choice-btn.missed {
+  border-color: var(--success);
+  border-style: dashed;
+  background: rgba(34, 197, 94, 0.08);
+}
+
 .choice-key {
   width: 28px;
   height: 28px;
@@ -317,6 +323,12 @@
 .k-tile.chosen {
   outline: 3px solid #fff;
   outline-offset: 2px;
+}
+
+.k-tile.correct {
+  outline: 3px solid var(--success);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.25), 0 6px 0 rgba(0, 0, 0, 0.28);
 }
 
 .k-shape {
@@ -464,14 +476,15 @@
 .lesson-card {
   display: flex; flex-direction: column; gap: 4px; text-align: left; cursor: pointer; font: inherit;
   padding: 14px; min-height: 44px; color: var(--text-primary);
-  background: var(--bg-input); border: 1px solid var(--border); border-radius: var(--radius-md);
+  background: var(--bg-card); border: 1px solid var(--border-hover); border-radius: var(--radius-md);
+  transition: border-color 0.15s, background 0.15s;
 }
-.lesson-card:hover:not(:disabled) { border-color: var(--border-hover); }
+.lesson-card:hover:not(:disabled) { border-color: var(--accent); background: var(--bg-card-hover); }
 .lesson-card:focus-visible, .level-card:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 .lesson-card[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
-.lesson-card:disabled { opacity: 0.5; cursor: not-allowed; }
-.lesson-card-title { font-weight: 600; }
-.lesson-card-count { font-size: 0.78rem; color: var(--text-secondary); font-family: var(--font-mono); }
+.lesson-card:disabled { opacity: 0.45; cursor: not-allowed; }
+.lesson-card-title { font-weight: 600; color: var(--text-primary); }
+.lesson-card-count { font-size: 0.78rem; color: var(--text-primary); opacity: 0.78; font-family: var(--font-mono); }
 .mode-card:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
 
 /* Exam level / Kahoot setup */

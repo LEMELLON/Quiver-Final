@@ -83,6 +83,10 @@ export default async function handler(req, res) {
     quizId,
     sourceId,
     sectionId = null,
+    mode = 'rag',
+    pageStart = null,
+    pageEnd = null,
+    questionType = '',
     topic: reqTopic = '',
     query = '',
     count = 5,
@@ -99,8 +103,12 @@ export default async function handler(req, res) {
   if (sectionId && !UUID_RE.test(String(sectionId))) {
     return res.status(400).json({ error: 'Invalid sectionId UUID' });
   }
+  if (!['rag', 'whole_source', 'page_range'].includes(mode)) {
+    return res.status(400).json({ error: 'Invalid mode. Expected rag, whole_source, or page_range' });
+  }
 
-  const targetCount = Math.min(Math.max(Math.trunc(Number(count) || 5), 1), 15);
+  const maxCount = mode === 'whole_source' ? 25 : 15;
+  const targetCount = Math.min(Math.max(Math.trunc(Number(count) || 5), 1), maxCount);
   const byokHeader = req.headers['x-byok-key'];
   const byokKey = typeof byokHeader === 'string' && byokHeader.trim()
     ? byokHeader.trim()
@@ -151,26 +159,28 @@ export default async function handler(req, res) {
     }
   }
 
-  // Retrieve relevant chunks via hybrid RAG, fallback to first 3 source_pages
+  // Retrieve relevant chunks via hybrid RAG when mode === 'rag', or direct pages for page_range / whole_source
   const queryText = String(topic || quiz.title || 'key concepts and definitions').slice(0, 500);
   let retrievedChunks = [];
-  try {
-    const { data: embData, error: embErr } = await supabase.functions.invoke('embed-and-sync-dw', {
-      body: { action: 'embed_query', text: queryText },
-    });
-    if (!embErr && embData?.ok && Array.isArray(embData.embedding)) {
-      const { data: matched, error: matchErr } = await supabase.rpc('match_source_chunks', {
-        p_source_id: sourceId,
-        p_query_embedding: embData.embedding,
-        p_query_text: queryText,
-        p_match_count: 8,
+  if (mode === 'rag') {
+    try {
+      const { data: embData, error: embErr } = await supabase.functions.invoke('embed-and-sync-dw', {
+        body: { action: 'embed_query', text: queryText },
       });
-      if (!matchErr && Array.isArray(matched) && matched.length > 0) {
-        retrievedChunks = matched;
+      if (!embErr && embData?.ok && Array.isArray(embData.embedding)) {
+        const { data: matched, error: matchErr } = await supabase.rpc('match_source_chunks', {
+          p_source_id: sourceId,
+          p_query_embedding: embData.embedding,
+          p_query_text: queryText,
+          p_match_count: 8,
+        });
+        if (!matchErr && Array.isArray(matched) && matched.length > 0) {
+          retrievedChunks = matched;
+        }
       }
+    } catch {
+      // Fall back to source_pages below
     }
-  } catch {
-    // Fall back to source_pages below
   }
 
   const { data: allPages, error: pagesErr } = await supabase
@@ -182,11 +192,33 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'Source has no extracted pages to generate from' });
   }
 
-  const contextBlocks = retrievedChunks.length
-    ? retrievedChunks.map((c) => `[Page ${c.page_no}]\n${c.content}`)
-    : allPages.slice(0, 3).map((p) => `[Page ${p.page_no}]\n${p.extracted_text.slice(0, 2200)}`);
+  let contextBlocks = [];
+  if (mode === 'page_range') {
+    const startP = Math.max(1, Math.trunc(Number(pageStart) || 1));
+    const endP = Math.max(startP, Math.trunc(Number(pageEnd) || startP));
+    const scoped = allPages.filter((p) => Number(p.page_no) >= startP && Number(p.page_no) <= endP);
+    if (!scoped.length) {
+      return res.status(400).json({ error: `No extracted pages found in range p.${startP}–p.${endP}` });
+    }
+    const perPageLimit = Math.max(800, Math.floor(16000 / scoped.length));
+    contextBlocks = scoped.map((p) => `[Page ${p.page_no}]\n${String(p.extracted_text || '').slice(0, perPageLimit)}`);
+  } else if (mode === 'whole_source') {
+    const maxSamplePages = 12;
+    const step = allPages.length <= maxSamplePages ? 1 : allPages.length / maxSamplePages;
+    const sampled = [];
+    for (let i = 0; i < Math.min(allPages.length, maxSamplePages); i++) {
+      sampled.push(allPages[Math.min(allPages.length - 1, Math.floor(i * step))]);
+    }
+    const perPageLimit = Math.max(900, Math.floor(18000 / sampled.length));
+    contextBlocks = sampled.map((p) => `[Page ${p.page_no}]\n${String(p.extracted_text || '').slice(0, perPageLimit)}`);
+  } else {
+    contextBlocks = retrievedChunks.length
+      ? retrievedChunks.map((c) => `[Page ${c.page_no}]\n${c.content}`)
+      : allPages.slice(0, 3).map((p) => `[Page ${p.page_no}]\n${p.extracted_text.slice(0, 2200)}`);
+  }
 
-  const contextText = contextBlocks.join('\n\n---\n\n').slice(0, 14000);
+  const maxContextChars = mode === 'whole_source' ? 18000 : 14000;
+  const contextText = contextBlocks.join('\n\n---\n\n').slice(0, maxContextChars);
   const { apiKey, baseUrl, modelId } = ai;
   if (!apiKey) {
     return res.status(500).json({ error: 'AI_API_KEY is not configured and no x-byok-key was provided' });
@@ -219,12 +251,20 @@ export default async function handler(req, res) {
     '    "salience_score": 0.85',
     '  }',
     '}',
-    'Allowed tier: 1 (recall), 2 (application), 3 (synthesis).',
+    'Allowed tier: 1 (essential core concept), 2 (supporting detail), 3 (minor/edge detail).',
     'Allowed variant_type: "mcq", "true_false", "checkbox", "sentence", "situational".',
     'Allowed stem_style: "blank", "predicate", "interrogative", "declarative", "scenario", "custom".',
   ].join('\n');
 
-  const userPrompt = `Topic focus: ${topic || 'General coverage'}\n\nSource Excerpts:\n${contextText}`;
+  const typeHint = VALID_VARIANT_TYPES.has(questionType)
+    ? `\nPreferred variant_type: "${questionType}" (use this type unless unsuitable).`
+    : '';
+  const modeHint = mode === 'whole_source'
+    ? '\nCoverage: Distribute questions across all provided pages of the source and classify each with tier 1 (Essential), 2 (Detail), or 3 (Minor).'
+    : mode === 'page_range'
+      ? '\nCoverage: Focus strictly on the provided page range.'
+      : '';
+  const userPrompt = `Topic focus: ${topic || 'General coverage'}${typeHint}${modeHint}\n\nSource Excerpts:\n${contextText}`;
 
   const startedAt = Date.now();
   let rawAiContent = '';
@@ -234,6 +274,10 @@ export default async function handler(req, res) {
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${apiKey}`,
+        ...(baseUrl.includes('openrouter.ai') ? {
+          'HTTP-Referer': 'https://quiver-web-five.vercel.app',
+          'X-Title': 'Quiver Studio',
+        } : {}),
       },
       body: JSON.stringify({
         model: modelId,

@@ -1,0 +1,1818 @@
+{
+  "evaluatedAt": "2026-11-26T22:42:20.664Z",
+  "results": [
+    {
+      "filename": "RIZ-1-Week-2.pptx",
+      "type": "pptx",
+      "pageCount": 18,
+      "imageOnlyCount": 1,
+      "hybridDiagramCount": 1,
+      "gluedWordCount": 1,
+      "codeLikeSlides": 0,
+      "stage1Candidates": 14,
+      "stage2Sent": 6,
+      "stage2Kept": 5,
+      "verifiedCount": 5,
+      "separatedCount": 2,
+      "stemLeakCount": 0,
+      "boilerplateCount": 0,
+      "codeFragCount": 0,
+      "questions": [
+        {
+          "page": 2,
+          "targetTerm": "How significant",
+          "question": "How significant is the ___?",
+          "answer": "study of the life and works of Rizal for Filipino college students",
+          "choices": [
+            "It is a key component of the Rizal Law curriculum",
+            "It is widely regarded as essential for developing national identity among students",
+            "study of the life and works of Rizal for Filipino college students",
+            "It is considered a mandatory subject in all Philippine universities"
+          ],
+          "sourceSnippet": "Why is there a need to study the life and works of Rizal? How significant is the study of the life and works of Rizal for Filipino college students?",
+          "questionSnippet": "How significant is the study of the life and works of Rizal for Filipino college students?",
+          "answerSnippet": "study of the life and works of Rizal for Filipino college students",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 3,
+          "targetTerm": "Noli Me Tangere",
+          "question": "An act to include in the Curricula of all public and private schools, colleges and universities courses on the Life, Works, and Writings of Jose Rizal, particularly his novels ___ and El Filibusterismo, authorizing the printing and distribution thereof, and for other purposes.",
+          "answer": "Noli Me Tangere",
+          "choices": [
+            "El Filibusterismo",
+            "Fili",
+            "Noli Me Tangere"
+          ],
+          "sourceSnippet": "An act to include in the Curricula of all public and private schools, colleges and universities courses on the Life, Works, and Writings of Jose Rizal, particularly his novels Noli Me Tangere and El Filibusterismo, authorizing the printing and distribution thereof, and for other purposes.",
+          "questionSnippet": "An act to include in the Curricula of all public and private schools, colleges and universities courses on the Life, Works, and Writings of Jose Rizal, particularly his novels Noli Me Tangere and El Filibusterismo, authorizing the printing and distribution thereof, and for other purposes.",
+          "answerSnippet": "Noli Me Tangere",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 5,
+          "targetTerm": "Filipinos",
+          "question": "Who observed that the sense of Filipino identity was waning?",
+          "answer": "Filipinos",
+          "choices": [
+            "Nationalist policy-makers",
+            "Historical scholars",
+            "Filipinos",
+            "Filipino educators"
+          ],
+          "sourceSnippet": "Why study Rizal from the perspective of Lawmakers? Many Filipinos observed that the sense of Filipino identity was waning In response, nationalist policy-makers took action to redirect the nation back to its roots by emphasizing the importance of history as a foundation for national hope and pride.",
+          "questionSnippet": "Many Filipinos observed that the sense of Filipino identity was waning In response, nationalist policy-makers took action to redirect the nation back to its roots by emphasizing the importance of history as a foundation for national hope and pride.",
+          "answerSnippet": "Filipinos",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 6,
+          "targetTerm": "El Filibusterismo Compulsory Reading Matter",
+          "question": "What is the full title of the act that requires Noli Me Tangere and El Filibusterismo to be compulsory reading in all Philippine colleges and universities?",
+          "answer": "El Filibusterismo Compulsory Reading Matter",
+          "choices": [
+            "El Filibusterismo Compulsory Reading Matter",
+            "Senate Bill No. 438",
+            "The Rizal Law"
+          ],
+          "sourceSnippet": "Titled “An Act to Make Noli Me Tangere and El Filibusterismo Compulsory Reading Matter in All Public and Private Colleges and Universities and For the Purposes.” -",
+          "questionSnippet": "Titled “An Act to Make Noli Me Tangere and El Filibusterismo Compulsory Reading Matter in All Public and Private Colleges and Universities and For the Purposes.” -",
+          "answerSnippet": "El Filibusterismo Compulsory Reading Matter",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 7,
+          "targetTerm": "Catholic Religion Father Jesus Cavanna",
+          "question": "According to Father Jesus Cavanna, why was the Rizal Law considered an attempt to discredit the Catholic Church?",
+          "answer": "Catholic Religion Father Jesus Cavanna",
+          "choices": [
+            "It emphasized the importance of historical identity over religious faith",
+            "It required the teaching of Rizal's novels in schools",
+            "Catholic Religion Father Jesus Cavanna",
+            "It was seen as a threat to the Catholic Church's authority in education"
+          ],
+          "sourceSnippet": "According to them, the bill was an attempt to discredit the Catholic Religion Father Jesus Cavanna argued that Jose Rizal’s novels from the past should not be taught in schools because they do not accurately depict current conditions and may give a false impression of the country.",
+          "questionSnippet": "According to them, the bill was an attempt to discredit the Catholic Religion Father Jesus Cavanna argued that Jose Rizal’s novels from the past should not be taught in schools because they do not accurately depict current conditions and may give a false impression of the country.",
+          "answerSnippet": "Catholic Religion Father Jesus Cavanna",
+          "answerScope": "inside",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "filename": "RIZ-1-Week-3.pptx",
+      "type": "pptx",
+      "pageCount": 12,
+      "imageOnlyCount": 1,
+      "hybridDiagramCount": 2,
+      "gluedWordCount": 0,
+      "codeLikeSlides": 0,
+      "stage1Candidates": 17,
+      "stage2Sent": 6,
+      "stage2Kept": 6,
+      "verifiedCount": 6,
+      "separatedCount": 6,
+      "stemLeakCount": 0,
+      "boilerplateCount": 0,
+      "codeFragCount": 0,
+      "questions": [
+        {
+          "page": 2,
+          "targetTerm": "Encomienda",
+          "question": "Spanish rule for the first 100 years was exercised in most areas through a type of tax farming imported from the Americas and known as the ___.",
+          "answer": "Encomienda",
+          "choices": [
+            "Encomienda",
+            "Corvée",
+            "Peculium",
+            "Hacienda"
+          ],
+          "sourceSnippet": "Spanish rule for the first 100 years was exercised in most areas through a type of tax farming imported from the Americas and known as the Encomienda. Central government in Manila retained a medieval cast until the 19th century, and the governor-general was so powerful that he was often likened to an independent monarch.",
+          "questionSnippet": "Spanish rule for the first 100 years was exercised in most areas through a type of tax farming imported from the Americas and known as the Encomienda.",
+          "answerSnippet": "Encomienda",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 2,
+          "targetTerm": "Central",
+          "question": "___ government in Manila retained a medieval cast until the 19th century, and the governor-general was so powerful that he was often likened to an independent monarch.",
+          "answer": "Central",
+          "choices": [
+            "Central",
+            "Local",
+            "Federal"
+          ],
+          "sourceSnippet": "Central government in Manila retained a medieval cast until the 19th century, and the governor-general was so powerful that he was often likened to an independent monarch. Audiencia or high court was dominated by a governor-general Manila dominated the island not only as the political capital.",
+          "questionSnippet": "Central government in Manila retained a medieval cast until the 19th century, and the governor-general was so powerful that he was often likened to an independent monarch.",
+          "answerSnippet": "Central",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 2,
+          "targetTerm": "Manila",
+          "question": "Audiencia or high court was dominated by a governor-general ___ dominated the island not only as the political capital.",
+          "answer": "Manila",
+          "choices": [
+            "Manila",
+            "Laguna",
+            "Cebu"
+          ],
+          "sourceSnippet": "Central government in Manila retained a medieval cast until the 19th century, and the governor-general was so powerful that he was often likened to an independent monarch. Audiencia or high court was dominated by a governor-general Manila dominated the island not only as the political capital. The galleon traded with Acapulco, Mexico assured Manila’s commercial primacy as well.",
+          "questionSnippet": "Audiencia or high court was dominated by a governor-general Manila dominated the island not only as the political capital.",
+          "answerSnippet": "Manila",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 3,
+          "targetTerm": "Economic",
+          "question": "___ and political institutions were also altered under Spanish impact but less thoroughly than in the religious realm.",
+          "answer": "Economic",
+          "choices": [
+            "Economic",
+            "Cultural",
+            "Social"
+          ],
+          "sourceSnippet": "Economic and political institutions were also altered under Spanish impact but less thoroughly than in the religious realm. The priest tried to move all the people into pueblos, or villages, surrounding the great stone churches.",
+          "questionSnippet": "Economic and political institutions were also altered under Spanish impact but less thoroughly than in the religious realm.",
+          "answerSnippet": "Economic",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 3,
+          "targetTerm": "surrounding",
+          "question": "The priest tried to move all the people into pueblos, or villages, ___ the great stone churches.",
+          "answer": "surrounding",
+          "choices": [
+            "nearby",
+            "surrounding",
+            "adjacent"
+          ],
+          "sourceSnippet": "The priest tried to move all the people into pueblos, or villages, surrounding the great stone churches. The datu’s hereditary position became subject to Spanish appointment Principalia or the ruling and educated upper class during the Spanish colonial period played an important role in the friar-dominated local government",
+          "questionSnippet": "The priest tried to move all the people into pueblos, or villages, surrounding the great stone churches.",
+          "answerSnippet": "surrounding",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 3,
+          "targetTerm": "Principalia",
+          "question": "The datu’s hereditary position became subject to Spanish appointment ___ or the ruling and educated upper class during the Spanish colonial period played an important role in the friar-dominated local government",
+          "answer": "Principalia",
+          "choices": [
+            "Barangay",
+            "Kapitana",
+            "Principalia"
+          ],
+          "sourceSnippet": "The priest tried to move all the people into pueblos, or villages, surrounding the great stone churches. The datu’s hereditary position became subject to Spanish appointment Principalia or the ruling and educated upper class during the Spanish colonial period played an important role in the friar-dominated local government",
+          "questionSnippet": "The datu’s hereditary position became subject to Spanish appointment Principalia or the ruling and educated upper class during the Spanish colonial period played an important role in the friar-dominated local government",
+          "answerSnippet": "Principalia",
+          "answerScope": "inside",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "filename": "RIZ-1-Week-4.pptx",
+      "type": "pptx",
+      "pageCount": 12,
+      "imageOnlyCount": 2,
+      "hybridDiagramCount": 2,
+      "gluedWordCount": 0,
+      "codeLikeSlides": 0,
+      "stage1Candidates": 20,
+      "stage2Sent": 6,
+      "stage2Kept": 3,
+      "verifiedCount": 3,
+      "separatedCount": 2,
+      "stemLeakCount": 0,
+      "boilerplateCount": 0,
+      "codeFragCount": 0,
+      "questions": [
+        {
+          "page": 3,
+          "targetTerm": "Teodora Alonso Realonda",
+          "question": "Jose Rizal came from a wealthy family in Calamba, Laguna, considered one of the largest families in those times; the 13-member family included his father Francisco Mercado II, his mother ___, himself, nine sisters, and one brother.",
+          "answer": "Teodora Alonso Realonda",
+          "choices": [
+            "Teodora Alonso Realonda",
+            "Teodora Realonda"
+          ],
+          "sourceSnippet": "Jose Rizal came from a wealthy family in Calamba, Laguna, considered one of the largest families in those times, the 13-member-family consisted of his father Francisco Mercado II, his mother Teodora Alonso Realonda, himself, nine sisters and one brother.",
+          "questionSnippet": "Jose Rizal came from a wealthy family in Calamba, Laguna, considered one of the largest families in those times, the 13-member-family consisted of his father Francisco Mercado II, his mother Teodora Alonso Realonda, himself, nine sisters and one brother.",
+          "answerSnippet": "Teodora Alonso Realonda",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 4,
+          "targetTerm": "Cirila Mercado",
+          "question": "Jose Rizal’s father Francisco was the youngest of 13 children of Juan and ___.",
+          "answer": "Cirila Mercado",
+          "choices": [
+            "Cirila Mercado",
+            "Cirilo Mercado"
+          ],
+          "sourceSnippet": "Jose Rizal’s father Francisco was the youngest of 13 children of Juan and Cirila Mercado. He was born in Binan, Laguna, studied in San Jose College of Manila and died in Manila.",
+          "questionSnippet": "Jose Rizal’s father Francisco was the youngest of 13 children of Juan and Cirila Mercado.",
+          "answerSnippet": "Cirila Mercado",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 4,
+          "targetTerm": "San Jose College",
+          "question": "He was born in Binan, Laguna, studied at ___ of Manila and died in Manila.",
+          "answer": "San Jose College",
+          "choices": [
+            "San Jose Seminary",
+            "San Jose College",
+            "San Jose Academy"
+          ],
+          "sourceSnippet": "Jose Rizal’s father Francisco was the youngest of 13 children of Juan and Cirila Mercado. He was born in Binan, Laguna, studied in San Jose College of Manila and died in Manila. Teodora, the mother of Jose Rizal, was a business-minded, religious and hard-working individual who was born in Santa Cruz, Manila on November 14, 1827.",
+          "questionSnippet": "He was born in Binan, Laguna, studied in San Jose College of Manila and died in Manila.",
+          "answerSnippet": "San Jose College",
+          "answerScope": "inside",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "filename": "RIZ-1-Week-5.pptx",
+      "type": "pptx",
+      "pageCount": 14,
+      "imageOnlyCount": 1,
+      "hybridDiagramCount": 7,
+      "gluedWordCount": 0,
+      "codeLikeSlides": 0,
+      "stage1Candidates": 20,
+      "stage2Sent": 6,
+      "stage2Kept": 6,
+      "verifiedCount": 6,
+      "separatedCount": 4,
+      "stemLeakCount": 0,
+      "boilerplateCount": 0,
+      "codeFragCount": 0,
+      "questions": [
+        {
+          "page": 4,
+          "targetTerm": "Father Magin Fernando",
+          "question": "Father Magin Fernando refused to admit Rizal to college due to what two reasons?",
+          "answer": "college registrar refused to admit Rizal because of 2 reasons",
+          "choices": [
+            "Rizal's poor academic performance in previous exams",
+            "Rizal was too young for college admission",
+            "college registrar refused to admit Rizal because of 2 reasons",
+            "Rizal's family had financial difficulties"
+          ],
+          "sourceSnippet": "Father Magin Fernando – college registrar refused to admit Rizal because of 2 reasons",
+          "questionSnippet": "Father Magin Fernando – college registrar refused to admit Rizal because of 2 reasons",
+          "answerSnippet": "college registrar refused to admit Rizal because of 2 reasons",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 4,
+          "targetTerm": "Manuel Xerez Burgos",
+          "question": "Manuel Xerez Burgos helped Rizal get admitted to Ateneo by being who?",
+          "answer": "nephew of Father Burgos who helped Rizal to be admitted to Ateneo",
+          "choices": [
+            "Rizal's cousin",
+            "Rizal's uncle",
+            "nephew of Father Burgos who helped Rizal to be admitted to Ateneo",
+            "Rizal's older brother"
+          ],
+          "sourceSnippet": "Manuel Xerez Burgos – nephew of Father Burgos who helped Rizal to be admitted to Ateneo",
+          "questionSnippet": "Manuel Xerez Burgos – nephew of Father Burgos who helped Rizal to be admitted to Ateneo",
+          "answerSnippet": "nephew of Father Burgos who helped Rizal to be admitted to Ateneo",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 4,
+          "targetTerm": "Christian Doctrine",
+          "question": "What subject did Rizal take the entrance examinations for on June 10, 1872?",
+          "answer": "Christian Doctrine",
+          "choices": [
+            "Algebra",
+            "Geometry",
+            "Christian Doctrine"
+          ],
+          "sourceSnippet": "June 10, 1872 – Rizal took the entrance examinations on Christian Doctrine, arithmetic, and reading at the College of San Juan de Letran Rizal went to Calamba to stay a few days with his family and attend the town fiesta. On his return to Manila, he matriculated at the Ateneo Municipal.",
+          "questionSnippet": "June 10, 1872 – Rizal took the entrance examinations on Christian Doctrine, arithmetic, and reading at the College of San Juan de Letran Rizal went to Calamba to stay a few days with his family and attend the town fiesta.",
+          "answerSnippet": "Christian Doctrine",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 4,
+          "targetTerm": "Ateneo Municipal",
+          "question": "Where did Rizal matriculate after returning to Manila?",
+          "answer": "Ateneo Municipal",
+          "choices": [
+            "Ateneo Municipal",
+            "San Beda College",
+            "University of Santo Tomas",
+            "Ateneo de Manila"
+          ],
+          "sourceSnippet": "June 10, 1872 – Rizal took the entrance examinations on Christian Doctrine, arithmetic, and reading at the College of San Juan de Letran Rizal went to Calamba to stay a few days with his family and attend the town fiesta. On his return to Manila, he matriculated at the Ateneo Municipal.",
+          "questionSnippet": "On his return to Manila, he matriculated at the Ateneo Municipal.",
+          "answerSnippet": "Ateneo Municipal",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 5,
+          "targetTerm": "Trained",
+          "question": "How did the Jesuit system of education train student’s character?",
+          "answer": "Trained",
+          "choices": [
+            "Through informal mentorship",
+            "Through group discussions",
+            "Trained",
+            "Through strict religious discipline"
+          ],
+          "sourceSnippet": "More advanced than that of other colleges in that period Trained student’s character by rigid discipline and religious instruction. Promoted physical culture, humanities, and scientific studies.",
+          "questionSnippet": "More advanced than that of other colleges in that period Trained student’s character by rigid discipline and religious instruction.",
+          "answerSnippet": "Trained",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 5,
+          "targetTerm": "studies",
+          "question": "What did the Jesuit system promote in addition to physical culture and humanities?",
+          "answer": "studies",
+          "choices": [
+            "studies",
+            "Literature",
+            "Science",
+            "Art"
+          ],
+          "sourceSnippet": "Promoted physical culture, humanities, and scientific studies. Aside from academic courses leading to the degree of Bachelor of Arts, it offered vocational courses in agriculture, commerce, mechanics, and surveying Mass is heard every morning before the beginning of daily class.",
+          "questionSnippet": "Promoted physical culture, humanities, and scientific studies.",
+          "answerSnippet": "studies",
+          "answerScope": "inside",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "filename": "RIZ-1-Week-6.pptx",
+      "type": "pptx",
+      "pageCount": 12,
+      "imageOnlyCount": 3,
+      "hybridDiagramCount": 2,
+      "gluedWordCount": 0,
+      "codeLikeSlides": 0,
+      "stage1Candidates": 11,
+      "stage2Sent": 6,
+      "stage2Kept": 4,
+      "verifiedCount": 4,
+      "separatedCount": 1,
+      "stemLeakCount": 0,
+      "boilerplateCount": 0,
+      "codeFragCount": 0,
+      "questions": [
+        {
+          "page": 3,
+          "targetTerm": "Medical Studies",
+          "question": "What was Rizal’s primary academic focus at the University of Santo Tomas?",
+          "answer": "Medical Studies",
+          "choices": [
+            "Engineering and Science",
+            "Law and Political Science",
+            "Medical Studies",
+            "Philosophy and Letters"
+          ],
+          "sourceSnippet": "Medical Studies at the University of S to.",
+          "questionSnippet": "Medical Studies at the University of S to.",
+          "answerSnippet": "Medical Studies",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 4,
+          "targetTerm": "Thomasian",
+          "question": "What title did Rizal earn at the University of Santo Tomas?",
+          "answer": "Thomasian",
+          "choices": [
+            "Thomasian",
+            "Most Prominent Literary Figure",
+            "President of the Student Council",
+            "Champion of Filipino Students"
+          ],
+          "sourceSnippet": "As a Thomasian, he won more literary laurels, had other romances with pretty girls, and fought against Spanish students who insulted the brown Filipino students.",
+          "questionSnippet": "As a Thomasian, he won more literary laurels, had other romances with pretty girls, and fought against Spanish students who insulted the brown Filipino students.",
+          "answerSnippet": "Thomasian",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 5,
+          "targetTerm": "Medicine",
+          "question": "What did Rizal pursue for his studies at the University of Santo Tomas?",
+          "answer": "Medicine",
+          "choices": [
+            "Medicine",
+            "Engineering and Science",
+            "Philosophy and Letters",
+            "Law and Political Science"
+          ],
+          "sourceSnippet": "He had written to Father Pablo Ramon, Rector of Ateneo to ask his advice on the choice of a career who happened to be in Mindanao so he was unable to advise Rizal. It was during the term 1878-79 that Rizal took Medicine to study.",
+          "questionSnippet": "It was during the term 1878-79 that Rizal took Medicine to study.",
+          "answerSnippet": "Medicine",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 5,
+          "targetTerm": "April 1877",
+          "question": "What event occurred in April 1877 regarding Rizal’s education?",
+          "answer": "Rizal who was then nearly 16 years old, matriculated in the University of Santo Tomas, taking the course on Philosophy and Letters",
+          "choices": [
+            "Rizal who was then nearly 16 years old, matriculated in the University of Santo Tomas, taking the course on Philosophy and Letters",
+            "Rizal was admitted to the University of Santo Tomas at age 16",
+            "Rizal started his medical studies at the University of Santo Tomas",
+            "Rizal began his studies in Philosophy and Letters at the University of Santo Tomas"
+          ],
+          "sourceSnippet": "April 1877 – Rizal who was then nearly 16 years old, matriculated in the University of Santo Tomas, taking the course on Philosophy and Letters.",
+          "questionSnippet": "April 1877 – Rizal who was then nearly 16 years old, matriculated in the University of Santo Tomas, taking the course on Philosophy and Letters.",
+          "answerSnippet": "Rizal who was then nearly 16 years old, matriculated in the University of Santo Tomas, taking the course on Philosophy and Letters",
+          "answerScope": "inside",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "filename": "RIZ-1-Week-7.pptx",
+      "type": "pptx",
+      "pageCount": 19,
+      "imageOnlyCount": 1,
+      "hybridDiagramCount": 6,
+      "gluedWordCount": 0,
+      "codeLikeSlides": 0,
+      "stage1Candidates": 20,
+      "stage2Sent": 6,
+      "stage2Kept": 3,
+      "verifiedCount": 3,
+      "separatedCount": 3,
+      "stemLeakCount": 0,
+      "boilerplateCount": 0,
+      "codeFragCount": 0,
+      "questions": [
+        {
+          "page": 3,
+          "targetTerm": "Spanish",
+          "question": "Rizal’s departure for Spain was kept secret to avoid detection by which authorities and the friars?",
+          "answer": "Spanish",
+          "choices": [
+            "French",
+            "Spanish",
+            "British",
+            "American"
+          ],
+          "sourceSnippet": "Rizal’s departure for Spain was kept secret to avoid detection by the Spanish authorities and the friars. The kind Jesuits priests gave him letters of recommendation to the members of their society in Barcelona He used the name Jose Mercado, a cousin from Binan",
+          "questionSnippet": "Rizal’s departure for Spain was kept secret to avoid detection by the Spanish authorities and the friars.",
+          "answerSnippet": "Spanish",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 4,
+          "targetTerm": "Sir Thomas Stanford Raffles",
+          "question": "May 3, 1882 – Rizal departed on the Spanish ship Salvadora bound for Singapore, where he saw the famous statue of which founder?",
+          "answer": "Sir Thomas Stanford Raffles",
+          "choices": [
+            "William Shakespeare",
+            "Sir Thomas Stanford Raffles",
+            "James Cook",
+            "John Smith"
+          ],
+          "sourceSnippet": "May 3, 1882 – Rizal departed on board the Spanish streamer Salvadora bound for Singapore Donato Lecha – ship captain who befriended Rizal. May 8, 1882 – Rizal saw a beautiful island and remembered it as “Talim Island with the Susong Dalaga”May 9, 1882 – Salvadora docked at Singapore and Rizal saw the famous statue of Sir Thomas Stanford Raffles (founder of Singapore)",
+          "questionSnippet": "May 8, 1882 – Rizal saw a beautiful island and remembered it as “Talim Island with the Susong Dalaga”May 9, 1882 – Salvadora docked at Singapore and Rizal saw the famous statue of Sir Thomas Stanford Raffles (founder of Singapore)",
+          "answerSnippet": "Sir Thomas Stanford Raffles",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 8,
+          "targetTerm": "Mount Vesuvius",
+          "question": "June 11, 1882 – Rizal reached Naples and was fascinated by which landmark?",
+          "answer": "Mount Vesuvius",
+          "choices": [
+            "Pantheon",
+            "Piazza del Popolo",
+            "Mount Vesuvius",
+            "Colosseum"
+          ],
+          "sourceSnippet": "Naples and Marseilles From Port Said, the Djemnah proceeded on its way to Europe.June 11, Rizal reached Naples where Rizal was fascinated because of Mount Vesuvius, the castle of St. Telmo June 12 the steamer docked at Marseilles where Rizal disembarked and visited the famous Chateau where Dantes, hero of “The Count of Monte Cristo” was imprisoned.",
+          "questionSnippet": "Naples and Marseilles From Port Said, the Djemnah proceeded on its way to Europe.June 11, Rizal reached Naples where Rizal was fascinated because of Mount Vesuvius, the castle of St.",
+          "answerSnippet": "Mount Vesuvius",
+          "answerScope": "inside",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "filename": "RIZ-1-Week-10.pptx",
+      "type": "pptx",
+      "pageCount": 19,
+      "imageOnlyCount": 2,
+      "hybridDiagramCount": 10,
+      "gluedWordCount": 0,
+      "codeLikeSlides": 0,
+      "stage1Candidates": 20,
+      "stage2Sent": 6,
+      "stage2Kept": 5,
+      "verifiedCount": 5,
+      "separatedCount": 3,
+      "stemLeakCount": 0,
+      "boilerplateCount": 0,
+      "codeFragCount": 0,
+      "questions": [
+        {
+          "page": 5,
+          "targetTerm": "Spanish",
+          "question": "He reflected the sufferings of his countrymen under which type of despotism and their rebellion?",
+          "answer": "Spanish",
+          "choices": [
+            "Portuguese",
+            "Chinese",
+            "American",
+            "Spanish"
+          ],
+          "sourceSnippet": "He reflected the sufferings of his countrymen under Spanish feudal despotism and their rebellion. His mother has been a victim of gross injustice at the hands of a vindictive Spanish official of the guardia civil.",
+          "questionSnippet": "He reflected the sufferings of his countrymen under Spanish feudal despotism and their rebellion.",
+          "answerSnippet": "Spanish",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 6,
+          "targetTerm": "writing",
+          "question": "Rizal’s intention in ___ such is expressed in a letter to a friend.",
+          "answer": "writing",
+          "choices": [
+            "editing",
+            "publishing",
+            "writing",
+            "illustrating"
+          ],
+          "sourceSnippet": "Rizal’s intention in writing such is expressed in a letter to a friend.",
+          "questionSnippet": "Rizal’s intention in writing such is expressed in a letter to a friend.",
+          "answerSnippet": "writing",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 6,
+          "targetTerm": "endeavored",
+          "question": "Stated as: “I have ___ to answer the calumnies which for centuries had been heaped on us and our country, I have described the social condition, the life, our beliefs, our hopes, our desires, our grievances, our griefs, I have unmasked hypocrisy which, under the guise of religion, came to impoverish and to brutalize us.”",
+          "answer": "endeavored",
+          "choices": [
+            "tried",
+            "attempted",
+            "endeavored",
+            "sought"
+          ],
+          "sourceSnippet": "Stated as: “I have endeavored to answer the calumnies which for centuries had been heaped on us and our country, I have described the social condition, the life, our beliefs, our hopes, our desires, our grievances, our griefs, I have unmasked hypocrisy which, under the guise of religion, came to impoverish and to brutalize us.”",
+          "questionSnippet": "Stated as: “I have endeavored to answer the calumnies which for centuries had been heaped on us and our country, I have described the social condition, the life, our beliefs, our hopes, our desires, our grievances, our griefs, I have unmasked hypocrisy which, under the guise of religion, came to impoverish and to brutalize us.”",
+          "answerSnippet": "endeavored",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 7,
+          "targetTerm": "National",
+          "question": "It was written by our ___ hero, not just a hero but a brave martyr and inspiration for all youth.",
+          "answer": "National",
+          "choices": [
+            "political",
+            "cultural",
+            "military",
+            "National"
+          ],
+          "sourceSnippet": "Why Noli Me Tangere is important to Filipinos? It was written by our National hero, not just a hero but a brave martyr and inspiration for all youth. His novel was a catalyst to start the impending power of the Filipinos to want freedom and independence.",
+          "questionSnippet": "It was written by our National hero, not just a hero but a brave martyr and inspiration for all youth.",
+          "answerSnippet": "National",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 7,
+          "targetTerm": "Filipinos",
+          "question": "His novel was a catalyst to start the impending power of the ___ to want freedom and independence.",
+          "answer": "Filipinos",
+          "choices": [
+            "Japanese",
+            "Chinese",
+            "American",
+            "Filipinos"
+          ],
+          "sourceSnippet": "It was written by our National hero, not just a hero but a brave martyr and inspiration for all youth. His novel was a catalyst to start the impending power of the Filipinos to want freedom and independence. His work was an instrument that unified the Filipino national identity and consciousness.",
+          "questionSnippet": "His novel was a catalyst to start the impending power of the Filipinos to want freedom and independence.",
+          "answerSnippet": "Filipinos",
+          "answerScope": "inside",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "filename": "RIZ-1-Week-11.pptx",
+      "type": "pptx",
+      "pageCount": 15,
+      "imageOnlyCount": 6,
+      "hybridDiagramCount": 5,
+      "gluedWordCount": 0,
+      "codeLikeSlides": 0,
+      "stage1Candidates": 20,
+      "stage2Sent": 6,
+      "stage2Kept": 4,
+      "verifiedCount": 4,
+      "separatedCount": 2,
+      "stemLeakCount": 0,
+      "boilerplateCount": 0,
+      "codeFragCount": 0,
+      "questions": [
+        {
+          "page": 2,
+          "targetTerm": "El Filibusterismo Analyze",
+          "question": "Compare and contrast the characters, plot, and theme of Noli Me Tangere with key elements of El Filibusterismo",
+          "answer": "El Filibusterismo Analyze",
+          "choices": [
+            "The role of religious institutions in shaping Filipino identity",
+            "The historical context of the Spanish colonial period in the Philippines",
+            "El Filibusterismo Analyze",
+            "The impact of the 1896 Philippine Revolution on national consciousness"
+          ],
+          "sourceSnippet": "Compare and contrast the characters, plot, and theme of the Noli Me Tangere and El Filibusterismo Analyze important characters of the novel and what they represent. Value the role of the youth in the development and future society",
+          "questionSnippet": "Compare and contrast the characters, plot, and theme of the Noli Me Tangere and El Filibusterismo Analyze important characters of the novel and what they represent.",
+          "answerSnippet": "El Filibusterismo Analyze",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 2,
+          "targetTerm": "society",
+          "question": "Value the role of the youth in the development and future ___",
+          "answer": "society",
+          "choices": [
+            "The impact of technological advancements on cultural traditions",
+            "The role of education in fostering critical thinking skills",
+            "The influence of economic policies on social mobility",
+            "society"
+          ],
+          "sourceSnippet": "Compare and contrast the characters, plot, and theme of the Noli Me Tangere and El Filibusterismo Analyze important characters of the novel and what they represent. Value the role of the youth in the development and future society",
+          "questionSnippet": "Value the role of the youth in the development and future society",
+          "answerSnippet": "society",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 10,
+          "targetTerm": "Kabesang Tales",
+          "question": "Kabesang Tales – who is the former cabeza de barangay and Telesforo Juan de Dios?",
+          "answer": "former cabeza de barangay; Telesforo Juan de Dios",
+          "choices": [
+            "former cabeza de barangay; Telesforo Juan de Dios",
+            "A local leader who organized community defense during the Spanish era",
+            "A traditional healer known for herbal remedies in rural areas",
+            "A merchant who traded goods across the Philippine islands"
+          ],
+          "sourceSnippet": "Kabesang Tales – former cabeza de barangay; Telesforo Juan de Dios",
+          "questionSnippet": "Kabesang Tales – former cabeza de barangay; Telesforo Juan de Dios",
+          "answerSnippet": "former cabeza de barangay; Telesforo Juan de Dios",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 10,
+          "targetTerm": "Paulita Gomez",
+          "question": "Paulita Gomez – ___",
+          "answer": "Isagani’s girlfriend and Doña Victorina’s niece",
+          "choices": [
+            "A young woman who supported the revolutionary movement",
+            "Isagani’s girlfriend and Doña Victorina’s niece",
+            "A figure associated with the early Philippine independence movement",
+            "A character who symbolizes the struggle for women’s rights"
+          ],
+          "sourceSnippet": "Paulita Gomez – Isagani’s girlfriend and Doña Victorina’s niece",
+          "questionSnippet": "Paulita Gomez – Isagani’s girlfriend and Doña Victorina’s niece",
+          "answerSnippet": "Isagani’s girlfriend and Doña Victorina’s niece",
+          "answerScope": "inside",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "filename": "RIZ-1-Week-12.pptx",
+      "type": "pptx",
+      "pageCount": 12,
+      "imageOnlyCount": 5,
+      "hybridDiagramCount": 1,
+      "gluedWordCount": 0,
+      "codeLikeSlides": 0,
+      "stage1Candidates": 9,
+      "stage2Sent": 6,
+      "stage2Kept": 4,
+      "verifiedCount": 4,
+      "separatedCount": 4,
+      "stemLeakCount": 0,
+      "boilerplateCount": 0,
+      "codeFragCount": 0,
+      "questions": [
+        {
+          "page": 4,
+          "targetTerm": "Sevillian",
+          "question": "He came from a family with Basque and ___ roots.",
+          "answer": "Sevillian",
+          "choices": [
+            "Sevillian",
+            "Galician",
+            "Catalan",
+            "Basque"
+          ],
+          "sourceSnippet": "Antonio de Morga Sánchez Garay was born on November 29, 1559, in Seville, Spain. He came from a family with Basque and Sevillian roots. Morga graduated from the University of Salamanca in 1574, earning a degree in civil law, and later obtained a doctorate in canon law in 1578.",
+          "questionSnippet": "He came from a family with Basque and Sevillian roots.",
+          "answerSnippet": "Sevillian",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 4,
+          "targetTerm": "University",
+          "question": "Morga graduated from the ___ of Salamanca in 1574, earning a degree in civil law, and later obtained a doctorate in canon law in 1578.",
+          "answer": "University",
+          "choices": [
+            "Institute",
+            "University",
+            "College"
+          ],
+          "sourceSnippet": "He came from a family with Basque and Sevillian roots. Morga graduated from the University of Salamanca in 1574, earning a degree in civil law, and later obtained a doctorate in canon law in 1578. He began his career in government service in 1580, holding various judicial positions in Spain before moving to the colonies",
+          "questionSnippet": "Morga graduated from the University of Salamanca in 1574, earning a degree in civil law, and later obtained a doctorate in canon law in 1578.",
+          "answerSnippet": "University",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 4,
+          "targetTerm": "Spain",
+          "question": "He began his career in government service in 1580, holding various judicial positions in ___ before moving to the colonies.",
+          "answer": "Spain",
+          "choices": [
+            "Portugal",
+            "Spain",
+            "Italy"
+          ],
+          "sourceSnippet": "Morga graduated from the University of Salamanca in 1574, earning a degree in civil law, and later obtained a doctorate in canon law in 1578. He began his career in government service in 1580, holding various judicial positions in Spain before moving to the colonies",
+          "questionSnippet": "He began his career in government service in 1580, holding various judicial positions in Spain before moving to the colonies",
+          "answerSnippet": "Spain",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 5,
+          "targetTerm": "Philippines",
+          "question": "He served as a high-ranking colonial official in the ___ from 1594 to 1604, where he played a crucial role in restoring the Audiencia (a high court) and took command of Spanish naval forces during conflicts with Dutch corsairs.",
+          "answer": "Philippines",
+          "choices": [
+            "Philippines",
+            "Spain",
+            "Mexico"
+          ],
+          "sourceSnippet": "Morga's career spanned several key territories of the Spanish Empire, including the Philippines, New Spain (Mexico), and Peru. He served as a high-ranking colonial official in the Philippines from 1594 to 1604, where he played a crucial role in restoring the Audiencia (a high court) and took command of Spanish naval forces during conflicts with Dutch corsairs.",
+          "questionSnippet": "He served as a high-ranking colonial official in the Philippines from 1594 to 1604, where he played a crucial role in restoring the Audiencia (a high court) and took command of Spanish naval forces during conflicts with Dutch corsairs.",
+          "answerSnippet": "Philippines",
+          "answerScope": "inside",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "filename": "RIZ-1-Week-13.pptx",
+      "type": "pptx",
+      "pageCount": 14,
+      "imageOnlyCount": 2,
+      "hybridDiagramCount": 8,
+      "gluedWordCount": 0,
+      "codeLikeSlides": 0,
+      "stage1Candidates": 13,
+      "stage2Sent": 6,
+      "stage2Kept": 5,
+      "verifiedCount": 5,
+      "separatedCount": 3,
+      "stemLeakCount": 0,
+      "boilerplateCount": 0,
+      "codeFragCount": 0,
+      "questions": [
+        {
+          "page": 2,
+          "targetTerm": "French Revolution",
+          "question": "Rizal felt that it was time to remind Spain that the circumstances that ushered in the ___ could have a telling effect for her in the Philippines.",
+          "answer": "French Revolution",
+          "choices": [
+            "Industrial Revolution",
+            "American Civil War",
+            "French Revolution",
+            "American Revolution"
+          ],
+          "sourceSnippet": "“The Philippines a century Hence” is an essay written by our National Hero Dr. Jose Rizal to forecast the future of the country within a hundred years. Rizal felt that it was time to remind Spain that the circumstances that ushered in the French Revolution could have a telling effect for her in the Philippines.",
+          "questionSnippet": "Rizal felt that it was time to remind Spain that the circumstances that ushered in the French Revolution could have a telling effect for her in the Philippines.",
+          "answerSnippet": "French Revolution",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 3,
+          "targetTerm": "Philippines",
+          "question": "This essay presents a radical prophesy of Rizal of how the ___ would be on the century.",
+          "answer": "Philippines",
+          "choices": [
+            "China",
+            "Japan",
+            "Spain",
+            "Philippines"
+          ],
+          "sourceSnippet": "This essay presents a radical prophesy of Rizal of how the Philippines would be on the century. Rizal presented a clear idea of how out Motherland will end up centuries later proposing that our country will end up in either three ways:",
+          "questionSnippet": "This essay presents a radical prophesy of Rizal of how the Philippines would be on the century.",
+          "answerSnippet": "Philippines",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 5,
+          "targetTerm": "La Solidaridad",
+          "question": "As “Filipinas dentro de Cien Años”, this article was originally published serially in the Filipino fortnightly review “___”, of Madrid, running through the issues from September 1889, to January 1890.",
+          "answer": "La Solidaridad",
+          "choices": [
+            "El País",
+            "El Tiempo",
+            "La Solidaridad",
+            "El Mundo"
+          ],
+          "sourceSnippet": "As “Filipinas dentro de Cien Años”, this article was originally published serially in the Filipino fortnightly review “La Solidaridad”, of Madrid, running through the issues from September 1889, to January 1890.",
+          "questionSnippet": "As “Filipinas dentro de Cien Años”, this article was originally published serially in the Filipino fortnightly review “La Solidaridad”, of Madrid, running through the issues from September 1889, to January 1890.",
+          "answerSnippet": "La Solidaridad",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 6,
+          "targetTerm": "Indigenous Culture",
+          "question": "Deterioration and Disappearance of ___ of the Filipinos",
+          "answer": "Indigenous Culture",
+          "choices": [
+            "Native Filipino beliefs",
+            "Pre-colonial Filipino practices",
+            "Traditional Filipino customs",
+            "Indigenous Culture"
+          ],
+          "sourceSnippet": "Deterioration and Disappearance of Indigenous Culture of the Filipinos",
+          "questionSnippet": "Deterioration and Disappearance of Indigenous Culture of the Filipinos",
+          "answerSnippet": "Indigenous Culture",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 10,
+          "targetTerm": "people",
+          "question": "Keeping the ___ impoverished also came to no avail.",
+          "answer": "people",
+          "choices": [
+            "people",
+            "Economic conditions",
+            "Social classes",
+            "Political systems"
+          ],
+          "sourceSnippet": "Keeping the people impoverished also came to no avail. Living a life of eternal destitution had allowed the Filipinos to act on the desire for a change in their way of life.",
+          "questionSnippet": "Keeping the people impoverished also came to no avail.",
+          "answerSnippet": "people",
+          "answerScope": "inside",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "filename": "RIZ-1-Week-14.pptx",
+      "type": "pptx",
+      "pageCount": 13,
+      "imageOnlyCount": 5,
+      "hybridDiagramCount": 2,
+      "gluedWordCount": 0,
+      "codeLikeSlides": 0,
+      "stage1Candidates": 18,
+      "stage2Sent": 6,
+      "stage2Kept": 3,
+      "verifiedCount": 3,
+      "separatedCount": 1,
+      "stemLeakCount": 0,
+      "boilerplateCount": 0,
+      "codeFragCount": 0,
+      "questions": [
+        {
+          "page": 5,
+          "targetTerm": "Filipino",
+          "question": "Why did Rizal write the 'Letter to the Women of Malolos' in 1889?",
+          "answer": "Filipino",
+          "choices": [
+            "To encourage Spanish-speaking women to pursue education and uphold their dignity",
+            "To promote the use of Tagalog as the national language of the Philippines",
+            "Filipino"
+          ],
+          "sourceSnippet": "Why Rizal wrote the “Letter to the Women of Malolos” This 1889 essay is to encouraged Filipino women to pursue education and uphold their dignity and patriotism He commended the women of Malolos for their bravery in defying Spanish authorities to open a night school for learning Spanish.",
+          "questionSnippet": "Why Rizal wrote the “Letter to the Women of Malolos” This 1889 essay is to encouraged Filipino women to pursue education and uphold their dignity and patriotism He commended the women of Malolos for their bravery in defying Spanish authorities to open a night school for learning Spanish.",
+          "answerSnippet": "Filipino",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 7,
+          "targetTerm": "Malolos",
+          "question": "In 1888, a group of twenty young women from which city petitioned the Governor General?",
+          "answer": "Malolos",
+          "choices": [
+            "Malolos",
+            "Laguna",
+            "Cavite",
+            "Pampanga"
+          ],
+          "sourceSnippet": "This famous letter was written by Rizal in Tagalog while he was residing in London as requested by M.H.Del Pilar Dec. 12, 1888 – A group of twenty young women of Malolos petitioned Gov.Gen. Weyler for permission to open a night school so to study Spanish under Teodoro Sandiko.",
+          "questionSnippet": "12, 1888 – A group of twenty young women of Malolos petitioned Gov.Gen.",
+          "answerSnippet": "Malolos",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 8,
+          "targetTerm": "Guadalupe Reyes",
+          "question": "Who was the teacher the twenty young women were required to have for their night school project?",
+          "answer": "Guadalupe Reyes",
+          "choices": [
+            "Maria Clara",
+            "Teodoro Sandiko",
+            "Guadalupe Reyes"
+          ],
+          "sourceSnippet": "The twenty young women finally succeeded in obtaining government approval to their project on condition that Señorita Guadalupe Reyes should be their teacher.",
+          "questionSnippet": "The twenty young women finally succeeded in obtaining government approval to their project on condition that Señorita Guadalupe Reyes should be their teacher.",
+          "answerSnippet": "Guadalupe Reyes",
+          "answerScope": "inside",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "filename": "RIZ-1-Week-15.pptx",
+      "type": "pptx",
+      "pageCount": 15,
+      "imageOnlyCount": 5,
+      "hybridDiagramCount": 2,
+      "gluedWordCount": 0,
+      "codeLikeSlides": 0,
+      "stage1Candidates": 20,
+      "stage2Sent": 6,
+      "stage2Kept": 6,
+      "verifiedCount": 6,
+      "separatedCount": 4,
+      "stemLeakCount": 0,
+      "boilerplateCount": 0,
+      "codeFragCount": 0,
+      "questions": [
+        {
+          "page": 1,
+          "targetTerm": "Filipinos Rizal",
+          "question": "Week 15: On the Indolence of the Filipinos and Makamisa",
+          "answer": "Filipinos Rizal",
+          "choices": [
+            "Week 15: On the Indolence of the Spanish and Makamisa",
+            "Week 15: On the Indolence of the Chinese and Makamisa",
+            "Filipinos Rizal",
+            "Week 15: On the Indolence of the Americans and Makamisa"
+          ],
+          "sourceSnippet": "Week 15On the Indolence of the Filipinos Rizal and Makamisa 1",
+          "questionSnippet": "Week 15On the Indolence of the Filipinos Rizal and Makamisa 1",
+          "answerSnippet": "Filipinos Rizal",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 3,
+          "targetTerm": "Greatly",
+          "question": "Which term is misused in the sense of little love for work and lack of energy?",
+          "answer": "Greatly",
+          "choices": [
+            "Laziness",
+            "Greatly",
+            "Indolence",
+            "Apathy"
+          ],
+          "sourceSnippet": "- Greatly misused in the sense of little love for work and lack of energy 3",
+          "questionSnippet": "- Greatly misused in the sense of little love for work and lack of energy 3",
+          "answerSnippet": "Greatly",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 5,
+          "targetTerm": "Philippines",
+          "question": "In which country are the shortcomings of one, the misdeeds of another, attributed to indolence?",
+          "answer": "Philippines",
+          "choices": [
+            "Japan",
+            "Brazil",
+            "Philippines",
+            "United States"
+          ],
+          "sourceSnippet": "In the Philippines one’s and another’ faults, the shortcomings of one, the misdeeds of another, are attributed to indolence. In the Middle Ages, he who sought the explanation of phenomena outside of infernal influences was persecuted, so in the Philippines worse happens to him who seeks the origin of the trouble outside of accepted beliefs.",
+          "questionSnippet": "In the Philippines one’s and another’ faults, the shortcomings of one, the misdeeds of another, are attributed to indolence.",
+          "answerSnippet": "Philippines",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 5,
+          "targetTerm": "Middle Ages",
+          "question": "In which historical period was the author persecuted for seeking explanations outside of infernal influences?",
+          "answer": "Middle Ages",
+          "choices": [
+            "Middle Ages",
+            "Colonial Era",
+            "Modern Era",
+            "Renaissance"
+          ],
+          "sourceSnippet": "In the Philippines one’s and another’ faults, the shortcomings of one, the misdeeds of another, are attributed to indolence. In the Middle Ages, he who sought the explanation of phenomena outside of infernal influences was persecuted, so in the Philippines worse happens to him who seeks the origin of the trouble outside of accepted beliefs.",
+          "questionSnippet": "In the Middle Ages, he who sought the explanation of phenomena outside of infernal influences was persecuted, so in the Philippines worse happens to him who seeks the origin of the trouble outside of accepted beliefs.",
+          "answerSnippet": "Middle Ages",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 7,
+          "targetTerm": "Ambeth Ocampo",
+          "question": "Who discovered the original manuscript of Makamisa in 1987?",
+          "answer": "Ambeth Ocampo",
+          "choices": [
+            "Ambeth Ocampo",
+            "Dr. Jose Rizal",
+            "Dr. Pedro Paterno"
+          ],
+          "sourceSnippet": "Makamisa (English: After Mass) is an unfinished novel by Filipino patriot and writer José Rizal. The original manuscript was found by historian Ambeth Ocampo in 1987 while going through a 245-page collection of papers. This draft is written in pure, vernacular Lagueño Tagalog and has no written direct signature or date of inscription.",
+          "questionSnippet": "The original manuscript was found by historian Ambeth Ocampo in 1987 while going through a 245-page collection of papers.",
+          "answerSnippet": "Ambeth Ocampo",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 7,
+          "targetTerm": "Tagalog",
+          "question": "What language is the original manuscript of Makamisa written in?",
+          "answer": "Tagalog",
+          "choices": [
+            "English",
+            "Spanish",
+            "Cebuano",
+            "Tagalog"
+          ],
+          "sourceSnippet": "The original manuscript was found by historian Ambeth Ocampo in 1987 while going through a 245-page collection of papers. This draft is written in pure, vernacular Lagueño Tagalog and has no written direct signature or date of inscription.",
+          "questionSnippet": "This draft is written in pure, vernacular Lagueño Tagalog and has no written direct signature or date of inscription.",
+          "answerSnippet": "Tagalog",
+          "answerScope": "inside",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "filename": "RIZ-1-Week-16.pptx",
+      "type": "pptx",
+      "pageCount": 16,
+      "imageOnlyCount": 2,
+      "hybridDiagramCount": 0,
+      "gluedWordCount": 0,
+      "codeLikeSlides": 0,
+      "stage1Candidates": 20,
+      "stage2Sent": 6,
+      "stage2Kept": 5,
+      "verifiedCount": 5,
+      "separatedCount": 4,
+      "stemLeakCount": 0,
+      "boilerplateCount": 0,
+      "codeFragCount": 0,
+      "questions": [
+        {
+          "page": 1,
+          "targetTerm": "Philippine Nationalism BAYANI AT KABAYANIHAN",
+          "question": "Week 16: Jose Rizal and Philippine Nationalism",
+          "answer": "Philippine Nationalism BAYANI AT KABAYANIHAN",
+          "choices": [
+            "Nationalist Movements",
+            "Philippine Nationalism BAYANI AT KABAYANIHAN",
+            "Bayani and Kabayanihan",
+            "Philippine History"
+          ],
+          "sourceSnippet": "Week 16Jose Rizal and Philippine Nationalism BAYANI AT KABAYANIHAN",
+          "questionSnippet": "Week 16Jose Rizal and Philippine Nationalism BAYANI AT KABAYANIHAN",
+          "answerSnippet": "Philippine Nationalism BAYANI AT KABAYANIHAN",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 2,
+          "targetTerm": "Philippine",
+          "question": "Assess the concepts of bayani and kabayanihan in the context of ___ society",
+          "answer": "Philippine",
+          "choices": [
+            "How do the concepts of bayani and kabayanihan apply in American society?",
+            "How do the concepts of bayani and kabayanihan apply in Chinese society?",
+            "How do the concepts of bayani and kabayanihan apply in Japanese society?",
+            "Philippine"
+          ],
+          "sourceSnippet": "How can we be a bayani like Dr. Jose Rizal in the context of our times? Assess the concepts of bayani and kabayanihan in the context of Philippine society",
+          "questionSnippet": "Assess the concepts of bayani and kabayanihan in the context of Philippine society",
+          "answerSnippet": "Philippine",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 6,
+          "targetTerm": "bayani",
+          "question": "What does this term refer to in the context of heroic acts?",
+          "answer": "bayani",
+          "choices": [
+            "Philippine Nationalism",
+            "bayani"
+          ],
+          "sourceSnippet": "Means heroism or bravery. This may refer to heroic act and is closely related to bayani. It often emphasizes selfless acts for the community and has evolved to include modern forms of service like overseas workers or acts of communal support.",
+          "questionSnippet": "This may refer to heroic act and is closely related to bayani.",
+          "answerSnippet": "bayani",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 6,
+          "targetTerm": "bravery",
+          "question": "Means heroism or ___.",
+          "answer": "bravery",
+          "choices": [
+            "bravery",
+            "Courage",
+            "Strength",
+            "Heroism"
+          ],
+          "sourceSnippet": "Means heroism or bravery. This may refer to heroic act and is closely related to bayani.",
+          "questionSnippet": "Means heroism or bravery.",
+          "answerSnippet": "bravery",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 6,
+          "targetTerm": "modern",
+          "question": "It often emphasizes selfless acts for the community and has evolved to include ___ forms of service like overseas workers or acts of communal support.",
+          "answer": "modern",
+          "choices": [
+            "modern",
+            "How has the concept of kabayanihan evolved to include historical forms of service?",
+            "How has the concept of kabayanihan evolved to include community-based forms of service?",
+            "How has the concept of kabayanihan evolved to include traditional forms of service?"
+          ],
+          "sourceSnippet": "This may refer to heroic act and is closely related to bayani. It often emphasizes selfless acts for the community and has evolved to include modern forms of service like overseas workers or acts of communal support.",
+          "questionSnippet": "It often emphasizes selfless acts for the community and has evolved to include modern forms of service like overseas workers or acts of communal support.",
+          "answerSnippet": "modern",
+          "answerScope": "inside",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "filename": "RIZ-1-Week-17.pptx",
+      "type": "pptx",
+      "pageCount": 10,
+      "imageOnlyCount": 5,
+      "hybridDiagramCount": 1,
+      "gluedWordCount": 0,
+      "codeLikeSlides": 0,
+      "stage1Candidates": 11,
+      "stage2Sent": 6,
+      "stage2Kept": 3,
+      "verifiedCount": 3,
+      "separatedCount": 0,
+      "stemLeakCount": 0,
+      "boilerplateCount": 0,
+      "codeFragCount": 0,
+      "questions": [
+        {
+          "page": 2,
+          "targetTerm": "Rizalistas",
+          "question": "Rizal as the reincarnation of Jesus and the ___",
+          "answer": "Rizalistas",
+          "choices": [
+            "Philippine nationalists",
+            "Reformist intellectuals",
+            "Nationalist movement",
+            "Rizalistas"
+          ],
+          "sourceSnippet": "Rizal as the reincarnation of Jesus and the Rizalistas",
+          "questionSnippet": "Rizal as the reincarnation of Jesus and the Rizalistas",
+          "answerSnippet": "Rizalistas",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 5,
+          "targetTerm": "Catholic Church",
+          "question": "A controversy over whether Jose Rizal renounced his anti-clerical writings and rejoined the ___ before his execution o December 30, 1896",
+          "answer": "Catholic Church",
+          "choices": [
+            "Catholic Church",
+            "Protestant denominations",
+            "The Spanish monarchy",
+            "The Philippine revolutionary government"
+          ],
+          "sourceSnippet": "A controversy over whether Jose Rizal renounced his anti-clerical writings and rejoined the Catholic Church before his execution o December 30, 1896",
+          "questionSnippet": "A controversy over whether Jose Rizal renounced his anti-clerical writings and rejoined the Catholic Church before his execution o December 30, 1896",
+          "answerSnippet": "Catholic Church",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 7,
+          "targetTerm": "Spanish",
+          "question": "Contradiction with Rizal’s character: Many scholars believe a retraction goes against Rizal’s lifelong convictions and his work challenging the abuses of the ___ colonial government, making it unlikely that he would have recanted",
+          "answer": "Spanish",
+          "choices": [
+            "Spanish",
+            "British",
+            "Chinese",
+            "American"
+          ],
+          "sourceSnippet": "Contradiction with Rizal’s character: Many scholars believe a retraction goes against Rizal’s lifelong convictions and his work challenging the abuses of the Spanish colonial government, making it unlikely that he would have recanted",
+          "questionSnippet": "Contradiction with Rizal’s character: Many scholars believe a retraction goes against Rizal’s lifelong convictions and his work challenging the abuses of the Spanish colonial government, making it unlikely that he would have recanted",
+          "answerSnippet": "Spanish",
+          "answerScope": "inside",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "filename": "Entity-Framework-Core-Database-First-Approach.pptx",
+      "type": "pptx",
+      "pageCount": 12,
+      "imageOnlyCount": 4,
+      "hybridDiagramCount": 1,
+      "gluedWordCount": 0,
+      "codeLikeSlides": 0,
+      "stage1Candidates": 4,
+      "stage2Sent": 4,
+      "stage2Kept": 4,
+      "verifiedCount": 4,
+      "separatedCount": 1,
+      "stemLeakCount": 0,
+      "boilerplateCount": 0,
+      "codeFragCount": 0,
+      "questions": [
+        {
+          "page": 3,
+          "targetTerm": "ORM",
+          "question": "What does ORM stand for?",
+          "answer": "Object Relational Mapper",
+          "choices": [
+            "Object Relational Mapping",
+            "Object Relational Mapper",
+            "Object Relational Database",
+            "Object Relational Model"
+          ],
+          "sourceSnippet": "EF Core = ORM (Object Relational Mapper)",
+          "questionSnippet": "EF Core = ORM (Object Relational Mapper)",
+          "answerSnippet": "Object Relational Mapper",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 4,
+          "targetTerm": "EF Core",
+          "question": "What is EF Core?",
+          "answer": "framework that lets C# apps talk to relational databases without manually writing SQL",
+          "choices": [
+            "A tool for generating SQL queries",
+            "A database management system",
+            "framework that lets C# apps talk to relational databases without manually writing SQL"
+          ],
+          "sourceSnippet": "EF Core is a framework that lets C# apps talk to relational databases without manually writing SQL.",
+          "questionSnippet": "EF Core is a framework that lets C# apps talk to relational databases without manually writing SQL.",
+          "answerSnippet": "framework that lets C# apps talk to relational databases without manually writing SQL",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 7,
+          "targetTerm": "Database-First",
+          "question": "In which approach do we scaffold models from an existing database?",
+          "answer": "Database-First",
+          "choices": [
+            "Database-First",
+            "Code-First",
+            "Entity Framework"
+          ],
+          "sourceSnippet": "In Database-First, we scaffold models from an existing database.",
+          "questionSnippet": "In Database-First, we scaffold models from an existing database.",
+          "answerSnippet": "Database-First",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 9,
+          "targetTerm": "EF Core",
+          "question": "Which mechanism generates models and Db Context?",
+          "answer": "EF Core",
+          "choices": [
+            "The application code",
+            "EF Core",
+            "The database schema"
+          ],
+          "sourceSnippet": "This command generates models and Db Context. Scaffold-Db Context \"Server=.; Database=School DB; Trusted_Connection=True;\" Microsoft.Entity Framework Core.Sql Server -Output Dir Models",
+          "questionSnippet": "This command generates models and Db Context.",
+          "answerSnippet": "EF Core",
+          "answerScope": "outside",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "filename": "AI-Engineering-Fundamentals-AI-Assisted-Final-Exam.pptx",
+      "type": "pptx",
+      "pageCount": 25,
+      "imageOnlyCount": 0,
+      "hybridDiagramCount": 23,
+      "gluedWordCount": 0,
+      "codeLikeSlides": 0,
+      "stage1Candidates": 20,
+      "stage2Sent": 6,
+      "stage2Kept": 4,
+      "verifiedCount": 2,
+      "separatedCount": 3,
+      "stemLeakCount": 0,
+      "boilerplateCount": 0,
+      "codeFragCount": 0,
+      "questions": [
+        {
+          "page": 1,
+          "targetTerm": "APIs",
+          "question": "A practical, no-cost lesson for students who have built ASP.NET ___",
+          "answer": "APIs",
+          "choices": [
+            "APIs",
+            "Mobile applications",
+            "Web applications",
+            "Cloud services"
+          ],
+          "sourceSnippet": "A practical, no-cost lesson for students who have built ASP.NET APIs",
+          "questionSnippet": "A practical, no-cost lesson for students who have built ASP.NET APIs",
+          "answerSnippet": "APIs",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 2,
+          "targetTerm": "How can retrieved documents",
+          "question": "___ improve an answer?",
+          "answer": "How can retrieved documents",
+          "choices": [
+            "By providing additional context",
+            "How can retrieved documents",
+            "By making the documents more relevant",
+            "By reducing the number of documents"
+          ],
+          "sourceSnippet": "How do we give Chat GPT a useful task? How can retrieved documents improve an answer?",
+          "questionSnippet": "How can retrieved documents improve an answer?",
+          "answerSnippet": "How can retrieved documents",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 3,
+          "targetTerm": "context",
+          "question": "I use the messages and ___ available to generate a response.",
+          "answer": "context",
+          "choices": [
+            "User inputs",
+            "context",
+            "System prompts",
+            "Previous interactions"
+          ],
+          "sourceSnippet": "03 Explain an ASP.NET concept in plain English. I use the messages and context available to generate a response. The answer can sound fluent even when a fact is missing or wrong.",
+          "questionSnippet": "I use the messages and context available to generate a response.",
+          "answerSnippet": "context",
+          "answerScope": "inside",
+          "verified": false
+        },
+        {
+          "page": 4,
+          "targetTerm": "model",
+          "question": "The material the ___ can consider for this answer.",
+          "answer": "model",
+          "choices": [
+            "Training data",
+            "User feedback",
+            "Retrieved documents",
+            "model"
+          ],
+          "sourceSnippet": "04 Pieces of text that Chat GPT reads and writes. The material the model can consider for this answer.",
+          "questionSnippet": "The material the model can consider for this answer.",
+          "answerSnippet": "model",
+          "answerScope": "inside",
+          "verified": false
+        }
+      ]
+    },
+    {
+      "filename": "AppDevMidterms2026.pptx",
+      "type": "pptx",
+      "pageCount": 10,
+      "imageOnlyCount": 0,
+      "hybridDiagramCount": 0,
+      "gluedWordCount": 0,
+      "codeLikeSlides": 0,
+      "stage1Candidates": 20,
+      "stage2Sent": 6,
+      "stage2Kept": 5,
+      "verifiedCount": 3,
+      "separatedCount": 4,
+      "stemLeakCount": 0,
+      "boilerplateCount": 0,
+      "codeFragCount": 0,
+      "questions": [
+        {
+          "page": 1,
+          "targetTerm": "Group-based",
+          "question": "Which of the following is associated with Group-based?",
+          "answer": "Database First",
+          "choices": [
+            "Data Transfer Object",
+            "EF Core",
+            "Entity Framework Core",
+            "Database First"
+          ],
+          "sourceSnippet": "Group-based\n- Database First\n- EF Core\n- DTO\n- Auto Mapper\n- Data Binding",
+          "questionSnippet": "Group-based",
+          "answerSnippet": "Database First",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 1,
+          "targetTerm": "class",
+          "question": "No duplicate system concepts within the ___?",
+          "answer": "class",
+          "choices": [
+            "application",
+            "database",
+            "class"
+          ],
+          "sourceSnippet": "- Database First - EF Core - DTO - Auto Mapper - Data Binding Every team must propose a UNIQUE system. No duplicate system concepts within the class.",
+          "questionSnippet": "No duplicate system concepts within the class.",
+          "answerSnippet": "class",
+          "answerScope": "inside",
+          "verified": false
+        },
+        {
+          "page": 2,
+          "targetTerm": "Goal",
+          "question": "Goal: ___.",
+          "answer": "demonstrate that you can translate a real-world process into a structured database and maintainable API",
+          "choices": [
+            "demonstrate that you can translate a real-world process into a structured database and maintainable API",
+            "to create a functional web application",
+            "to design a database schema"
+          ],
+          "sourceSnippet": "Goal: demonstrate that you can translate a real-world process into a structured database and maintainable API.",
+          "questionSnippet": "Goal: demonstrate that you can translate a real-world process into a structured database and maintainable API.",
+          "answerSnippet": "demonstrate that you can translate a real-world process into a structured database and maintainable API",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 2,
+          "targetTerm": "group",
+          "question": "All students must belong to a ___",
+          "answer": "group",
+          "choices": [
+            "team",
+            "organization",
+            "department",
+            "group"
+          ],
+          "sourceSnippet": "Design and implement a working backend API that represents a real-world system. All students must belong to a group. Individual projects are not accepted.",
+          "questionSnippet": "All students must belong to a group.",
+          "answerSnippet": "group",
+          "answerScope": "inside",
+          "verified": false
+        },
+        {
+          "page": 2,
+          "targetTerm": "Individual",
+          "question": "___ projects are not accepted",
+          "answer": "Individual",
+          "choices": [
+            "Group",
+            "Individual",
+            "Collaborative"
+          ],
+          "sourceSnippet": "All students must belong to a group. Individual projects are not accepted. Each group is responsible for planning, coding, testing, documenting, and presenting its own system.",
+          "questionSnippet": "Individual projects are not accepted.",
+          "answerSnippet": "Individual",
+          "answerScope": "inside",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "filename": "AppDevHanzRoca.pdf",
+      "type": "pdf",
+      "pageCount": 11,
+      "imageOnlyCount": 0,
+      "hybridDiagramCount": 0,
+      "gluedWordCount": 0,
+      "codeLikeSlides": 0,
+      "stage1Candidates": 20,
+      "stage2Sent": 6,
+      "stage2Kept": 3,
+      "verifiedCount": 3,
+      "separatedCount": 1,
+      "stemLeakCount": 0,
+      "boilerplateCount": 0,
+      "codeFragCount": 0,
+      "questions": [
+        {
+          "page": 1,
+          "targetTerm": "Application Development and Emerging Technologies",
+          "question": "Application Development and Emerging Technologies - What is the course structure?",
+          "answer": "18-Week Course Syllabus",
+          "choices": [
+            "A 10-week intensive programming course",
+            "A detailed guide to building mobile applications",
+            "18-Week Course Syllabus"
+          ],
+          "sourceSnippet": "Application Development and Emerging Technologies - 18-Week Course Syllabus",
+          "questionSnippet": "Application Development and Emerging Technologies - 18-Week Course Syllabus",
+          "answerSnippet": "18-Week Course Syllabus",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 2,
+          "targetTerm": "Course Learning Outcomes",
+          "question": "Which of the following is associated with Course Learning Outcomes?",
+          "answer": "Explain REST, HTTP, JSON, and client-server architecture",
+          "choices": [
+            "Explain REST, HTTP, JSON, and client-server architecture",
+            "Develop RESTful APIs using ASP.NET Core Web API.",
+            "Implement secure authentication with JWT tokens",
+            "Build a responsive web application using HTML and CSS"
+          ],
+          "sourceSnippet": "Course Learning Outcomes\n1. Explain REST, HTTP, JSON, and client-server architecture.\n2. Develop RESTful APIs using ASP.NET Core Web API.\n3. Use SQL Server and Entity Framework Core with a Database-First approach.\n4. Generate models and Db Context classes using EF Core scaffolding.\n5. Implement asynchronous CRUD operations, DTOs, validation, dependency injection, and services.\n6. Document and test APIs using Swagger/Open API and Postman.\n7. Implement JWT authentication and role-based authorization.\n8. Integrate an ASP.NET Core API with a frontend application.\n9. Consume protected API endpoints from the frontend.\n10. Explain basic AI, generative AI, LLM, prompt, token, context, and hallucination concepts.\n11. Integrate a basic LLM API through an ASP.NET Core AI service.\n12. Apply basic prompt-engineering techniques.\n13. Handle simple structured AI responses in JSON.\n14. Build a basic conversational AIor chatbot feature.\n15. Explain responsible AI, privacy, security, bias, and validation concerns.\n16. Explain the basic purpose of embeddings, semantic search, and RAG.\n17. Develop a simple full-stack application with at least one practical AI feature.",
+          "questionSnippet": "Course Learning Outcomes",
+          "answerSnippet": "Explain REST, HTTP, JSON, and client-server architecture",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 4,
+          "targetTerm": "Week 1",
+          "question": "Week 1 - What is the focus of .NET Core?",
+          "answer": "Introduction to Web APIs and ASP",
+          "choices": [
+            "Building mobile applications with React Native",
+            "Developing cross-platform desktop applications",
+            "Creating RESTful web services using ASP.NET Core",
+            "Introduction to Web APIs and ASP"
+          ],
+          "sourceSnippet": "Week 1 - Introduction to Web APIs and ASP.NET Core",
+          "questionSnippet": "Week 1 - Introduction to Web APIs and ASP.NET Core",
+          "answerSnippet": "Introduction to Web APIs and ASP",
+          "answerScope": "inside",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "filename": "edp1.pdf",
+      "type": "pdf",
+      "pageCount": 64,
+      "imageOnlyCount": 47,
+      "hybridDiagramCount": 0,
+      "gluedWordCount": 1,
+      "codeLikeSlides": 4,
+      "stage1Candidates": 20,
+      "stage2Sent": 6,
+      "stage2Kept": 3,
+      "verifiedCount": 1,
+      "separatedCount": 2,
+      "stemLeakCount": 0,
+      "boilerplateCount": 0,
+      "codeFragCount": 0,
+      "questions": [
+        {
+          "page": 2,
+          "targetTerm": "animate",
+          "question": "- This web technology make it possible to ___ another.",
+          "answer": "animate",
+          "choices": [
+            "HTML",
+            "JavaScript",
+            "animate",
+            "CSS"
+          ],
+          "sourceSnippet": "- This web technology make it possible to animate another. - Animations consist of two components, a style keyframes that indicate the start and end states of waypoints.",
+          "questionSnippet": "- This web technology make it possible to animate another.",
+          "answerSnippet": "animate",
+          "answerScope": "inside",
+          "verified": false
+        },
+        {
+          "page": 2,
+          "targetTerm": "Animations",
+          "question": "- ___ consist of two components, a style keyframes that indicate the start and end states of waypoints.",
+          "answer": "Animations",
+          "choices": [
+            "Animations",
+            "Transitions",
+            "Keyframes"
+          ],
+          "sourceSnippet": "- This web technology make it possible to animate another. - Animations consist of two components, a style keyframes that indicate the start and end states of waypoints.",
+          "questionSnippet": "- Animations consist of two components, a style keyframes that indicate the start and end states of waypoints.",
+          "answerSnippet": "Animations",
+          "answerScope": "inside",
+          "verified": false
+        },
+        {
+          "page": 3,
+          "targetTerm": "Java Script",
+          "question": "They’re easy to use for simple animations; you can create them without even having to know what?",
+          "answer": "Java Script",
+          "choices": [
+            "HTML",
+            "JavaScript",
+            "Java Script",
+            "CSS"
+          ],
+          "sourceSnippet": "They’re easy to use for simple animations; you can create them without even having to know Java Script.",
+          "questionSnippet": "They’re easy to use for simple animations; you can create them without even having to know Java Script.",
+          "answerSnippet": "Java Script",
+          "answerScope": "inside",
+          "verified": true
+        }
+      ]
+    },
+    {
+      "filename": "edp.pdf",
+      "type": "pdf",
+      "pageCount": 29,
+      "imageOnlyCount": 18,
+      "hybridDiagramCount": 0,
+      "gluedWordCount": 0,
+      "codeLikeSlides": 0,
+      "stage1Candidates": 20,
+      "stage2Sent": 6,
+      "stage2Kept": 5,
+      "verifiedCount": 4,
+      "separatedCount": 4,
+      "stemLeakCount": 0,
+      "boilerplateCount": 0,
+      "codeFragCount": 0,
+      "questions": [
+        {
+          "page": 7,
+          "targetTerm": "Open",
+          "question": "- ___ the files / activity in browser",
+          "answer": "Open",
+          "choices": [
+            "Download",
+            "View",
+            "Open",
+            "Upload"
+          ],
+          "sourceSnippet": "- Open the files / activity in browser",
+          "questionSnippet": "- Open the files / activity in browser",
+          "answerSnippet": "Open",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 8,
+          "targetTerm": "Save",
+          "question": "This is my first PHP script.”; ?> - ___ as strings.php",
+          "answer": "Save",
+          "choices": [
+            "Compile",
+            "Execute",
+            "Save",
+            "Run"
+          ],
+          "sourceSnippet": "echo “Hello World. This is my first PHP script.”; ?> - Save as strings.php",
+          "questionSnippet": "This is my first PHP script.”; ?> - Save as strings.php",
+          "answerSnippet": "Save",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 14,
+          "targetTerm": "<?php",
+          "question": "Which of the following is associated with <?php?",
+          "answer": "$age = 19; echo “My name is John Smith and I am ” . $age",
+          "choices": [
+            "Start a PHP session",
+            "Output HTML content",
+            "Define a variable",
+            "$age = 19; echo “My name is John Smith and I am ” . $age"
+          ],
+          "sourceSnippet": "<?php\n$age = 19;\necho “My name is John Smith and I am ” . $age .\n“ years old.”;",
+          "questionSnippet": "<?php",
+          "answerSnippet": "$age = 19; echo “My name is John Smith and I am ” . $age",
+          "answerScope": "inside",
+          "verified": true
+        },
+        {
+          "page": 14,
+          "targetTerm": "John Smith",
+          "question": "What name should be filled in the blank to display 'My name is ___ and I am '?",
+          "answer": "John Smith",
+          "choices": [
+            "Bob Williams",
+            "John Smith",
+            "Jane Doe",
+            "Alice Johnson"
+          ],
+          "sourceSnippet": "echo “My name is John Smith and I am ” . ?> - Save as variables02.php",
+          "questionSnippet": "echo “My name is John Smith and I am ” .",
+          "answerSnippet": "John Smith",
+          "answerScope": "inside",
+          "verified": false
+        },
+        {
+          "page": 15,
+          "targetTerm": "Create",
+          "question": "___ a PHP script that will display something like this: Hello.",
+          "answer": "Create",
+          "choices": [
+            "Write and save",
+            "Execute",
+            "Debug",
+            "Create"
+          ],
+          "sourceSnippet": "Create a PHP script that will display something like this: Hello. I am Joseph and I am a 19 year old male.",
+          "questionSnippet": "Create a PHP script that will display something like this: Hello.",
+          "answerSnippet": "Create",
+          "answerScope": "inside",
+          "verified": true
+        }
+      ]
+    }
+  ]
+}

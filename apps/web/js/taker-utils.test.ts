@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error plain JS module without types
-import { formatDuration, formatMmSs, kahootPoints, originalIndex, sortStats } from "./taker-utils.js";
+import {
+  formatDuration,
+  formatMmSs,
+  formatModeLabel,
+  formatVariantType,
+  friendlyDbError,
+  kahootPoints,
+  originalIndex,
+  sortStats,
+} from "./taker-utils.js";
 
 describe("taker-utils", () => {
   it("formats mm:ss", () => {
@@ -53,5 +62,44 @@ describe("formatDuration", () => {
     expect(formatDuration(4_250)).toBe("4.2s");
     expect(formatDuration(0)).toBe("0.0s");
     expect(formatDuration(65_900)).toBe("01:05");
+  });
+});
+
+describe("formatVariantType", () => {
+  it("formats known variant types and falls back for unknown ones", () => {
+    expect(formatVariantType("mcq")).toBe("MCQ");
+    expect(formatVariantType("true_false")).toBe("True / False");
+    expect(formatVariantType("checkbox")).toBe("Checkbox");
+    expect(formatVariantType("sentence")).toBe("Sentence");
+    expect(formatVariantType("situational")).toBe("Situational");
+    expect(formatVariantType("short_essay")).toBe("short essay");
+    expect(formatVariantType("")).toBe("");
+  });
+});
+
+describe("formatModeLabel", () => {
+  it("formats taker mode labels with optional exam level", () => {
+    expect(formatModeLabel("normal", 2)).toBe("Normal Exam (Level 2)");
+    expect(formatModeLabel("normal", null)).toBe("Normal Exam");
+    expect(formatModeLabel("kahoot_solo")).toBe("Kahoot Solo");
+    expect(formatModeLabel("flashcard")).toBe("Flashcards (FSRS)");
+    expect(formatModeLabel("tiered")).toBe("Tiered Mastery");
+    expect(formatModeLabel("custom")).toBe("custom");
+  });
+});
+
+describe("friendlyDbError", () => {
+  it("maps known postgres/RPC errors and falls back cleanly", () => {
+    expect(friendlyDbError({ message: 'invalid input syntax for type uuid: "abc"' })).toBe(
+      "Invalid ID format. Please check the link or QR code."
+    );
+    expect(friendlyDbError({ message: "forbidden: not a member of this subject" })).toBe(
+      "You do not have access to this item."
+    );
+    expect(friendlyDbError({ message: "unauthorized" })).toBe("Please sign in to continue.");
+    expect(friendlyDbError({ message: "already answered" })).toBe("This question was already submitted.");
+    expect(friendlyDbError({ message: "network timeout" })).toBe("network timeout");
+    expect(friendlyDbError(null, "Fallback message.")).toBe("Fallback message.");
+    expect(friendlyDbError({}, "Fallback message.")).toBe("Fallback message.");
   });
 });

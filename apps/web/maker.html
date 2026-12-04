@@ -33,9 +33,8 @@
     </div>
 
     <div class="maker-topbar-right">
-      <button id="openAqgModalBtn" type="button" class="btn btn-violet btn-sm">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
-        AI Generate (AQG)
+      <button id="qwenToggleBtn" type="button" class="btn btn-violet btn-sm" title="AI Engine &amp; API Key Settings">
+        AI · Qwen GPU
       </button>
       <a id="takeQuizLink" href="/taker.html" class="btn btn-primary btn-sm">
         Take Quiz
@@ -44,9 +43,9 @@
     </div>
   </header>
 
-  <!-- 4-Column Resizable Studio -->
+  <!-- 3-Column Resizable Studio: Sources | Question Editor | Unified Highlightable Source Viewer -->
   <main id="layoutRoot" class="maker-layout">
-    <!-- Column 1: Collapsible Source Stack -->
+    <!-- Column 1: Collapsible Source Stack + Whole-Source Auto-Generate -->
     <section id="sourcePane" class="studio-pane" aria-label="Subject Sources">
       <div class="pane-header">
         <h2 class="pane-title">Sources</h2>
@@ -67,13 +66,16 @@
     <section id="pane1" class="studio-pane" aria-label="Question Editor">
       <div class="pane-header">
         <h2 class="pane-title">Questions</h2>
-        <div style="display:flex;align-items:center;gap:6px;">
+        <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
           <button id="moveUpBtn" type="button" class="icon-btn btn-sm" title="Move Question Up">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>
           </button>
           <button id="moveDownBtn" type="button" class="icon-btn btn-sm" title="Move Question Down">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
           </button>
+          <button id="termPanelToggleBtn" type="button" class="icon-btn btn-sm" title="Filter by Target Terms" aria-expanded="false" aria-controls="termPanelPopup">Terms</button>
+          <button id="pane1FloatToggleBtn" type="button" class="icon-btn btn-sm" title="Float / dock Questions pane" aria-pressed="false">⧉</button>
+          <button id="removeDupesBtn" type="button" class="btn btn-sm hidden" style="border-color:var(--amber);color:var(--amber);" title="Remove flagged duplicate questions">Remove Dupes</button>
           <button id="deleteQuestionBtn" type="button" class="btn btn-danger btn-sm" title="Delete Active Question">Del</button>
           <button id="addQuestionBtn" type="button" class="btn btn-primary btn-sm">+ Add</button>
         </div>
@@ -84,50 +86,71 @@
         <button id="addSectionBtn" type="button" class="icon-btn btn-sm">+ Section</button>
       </div>
 
+      <div id="termFilterBanner" class="term-filter-banner hidden"></div>
+
       <div class="question-nav-wrap">
+        <div id="qFilterBar" class="q-filter-bar">
+          <div class="q-filter-row">
+            <input id="qFilterSearch" type="search" class="input-base q-filter-search" placeholder="Search questions…" autocomplete="off" aria-label="Search questions" />
+            <div id="qScopeToggle" class="q-scope-toggle" role="group" aria-label="Question list scope">
+              <button type="button" data-q-scope="all" class="q-scope-btn active" title="All files">All</button>
+              <button type="button" data-q-scope="source" class="q-scope-btn" title="Active file only">File</button>
+              <button type="button" data-q-scope="page" class="q-scope-btn" title="Current page only">Page</button>
+            </div>
+            <button id="qFiltersToggleBtn" type="button" class="icon-btn btn-sm" aria-expanded="false" aria-controls="qFiltersDrawer" title="More filters">Filters</button>
+            <button id="qFilterResetBtn" type="button" class="icon-btn btn-sm hidden" title="Clear all filters">Reset</button>
+          </div>
+          <div id="qFiltersDrawer" class="q-filter-drawer hidden">
+            <select id="qFilterTier" class="input-base q-filter-select" aria-label="Filter by tier">
+              <option value="all">All Tiers</option>
+              <option value="1">Tier 1</option>
+              <option value="2">Tier 2</option>
+              <option value="3">Tier 3</option>
+            </select>
+            <select id="qFilterVerify" class="input-base q-filter-select" aria-label="Filter by verification status">
+              <option value="all">All Status</option>
+              <option value="verified">Verified</option>
+              <option value="unverified">Unverified</option>
+              <option value="unclassified">Unclassified</option>
+            </select>
+            <select id="qFilterType" class="input-base q-filter-select" aria-label="Filter by question type">
+              <option value="all">All Types</option>
+              <option value="mcq">MCQ</option>
+              <option value="true_false">True / False</option>
+              <option value="checkbox">Checkbox</option>
+              <option value="sentence">Sentence</option>
+              <option value="situational">Situational</option>
+            </select>
+            <button id="qFilterUncheckedBtn" type="button" class="q-filter-pill" aria-pressed="false">Unchecked (0)</button>
+            <button id="qFilterDupesBtn" type="button" class="q-filter-pill" aria-pressed="false">Dupes (0)</button>
+          </div>
+        </div>
         <div id="questionNav" class="question-nav-chips"></div>
+        <div id="questionNavPager" class="question-nav-pager hidden"></div>
       </div>
 
       <div class="pane-scroll">
         <div id="activeEditor"></div>
         <div id="emptyQuestionsState" class="hidden" style="text-align:center;padding:42px 16px;border:1px dashed var(--border);border-radius:var(--radius-md);">
           <p class="text-mute" style="font-size:0.86rem;font-weight:600;">No questions in this quiz yet.</p>
-          <p class="text-mute" style="font-size:0.84rem;margin-top:6px;">Click <strong>+ Add</strong>, highlight text in Pane 2/3, or run <strong>AI Generate (AQG)</strong>.</p>
+          <p class="text-mute" style="font-size:0.84rem;margin-top:6px;">Highlight text in the Source Viewer, click <strong>✨ Scan</strong> on a source, or click <strong>+ Add</strong>.</p>
         </div>
       </div>
     </section>
 
     <div id="pane1Divider" class="pane-divider" role="separator" aria-orientation="vertical" tabindex="0" title="Resize Editor"></div>
 
-    <!-- Column 3: Formatted Text + Normalized Highlights -->
-    <section id="pane2" class="studio-pane" aria-label="Source Text & Highlights">
-      <div class="pane-header">
-        <h2 class="pane-title">Source Text <span id="pane2PageLabel" class="text-accent"></span></h2>
-        <button id="syncHighlightsBtn" type="button" class="btn btn-violet btn-sm" title="Re-scan snippets and sync highlights">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
-          Sync Highlights
-        </button>
-      </div>
-      <div id="docTextViewport" class="pane-scroll">
-        <div id="docTextContainer" class="doc-text-container">
-          <p class="text-mute" style="font-size:0.82rem;">Select a source document to view extracted page text.</p>
-        </div>
-      </div>
-    </section>
-
-    <div id="pane2Divider" class="pane-divider" role="separator" aria-orientation="vertical" tabindex="0" title="Resize Text Pane"></div>
-
-    <!-- Column 4: Real Visual Document Preview -->
-    <section id="pane3" class="studio-pane" aria-label="Visual Document Preview">
+    <!-- Column 3: Unified Highlightable Source Viewer -->
+    <section id="pane3" class="studio-pane" aria-label="Unified Highlightable Source Viewer">
       <div class="pane-header" style="flex-wrap:wrap;">
-        <span id="docPanelTitle" class="pane-title" style="max-width:160px;">No source</span>
+        <span id="docPanelTitle" class="pane-title" style="max-width:180px;">No source</span>
         <div class="pane3-controls">
-          <button id="prevPageBtn" type="button" class="icon-btn btn-sm" disabled>
+          <button id="prevPageBtn" type="button" class="icon-btn btn-sm" disabled aria-label="Previous page">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
           </button>
           <input id="pageInput" type="number" min="1" value="1" class="page-input-num" disabled aria-label="Page number" />
           <span class="font-mono text-mute" style="font-size:0.74rem;">/ <span id="totalPages">0</span></span>
-          <button id="nextPageBtn" type="button" class="icon-btn btn-sm" disabled>
+          <button id="nextPageBtn" type="button" class="icon-btn btn-sm" disabled aria-label="Next page">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
           </button>
 
@@ -135,7 +158,12 @@
           <span id="zoomLabel" class="font-mono text-mute" style="font-size:0.72rem;">100%</span>
           <button id="zoomInBtn" type="button" class="icon-btn btn-sm" title="Zoom In">+</button>
 
-          <button id="viewModeToggle" type="button" class="icon-btn btn-sm" title="Toggle Visual / Text view">Visual</button>
+          <button id="viewModeToggle" type="button" class="icon-btn btn-sm" title="Toggle Visual / OCR Text view">Visual</button>
+          <button id="syncHighlightsBtn" type="button" class="icon-btn btn-sm" title="Re-sync highlights on this page">Sync</button>
+          <button id="fixTextBtn" type="button" class="icon-btn btn-sm" title="Fix broken spacing &amp; formatting in extracted text">Fix Text</button>
+          <button id="ocrPageBtn" type="button" class="icon-btn btn-sm" title="Run OCR on this page (for image/scanned pages)">OCR Page</button>
+          <button id="scanPageBtn" type="button" class="btn btn-violet btn-sm" title="AI-generate questions from this page">✨ Scan Page</button>
+          <button id="scanRangeBtn" type="button" class="icon-btn btn-sm" title="AI-generate questions from a page range">Range</button>
         </div>
         <div id="syncBadge" class="sync-beacon hidden">
           <span class="sync-beacon-dot"></span>
@@ -148,10 +176,13 @@
       <div id="pdfViewport" class="visual-viewport">
         <div id="pdfEmptyState" style="text-align:center;padding:64px 20px;max-width:280px;">
           <p class="text-mute" style="font-size:0.86rem;font-weight:600;">No document loaded.</p>
-          <p class="text-mute" style="font-size:0.84rem;margin-top:6px;">Select a source from the left stack to preview PDFs, PPTX slides, DOCX, or images.</p>
+          <p class="text-mute" style="font-size:0.84rem;margin-top:6px;">Select a source from the left rail to view &amp; highlight PDFs, PPTX slides, DOCX, MD, or images.</p>
         </div>
-        <div id="pdfLoadingState" class="hidden" style="text-align:center;padding:64px 20px;">
-          <p class="text-accent" style="font-size:0.84rem;font-weight:500;">Rendering page…</p>
+        <div id="pdfLoadingState" class="hidden" style="text-align:center;padding:48px 20px;max-width:320px;margin:0 auto;">
+          <p id="sourceLoadStatusText" class="text-accent" style="font-size:0.84rem;font-weight:500;margin-bottom:8px;">Rendering page…</p>
+          <div class="qwen-progress-track">
+            <div id="sourceLoadProgressBar" class="qwen-progress-fill" style="width:0%;"></div>
+          </div>
         </div>
 
         <div id="pdfStage" class="pdf-stage hidden">
@@ -162,89 +193,413 @@
 
         <div id="pptxStage" class="hidden" style="width:100%;"></div>
         <div id="docPaperPreview" class="doc-paper-preview hidden"></div>
-        <img id="imagePreview" class="image-preview hidden" alt="Source preview" />
+        <div id="imageStage" class="image-stage hidden">
+          <img id="imagePreview" class="image-preview" alt="Source preview" />
+          <div id="imageTextLayer" class="pdf-text-layer"></div>
+          <div id="imageHighlightLayer" class="pdf-highlight-layer"></div>
+        </div>
       </div>
     </section>
   </main>
 
-  <!-- Floating Selection Action Toolbar (Pane 2 & Pane 3) -->
-  <div id="selectionToolbar" class="selection-toolbar hidden" role="toolbar" aria-label="Text selection actions">
-    <button id="selHighlightBtn" type="button" class="btn btn-sm" style="border-color:var(--cyan);color:var(--cyan);">Highlight</button>
-    <button id="selCreateQBtn" type="button" class="btn btn-primary btn-sm">+ Create Question</button>
-    <button id="selSetSourceBtn" type="button" class="btn btn-sm" style="border-color:var(--amber);color:var(--amber);">Set Source</button>
-    <button id="selSetQuestionBtn" type="button" class="btn btn-sm" style="border-color:var(--violet);color:#c4b5fd;">Set Question</button>
-    <button id="selSetAnswerBtn" type="button" class="btn btn-sm" style="border-color:var(--success);color:#86efac;">Set Answer</button>
+  <div id="pane1FloatShell" class="pane1-float-shell hidden" role="dialog" aria-label="Floating Questions Pane">
+    <div id="pane1FloatDragHandle" class="pane1-float-handle">
+      <span class="pane-title">Questions (Floating)</span>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <button id="pane1CollapseBtn" type="button" class="icon-btn btn-sm" title="Collapse to floating pill" aria-label="Collapse Questions pane">—</button>
+        <button id="pane1DockBtn" type="button" class="icon-btn btn-sm" title="Dock Questions pane">⤢ Dock</button>
+      </div>
+    </div>
+    <div id="pane1FloatBody" class="pane1-float-body"></div>
+    <div id="pane1FloatResizeHandle" class="pane1-float-resize" title="Drag to resize"></div>
+    <div id="pane1ResizeRight" class="pane1-resize-right" title="Drag to resize width"></div>
+    <div id="pane1ResizeBottom" class="pane1-resize-bottom" title="Drag to resize height"></div>
   </div>
 
-  <!-- AI Generate (AQG) Modal -->
-  <div id="aqgModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="aqgModalTitle">
+  <div id="pane1FloatPill" class="pane1-float-pill hidden" role="status" aria-label="Collapsed Questions Pane">
+    <span id="pane1PillLabel" class="pane1-pill-label">Questions</span>
+    <div class="scan-pill-actions">
+      <button id="pane1PillExpandBtn" type="button" class="icon-btn btn-sm" title="Expand floating Questions pane">Expand</button>
+      <button id="pane1PillDockBtn" type="button" class="icon-btn btn-sm" title="Dock Questions pane">Dock</button>
+    </div>
+  </div>
+
+  <!-- Terms Filter Popover -->
+  <div id="termPanelPopup" class="term-popup hidden" role="dialog" aria-label="Target Terms">
+    <div class="term-popup-head">
+      <span class="pane-title">Target Terms</span>
+      <button id="closeTermPanelBtn" type="button" class="icon-btn btn-sm" aria-label="Close terms panel">✕</button>
+    </div>
+    <div id="termScopeToggle" class="term-scope-toggle" role="group" aria-label="Term scope">
+      <button type="button" data-term-scope="all" class="term-scope-btn active">All</button>
+      <button type="button" data-term-scope="source" class="term-scope-btn">This file</button>
+      <button type="button" data-term-scope="page" class="term-scope-btn">This page</button>
+    </div>
+    <input id="termSearchInput" type="search" class="input-base" placeholder="Search target terms…" autocomplete="off" style="margin-bottom:8px;" />
+    <div id="termBar" class="term-bar-list"></div>
+  </div>
+
+  <!-- Floating Selection Action Toolbar (Unified Source Viewer) -->
+  <div id="selectionToolbar" class="selection-toolbar hidden" role="toolbar" aria-label="Text selection actions">
+    <div class="sel-tb-main">
+      <button id="selHighlightBtn" type="button" class="btn btn-sm" style="border-color:var(--cyan);color:var(--cyan);">Highlight</button>
+      <select id="selTypeSelect" class="sel-type-select" aria-label="Question type">
+        <option value="mcq">MCQ</option>
+        <option value="true_false">True / False</option>
+        <option value="checkbox">Checkbox</option>
+        <option value="sentence">Sentence</option>
+        <option value="situational">Situational</option>
+      </select>
+      <button id="selAiGenBtn" type="button" class="btn btn-violet btn-sm">✨ AI Generate</button>
+      <div class="sel-manual-group">
+        <button id="selCreateQBtn" type="button" class="btn btn-primary btn-sm">+ Manual</button>
+        <button id="selManualToggleBtn" type="button" class="btn btn-primary btn-sm sel-manual-toggle" aria-expanded="false" aria-controls="selManualTray" title="Toggle manual scan actions">▾</button>
+      </div>
+    </div>
+    <div id="selManualTray" class="sel-tb-tray hidden">
+      <button id="selSetSourceBtn" type="button" class="btn btn-sm" style="border-color:var(--amber);color:var(--amber);">Scan Source</button>
+      <button id="selSetQuestionBtn" type="button" class="btn btn-sm" style="border-color:var(--violet);color:#c4b5fd;">Scan Question</button>
+      <button id="selSetAnswerBtn" type="button" class="btn btn-sm" style="border-color:var(--success);color:#86efac;">Scan Answer</button>
+      <button id="selSetAnswerOutsideBtn" type="button" class="btn btn-sm" style="border-color:var(--cyan);color:var(--cyan);" title="Assign answer from another page of this source">Answer Outside</button>
+    </div>
+  </div>
+
+  <!-- Unified AI Engine & Browser-Only API Settings Modal -->
+  <div id="qwenModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="qwenModalTitle">
     <div class="modal-box">
       <div class="modal-header">
-        <h3 id="aqgModalTitle" class="modal-title">AI Generate Questions (Hybrid RAG)</h3>
-        <button id="closeAqgModalBtn" type="button" class="icon-btn btn-sm">✕</button>
+        <h3 id="qwenModalTitle" class="modal-title">AI Engine &amp; API Settings</h3>
+        <button id="closeQwenModalBtn" type="button" class="icon-btn btn-sm" aria-label="Close modal">✕</button>
       </div>
-      <form id="aqgForm" style="display:flex;flex-direction:column;gap:12px;">
+      <div style="display:flex;flex-direction:column;gap:12px;">
         <div>
-          <label class="field-label" for="aqgQueryInput">Topic / Focus Query</label>
-          <input id="aqgQueryInput" type="text" class="input-base" placeholder="e.g. Photosynthesis light reactions, ATP synthase…" required />
+          <label class="field-label" for="aiProviderSelect">AI Provider</label>
+          <select id="aiProviderSelect" class="input-base">
+            <option value="qwen-browser">Qwen in Browser (WebGPU · Free)</option>
+            <option value="gemini">Google Gemini (Direct · API Key)</option>
+            <option value="openai">OpenAI (Direct · API Key)</option>
+            <option value="openai-compatible">OpenAI-Compatible / Local (Ollama, LM Studio)</option>
+          </select>
         </div>
+
+        <div id="qwenSection" style="display:flex;flex-direction:column;gap:10px;">
+          <p class="text-mute" style="margin:0;font-size:0.82rem;">
+            Runs Qwen2.5 directly on your GPU inside Chrome/Edge. First load downloads and caches locally; nothing is sent to any AI server.
+          </p>
+          <!-- GPU & Offline Readiness status block -->
+          <div id="gpuStatusPanel" style="display:flex;flex-direction:column;gap:6px;padding:8px;background:var(--bg-subtle, rgba(255,255,255,0.03));border:1px solid var(--border-color, rgba(255,255,255,0.08));border-radius:6px;font-size:0.8rem;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span id="gpuVramSummary" class="font-mono" style="color:var(--text-main);">GPU VRAM: probing…</span>
+              <span id="gpuOfflineBadge" class="badge badge-neutral" style="font-size:0.7rem;">Offline: Checking…</span>
+            </div>
+            <div>
+              <label class="field-label" for="gpuOffloadPolicySelect" style="font-size:0.75rem;margin-bottom:2px;">GPU Offload Policy</label>
+              <select id="gpuOffloadPolicySelect" class="input-base" style="font-size:0.8rem;padding:4px 8px;">
+                <option value="keep-warm">Presentation / Offline (Keep Warm in VRAM)</option>
+                <option value="idle-90s">Auto-Offload after 90s Idle</option>
+                <option value="after-scan">Auto-Offload right after each scan</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="field-label" for="qwenPresetSelect">Model Size (1.5B minimum recommended)</label>
+            <select id="qwenPresetSelect" class="input-base"></select>
+          </div>
+          <div class="qwen-progress-track">
+            <div id="qwenProgressBar" class="qwen-progress-fill" style="width:0%;"></div>
+          </div>
+          <p id="qwenStatusText" class="text-mute font-mono" style="margin:0;font-size:0.76rem;">Idle — model loads automatically on first AI action, or click Load Model.</p>
+          <div id="gpuActionProgressWrap" class="gpu-action-progress hidden" aria-live="polite">
+            <div class="qwen-progress-track">
+              <div id="gpuActionProgressBar" class="qwen-progress-fill progress-indeterminate"></div>
+            </div>
+            <span id="gpuActionStatusText" class="text-mute font-mono" style="font-size:0.74rem;">Offloading GPU…</span>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+            <button id="qwenPredownloadBtn" type="button" class="btn btn-ghost btn-sm">Pre-Download Offline</button>
+            <button id="gpuOffloadAllBtn" type="button" class="btn btn-ghost btn-sm" style="color:var(--danger);border-color:var(--danger);">Offload GPU Now</button>
+            <button id="qwenUnloadBtn" type="button" class="btn btn-ghost btn-sm">Unload</button>
+            <button id="qwenCancelBtn" type="button" class="btn btn-danger btn-sm hidden">Cancel</button>
+            <button id="qwenLoadBtn" type="button" class="btn btn-primary btn-sm">Load Model</button>
+          </div>
+        </div>
+
+        <div id="byokSection" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
+          <div id="aiBaseUrlRow" class="hidden">
+            <label class="field-label" for="aiBaseUrlInput">Endpoint Base URL</label>
+            <input id="aiBaseUrlInput" type="text" autocomplete="off" class="input-base" placeholder="http://localhost:11434/v1" />
+          </div>
+          <div>
+            <label class="field-label" for="aiApiKeyInput">API Key (Optional for local servers)</label>
+            <div style="display:flex;gap:6px;">
+              <input id="aiApiKeyInput" type="password" autocomplete="off" class="input-base" placeholder="Paste API key to detect models…" style="flex:1;" />
+              <button id="aiKeyToggleBtn" type="button" class="icon-btn btn-sm">Show</button>
+              <button id="aiKeyClearBtn" type="button" class="btn btn-ghost btn-sm">Clear</button>
+            </div>
+          </div>
+          <div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;">
+              <label class="field-label" for="aiModelInput" style="margin:0;">Model</label>
+              <button id="aiDetectModelsBtn" type="button" class="icon-btn btn-sm">Detect Models</button>
+            </div>
+            <select id="aiModelSelect" class="input-base hidden" style="margin-bottom:6px;" aria-label="Detected models"></select>
+            <input id="aiModelInput" type="text" list="aiModelList" class="input-base" placeholder="e.g. gemini-2.0-flash, gpt-4o-mini" />
+            <datalist id="aiModelList"></datalist>
+            <p id="aiModelStatus" class="text-mute font-mono" style="margin:4px 0 0;font-size:0.72rem;"></p>
+          </div>
+          <p class="text-mute" style="margin:0;font-size:0.76rem;">
+            Stored only in your browser's localStorage — never saved to the database.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Unified Hybrid Scan Window (Range & Tuning + Live Progress, minimizable to pill) -->
+  <div id="scanProgressModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="scanProgressTitle">
+    <div id="scanModalShell" class="modal-box scan-modal-shell is-compact">
+      <aside id="scanAdvancedPanel" class="scan-adv-panel hidden" aria-label="Advanced range and tuning controls">
+        <div class="scan-adv-header">
+          <span class="scan-adv-title">Advanced · Range &amp; Tuning</span>
+        </div>
+
         <div class="editor-grid-2">
           <div>
-            <label class="field-label" for="aqgSourceSelect">Source Scope</label>
-            <select id="aqgSourceSelect" class="input-base">
-              <option value="">All Subject Sources (Hybrid RAG)</option>
-            </select>
+            <label class="field-label" for="scanStartInput">Start Page</label>
+            <input id="scanStartInput" type="number" min="1" value="1" class="input-base" />
           </div>
           <div>
-            <label class="field-label" for="aqgCountInput">Question Count</label>
-            <input id="aqgCountInput" type="number" min="1" max="15" value="5" class="input-base" />
+            <label class="field-label" for="scanEndInput">End Page</label>
+            <input id="scanEndInput" type="number" min="1" value="1" class="input-base" />
           </div>
         </div>
-        <div class="editor-grid-2">
-          <div>
-            <label class="field-label" for="aqgTypeSelect">Question Type</label>
-            <select id="aqgTypeSelect" class="input-base">
-              <option value="mcq">Multiple Choice (MCQ)</option>
-              <option value="true_false">True / False</option>
-              <option value="checkbox">Checkbox (Multi-Select)</option>
-              <option value="sentence">Sentence / Fill-in</option>
-              <option value="situational">Situational</option>
-            </select>
-          </div>
-          <div>
-            <label class="field-label" for="aqgTierSelect">Gaokao Tier</label>
-            <select id="aqgTierSelect" class="input-base">
-              <option value="1">Tier 1 — Recall</option>
-              <option value="2">Tier 2 — Application</option>
-              <option value="3">Tier 3 — Synthesis</option>
-            </select>
+
+        <div class="scan-adv-section">
+          <div class="scan-dual-range-wrap">
+            <div class="scan-dual-range">
+              <div class="scan-dual-track"></div>
+              <div id="scanWinFill" class="scan-dual-fill"></div>
+              <input id="scanWinStartRange" type="range" min="1" max="1" value="1" aria-label="Start page slider" />
+              <input id="scanWinEndRange" type="range" min="1" max="1" value="1" aria-label="End page slider" />
+            </div>
+            <div id="scanWinRangeLabel" class="scan-win-range-label">Pages 1–1</div>
           </div>
         </div>
-        <div class="editor-grid-2">
-          <div>
-            <label class="field-label" for="aqgProviderSelect">AI Provider (Optional BYOK)</label>
-            <select id="aqgProviderSelect" class="input-base">
-              <option value="auto">Server Default</option>
+
+        <div class="scan-adv-section">
+          <div class="scan-mini-preview">
+            <div class="scan-mini-preview-head">
+              <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+                <span id="scanMiniPreviewLabel" class="scan-mini-label">Page 1 / 1</span>
+                <span id="scanMiniPreviewBadge" class="badge">—</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:4px;">
+                <button id="scanWinPrevBtn" type="button" class="icon-btn btn-sm" title="Previous page in range">◀ Prev</button>
+                <button id="scanWinNextBtn" type="button" class="icon-btn btn-sm" title="Next page in range">Next ▶</button>
+              </div>
+            </div>
+            <div id="scanMiniViewport" class="scan-mini-viewport">
+              <canvas id="scanMiniCanvas" class="scan-mini-canvas hidden"></canvas>
+              <div id="scanMiniPptx" class="scan-mini-pptx hidden"></div>
+              <img id="scanMiniImg" class="scan-mini-img hidden" alt="Page preview" />
+              <div id="scanMiniText" class="scan-mini-text hidden"></div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="field-label" for="scanRangeDepthSelect">Scan Depth</label>
+          <select id="scanRangeDepthSelect" class="input-base">
+            <option value="fast" selected>Fast 1-Pass</option>
+            <option value="deep">Deep 3-Pass</option>
+          </select>
+        </div>
+
+        <div id="scanOverlapWarn" class="scan-overlap-warn hidden"></div>
+        <label class="scan-auto-wrap">
+          <input id="scanSkipScannedChk" type="checkbox" checked />
+          <span>Skip already-scanned pages</span>
+        </label>
+
+        <div class="scan-adv-section">
+          <div id="scanAdvTokenSummary" class="scan-token-meter">—</div>
+          <div class="scan-chunk-ctrl">
+            <label class="field-label" for="scanChunkTokensSlider" style="margin:0;">Tokens / Chunk: <strong id="scanChunkTokensVal">1,200</strong></label>
+            <input id="scanChunkTokensSlider" type="range" min="400" max="3500" step="100" value="1200" />
+          </div>
+        </div>
+
+        <div class="scan-modal-footer">
+          <button id="scanAddQueueBtn" type="button" class="btn btn-ghost btn-sm">+ Add to Queue</button>
+          <button id="runScanRangeBtn" type="button" class="btn btn-primary btn-sm">Scan Range</button>
+        </div>
+      </aside>
+
+      <div class="scan-progress-box scan-main-panel">
+        <div class="scan-progress-head">
+          <div class="scan-progress-title-wrap">
+            <span class="scan-ai-dot" aria-hidden="true"></span>
+            <div class="scan-ring-wrap" aria-hidden="true">
+              <svg class="scan-ring" viewBox="0 0 48 48">
+                <circle class="scan-ring-bg" cx="24" cy="24" r="20"></circle>
+                <circle id="scanRingCircle" class="scan-ring-fg" cx="24" cy="24" r="20" stroke-dasharray="125.66" stroke-dashoffset="125.66"></circle>
+              </svg>
+              <span id="scanRingPct" class="scan-ring-pct">0%</span>
+            </div>
+            <div>
+              <h3 id="scanProgressTitle" class="modal-title">Scanning Source…</h3>
+              <div class="scan-progress-meta-row">
+                <p id="scanProgressMeta" class="scan-progress-meta">—</p>
+                <span id="scanProgressModel" class="badge badge-violet">AI</span>
+              </div>
+            </div>
+          </div>
+          <div class="scan-main-header-actions">
+            <button id="scanActivityToggleBtn" type="button" class="btn btn-ghost btn-sm" aria-expanded="true" aria-controls="scanActivityPanel">💬 Activity</button>
+            <button id="toggleScanAdvBtn" type="button" class="btn btn-ghost btn-sm" aria-expanded="false" aria-controls="scanAdvancedPanel">⚙ Advanced</button>
+            <button id="scanMinimizeBtn" type="button" class="icon-btn btn-sm" title="Minimize to floating pill">Minimize</button>
+            <button id="closeScanModalBtn" type="button" class="icon-btn btn-sm" title="Close" aria-label="Close">✕</button>
+          </div>
+        </div>
+
+        <div id="scanProgressSplit" class="scan-progress-split">
+          <div class="scan-progress-left">
+            <ol id="scanProgressSteps" class="scan-steps"></ol>
+
+            <div class="scan-progress-track">
+              <div id="scanProgressBar" class="scan-progress-fill" style="width:0%;"></div>
+            </div>
+            <p id="scanLiveStatus" class="scan-live-status">Preparing pages…</p>
+            <div class="scan-connect-row">
+              <span id="scanConnectBadge" class="scan-connect-badge">Idle</span>
+              <span id="scanConnectDetail" class="scan-connect-detail">Waiting to connect…</span>
+              <span id="scanTokenBudget" class="scan-token-budget">—</span>
+            </div>
+
+            <div class="scan-stats-grid">
+              <div class="scan-stat-card">
+                <span class="scan-stat-label">Time</span>
+                <span id="scanElapsedTime" class="scan-stat-value">00:00</span>
+                <span id="scanEtaTime" class="scan-stat-sub">Estimating…</span>
+              </div>
+              <div class="scan-stat-card">
+                <span class="scan-stat-label">Generated</span>
+                <span id="scanQCount" class="scan-stat-value">0 Qs</span>
+                <span class="scan-stat-sub">Live count</span>
+              </div>
+              <div class="scan-stat-card scan-stat-card-covered">
+                <span class="scan-stat-label">Pages Covered</span>
+                <button id="scanCoveredToggleBtn" type="button" class="scan-covered-btn" aria-expanded="false" aria-controls="scanCoveredPopover">
+                  <span id="scanCoveredCount">0 pages</span> <span class="scan-covered-caret">▾</span>
+                </button>
+                <span id="scanCoveredPages" class="scan-stat-sub scan-covered-preview">—</span>
+                <div id="scanCoveredPopover" class="scan-covered-popover hidden" role="region" aria-label="Covered pages"></div>
+              </div>
+            </div>
+          </div>
+
+          <aside id="scanActivityPanel" class="scan-activity-panel" aria-label="Live AI Activity">
+            <div class="scan-activity-head">
+              <span class="scan-activity-title">Live AI Activity</span>
+              <span id="scanActivityCount" class="scan-activity-count font-mono">0 events</span>
+              <button id="scanCopyAllActivityBtn" type="button" class="btn btn-ghost btn-sm" title="Copy all sent prompts and raw AI replies">Copy All Schema</button>
+            </div>
+            <div id="scanActivityFeed" class="scan-activity-feed" role="log" aria-live="polite">
+              <p class="scan-activity-empty">Waiting for AI batch activity…</p>
+            </div>
+          </aside>
+        </div>
+
+        <div id="scanAiSwitchBar" class="scan-ai-switch">
+          <div class="scan-ai-switch-head">
+            <span class="field-label" style="margin:0;">AI Engine for Next Pass</span>
+            <span id="scanAiLockNote" class="scan-ai-lock-note">Locked during active pass</span>
+          </div>
+          <div class="scan-ai-switch-controls">
+            <select id="scanAiProviderSelect" class="input-base" aria-label="Scan AI provider">
+              <option value="qwen-browser">Qwen GPU (Browser)</option>
               <option value="gemini">Google Gemini</option>
               <option value="openai">OpenAI</option>
-              <option value="openrouter">OpenRouter</option>
+              <option value="openai-compatible">Local / Custom</option>
             </select>
-          </div>
-          <div>
-            <label class="field-label" for="aqgModelInput">Model Override (Optional)</label>
-            <input id="aqgModelInput" type="text" class="input-base" placeholder="e.g. gemini-2.0-flash" />
+            <input id="scanAiModelInput" type="text" class="input-base" placeholder="Model (e.g. gemini-2.5-flash)" aria-label="Scan AI model" />
+            <select id="scanAiQwenPreset" class="input-base hidden" aria-label="Qwen preset"></select>
           </div>
         </div>
+
+        <div id="scanQueueSection" class="scan-queue-section hidden">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+            <span class="field-label" style="margin:0;">Scan Queue</span>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <button id="scanRunQueueBtn" type="button" class="btn btn-violet btn-sm hidden">▶ Run Queue</button>
+              <button id="scanClearQueueBtn" type="button" class="icon-btn btn-sm">Clear</button>
+            </div>
+          </div>
+          <div id="scanQueueList" class="scan-queue-list"></div>
+        </div>
+
+        <div class="scan-progress-footer">
+          <label class="scan-auto-wrap">
+            <input id="scanAutoContinueChk" type="checkbox" />
+            <span>Auto-continue passes</span>
+          </label>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <button id="scanStartNowBtn" type="button" class="btn btn-primary btn-sm hidden">▶ Start Scan</button>
+            <button id="scanStopBtn" type="button" class="btn btn-danger btn-sm">Cancel</button>
+            <button id="scanRetryBtn" type="button" class="btn btn-sm hidden" style="border-color:var(--amber);color:var(--amber);">↻ Retry Pass</button>
+            <button id="scanContinueBtn" type="button" class="btn btn-violet btn-sm hidden">Continue to Pass 2 →</button>
+            <button id="scanDoneBtn" type="button" class="btn btn-primary btn-sm hidden">Done</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Minimized Floating Scan Progress Pill -->
+  <div id="scanProgressPill" class="scan-progress-pill hidden" role="status" aria-live="polite">
+    <span class="scan-ai-dot" aria-hidden="true"></span>
+    <div class="scan-pill-meta">
+      <div id="scanPillSummary" class="scan-pill-summary">Scanning…</div>
+      <div class="scan-pill-sub">
+        <span id="scanPillPages">—</span> · <span id="scanPillTimer">00:00</span>
+      </div>
+    </div>
+    <div class="scan-pill-actions">
+      <button id="scanPillExpandBtn" type="button" class="icon-btn btn-sm" title="Expand scan progress">Expand</button>
+      <button id="scanPillStopBtn" type="button" class="btn btn-danger btn-sm" title="Stop scan">Stop</button>
+    </div>
+  </div>
+
+  <!-- Duplicate Comparison Modal -->
+  <div id="dupeCompareModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="dupeCompareTitle">
+    <div class="modal-box dupe-compare-box">
+      <div class="modal-header">
         <div>
-          <label class="field-label" for="aqgApiKeyInput">BYOK API Key (Optional — kept in session only)</label>
-          <input id="aqgApiKeyInput" type="password" autocomplete="off" class="input-base" placeholder="Leave blank to use server key" />
+          <h3 id="dupeCompareTitle" class="modal-title">Compare Possible Duplicate</h3>
+          <p id="dupeCompareReason" class="scan-progress-meta" style="margin-top:2px;"></p>
         </div>
-        <div id="aqgStatusMsg" class="hidden text-amber" style="font-size:0.8rem;"></div>
-        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
-          <button id="cancelAqgBtn" type="button" class="btn btn-ghost btn-sm">Cancel</button>
-          <button id="runAqgBtn" type="submit" class="btn btn-primary btn-sm">Generate Questions</button>
+        <button id="closeDupeCompareBtn" type="button" class="icon-btn btn-sm" aria-label="Close modal">✕</button>
+      </div>
+      <div id="dupeCompareClusterBar" class="dupe-cluster-bar hidden">
+        <span id="dupeClusterCount" class="dupe-cluster-count">Duplicate 1 of 1</span>
+        <div id="dupeClusterPills" class="dupe-cluster-pills"></div>
+        <div style="display:flex;align-items:center;gap:4px;margin-left:auto;">
+          <button id="dupePrevBtn" type="button" class="icon-btn btn-sm" title="Previous duplicate">◀</button>
+          <button id="dupeNextBtn" type="button" class="icon-btn btn-sm" title="Next duplicate">▶</button>
         </div>
-      </form>
+      </div>
+      <div id="dupeCompareBody" class="dupe-compare-grid"></div>
+      <div class="dupe-compare-footer">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <button id="dupeDeleteOriginalBtn" type="button" class="btn btn-ghost btn-sm" style="color:var(--danger);border-color:rgba(239,68,68,0.35);">Delete Original</button>
+          <button id="dupeDeleteAllBtn" type="button" class="btn btn-danger btn-sm hidden">Delete All Dupes</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <button id="dupeCompareKeepBtn" type="button" class="btn btn-ghost btn-sm">Keep Both</button>
+          <button id="dupeCompareDeleteBtn" type="button" class="btn btn-danger btn-sm">Delete This</button>
+        </div>
+      </div>
     </div>
   </div>
 

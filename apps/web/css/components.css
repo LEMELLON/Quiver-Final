@@ -330,6 +330,78 @@
   }
 }
 
+@media (max-width: 768px) {
+  .studio-shell {
+    flex-direction: column;
+  }
+  .studio-sidebar {
+    width: 100%;
+    height: auto;
+    position: sticky;
+    top: 0;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+  }
+  .studio-sidebar .studio-brand {
+    padding: 0;
+  }
+  .studio-sidebar .studio-user-row,
+  .studio-sidebar #sidebarCollapseBtn {
+    display: none;
+  }
+  .studio-sidebar .studio-cta-nav {
+    width: auto;
+    margin-bottom: 0;
+    padding: 6px;
+  }
+  .studio-sidebar .studio-nav-list {
+    flex-direction: row;
+    flex: 0 1 auto;
+    gap: 4px;
+  }
+  .studio-sidebar .studio-nav-item {
+    padding: 6px 8px;
+  }
+  .studio-sidebar .studio-nav-item.active::before {
+    left: 6px;
+    right: 6px;
+    top: auto;
+    bottom: 0;
+    width: auto;
+    height: 2px;
+    border-radius: 2px 2px 0 0;
+  }
+  .studio-sidebar .studio-sidebar-foot {
+    border-top: none;
+    padding-top: 0;
+    flex-direction: row;
+    gap: 4px;
+  }
+  .studio-topbar {
+    padding: 8px 14px;
+    height: auto;
+    gap: 8px;
+  }
+  .studio-content {
+    padding: 12px 14px 28px;
+  }
+  .hero-banner {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 20px 18px;
+    gap: 14px;
+  }
+  .hero-banner-art {
+    display: none;
+  }
+}
+
 /* ==========================================================================
    2. Roblox Studio Hero Banner & Thumbnail Cards
    ========================================================================== */
@@ -475,6 +547,33 @@
 
 .thumb-card:hover .thumb-hover-actions {
   opacity: 1;
+}
+
+@media (hover: none), (max-width: 768px) {
+  .thumb-hover-actions {
+    opacity: 1;
+    inset: auto 0 0 0;
+    padding: 8px;
+    background: linear-gradient(to top, rgba(17, 18, 20, 0.92) 60%, rgba(17, 18, 20, 0.4));
+    backdrop-filter: blur(2px);
+    justify-content: center;
+  }
+}
+
+@media (max-width: 768px) {
+  .thumb-grid {
+    grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+    gap: 10px;
+  }
+  .thumb-cover {
+    aspect-ratio: auto;
+    height: 120px;
+    max-height: 120px;
+  }
+  .thumb-cover-art {
+    padding: 10px 12px 36px;
+    gap: 4px;
+  }
 }
 
 .thumb-meta {

@@ -1,3 +1,6 @@
+import { preprocessCanvasForOcr } from './ocr-preprocess.js';
+import { fixExtractedText, groupPdfTextItems, reconstructOcrLayout } from './text-fixer.js';
+
 const PDFJS_CDN = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js';
 const PDFJS_WORKER_CDN = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
 const JSZIP_CDN = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js';
@@ -42,6 +45,42 @@ async function getTesseract() {
   await loadScriptOnce(TESSERACT_CDN);
   if (!window.Tesseract) throw new Error('Tesseract.js failed to initialize');
   return window.Tesseract;
+}
+
+function createOcrHelper(workerOptions = {}) {
+  let workerPromise = null;
+
+  async function ensureWorker() {
+    if (!workerPromise) {
+      workerPromise = (async () => {
+        const Tesseract = await getTesseract();
+        return Tesseract.createWorker('eng', 1, workerOptions);
+      })();
+    }
+    return workerPromise;
+  }
+
+  async function recognize(source) {
+    const worker = await ensureWorker();
+    const result = await worker.recognize(source, undefined, { blocks: true });
+    return fixExtractedText(reconstructOcrLayout(result?.data));
+  }
+
+  async function terminate() {
+    if (!workerPromise) return;
+    try {
+      const worker = await workerPromise;
+      if (worker && typeof worker.terminate === 'function') {
+        await worker.terminate();
+      }
+    } catch {
+      // Ignore worker termination errors during cleanup
+    } finally {
+      workerPromise = null;
+    }
+  }
+
+  return { recognize, terminate };
 }
 
 function paginateText(text, maxChars = 3000) {
@@ -90,21 +129,80 @@ function chunkPageText(pageNo, text, chunkSize = 900, overlap = 150) {
   return chunks;
 }
 
+/** Text-layer PDF -> per-page Markdown via vendored pdf2md; null on any failure (caller falls back to groupPdfTextItems). */
+async function convertPdfToMarkdownPages(pdf, pdfjs) {
+  try {
+    const { pdfDocumentToMarkdownPages } = await import('./vendor/pdf2md.mjs');
+    const out = await pdfDocumentToMarkdownPages(pdf, pdfjs);
+    return Array.isArray(out) && out.length === pdf.numPages ? out : null;
+  } catch {
+    return null;
+  }
+}
+
 async function extractPdfPages(file, onProgress) {
   const pdfjs = await getPdfJs();
   const buf = await file.arrayBuffer();
-  const pdf = await pdfjs.getDocument({ data: new Uint8Array(buf) }).promise;
+  const pdf = await pdfjs.getDocument({ data: new Uint8Array(buf), fontExtraProperties: true }).promise;
   const pages = [];
-  for (let i = 1; i <= pdf.numPages; i++) {
-    onProgress?.({
-      stage: 'extract',
-      percent: Math.round(10 + (i / pdf.numPages) * 35),
-      detail: `Extracting PDF page ${i} of ${pdf.numPages}...`,
-    });
-    const page = await pdf.getPage(i);
-    const content = await page.getTextContent();
-    const text = content.items.map((it) => it.str || '').join(' ').replace(/\s+/g, ' ').trim();
-    pages.push({ pageNo: i, text });
+  const mdPages = await convertPdfToMarkdownPages(pdf, pdfjs);
+  const ocr = createOcrHelper();
+  try {
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const percent = Math.round(10 + (i / pdf.numPages) * 35);
+      onProgress?.({
+        stage: 'extract',
+        percent,
+        detail: `Extracting PDF page ${i} of ${pdf.numPages}...`,
+      });
+      const page = await pdf.getPage(i);
+      const content = await page.getTextContent();
+      let text = groupPdfTextItems(content.items);
+
+      const isHybridDiagramPage =
+        /^(?:Figure|Fig\.|Table)\s+\d+/im.test(text) && text.trim().length < 450;
+
+      if (text.trim().length < 40 || isHybridDiagramPage) {
+        onProgress?.({
+          stage: 'extract',
+          percent,
+          detail: `${isHybridDiagramPage && text.trim().length >= 40 ? 'OCR on diagram/table' : 'OCR on image'} page ${i} of ${pdf.numPages}...`,
+        });
+        const baseVp = page.getViewport({ scale: 1 });
+        const scale = Math.min(1.75, 1600 / Math.max(1, baseVp.width));
+        const vp = page.getViewport({ scale });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.floor(vp.width));
+        canvas.height = Math.max(1, Math.floor(vp.height));
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          await page.render({ canvasContext: ctx, viewport: vp }).promise;
+          preprocessCanvasForOcr(canvas);
+          const ocrText = await ocr.recognize(canvas);
+          if (ocrText) {
+            const existingLower = text.toLowerCase();
+            const novelLines = ocrText
+              .split('\n')
+              .map((l) => l.trim())
+              .filter((l) => l.length >= 3 && !existingLower.includes(l.toLowerCase()));
+            if (novelLines.length) {
+              text = text.trim()
+                ? `${text.trim()}\n\n[Diagram / Table Text]\n${novelLines.join('\n')}`
+                : novelLines.join('\n');
+            }
+          }
+        }
+        canvas.width = 0;
+        canvas.height = 0;
+      } else {
+        const md = mdPages?.[i - 1]?.trim();
+        if (md) text = fixExtractedText(md);
+      }
+
+      pages.push({ pageNo: i, text: fixExtractedText(text) });
+    }
+  } finally {
+    await ocr.terminate();
   }
   return pages;
 }
@@ -126,17 +224,83 @@ async function extractPptxPages(file, onProgress) {
 
   const parser = new DOMParser();
   const pages = [];
-  for (let i = 0; i < slideEntries.length; i++) {
-    onProgress?.({
-      stage: 'extract',
-      percent: Math.round(10 + ((i + 1) / slideEntries.length) * 35),
-      detail: `Extracting slide ${i + 1} of ${slideEntries.length}...`,
-    });
-    const xml = await zip.files[slideEntries[i]].async('string');
-    const doc = parser.parseFromString(xml, 'application/xml');
-    const nodes = Array.from(doc.getElementsByTagName('a:t'));
-    const text = nodes.map((n) => n.textContent || '').join(' ').replace(/\s+/g, ' ').trim();
-    pages.push({ pageNo: i + 1, text });
+  const ocr = createOcrHelper();
+  try {
+    for (let i = 0; i < slideEntries.length; i++) {
+      const percent = Math.round(10 + ((i + 1) / slideEntries.length) * 35);
+      onProgress?.({
+        stage: 'extract',
+        percent,
+        detail: `Extracting slide ${i + 1} of ${slideEntries.length}...`,
+      });
+      const xml = await zip.files[slideEntries[i]].async('string');
+      const doc = parser.parseFromString(xml, 'application/xml');
+      const pNodes = Array.from(doc.getElementsByTagName('a:p'));
+      let rawSlideText = '';
+      if (pNodes.length > 0) {
+        rawSlideText = pNodes.map((pNode) => {
+          const pPr = pNode.getElementsByTagName('a:pPr')[0];
+          const lvl = Math.min(4, Math.max(0, parseInt(pPr?.getAttribute('lvl') || '0', 10) || 0));
+          // Walk in document order so <a:br/> becomes a line break instead of gluing runs
+          const line = Array.from(pNode.getElementsByTagName('*'))
+            .map((n) => (n.tagName === 'a:br' ? '\n' : n.tagName === 'a:t' ? n.textContent || '' : ''))
+            .join('')
+            .split('\n')
+            .map((part) => part.trim())
+            .filter(Boolean)
+            .join(`\n${'  '.repeat(lvl)}`);
+          if (!line) return '';
+          return `${'  '.repeat(lvl)}${lvl > 0 ? '- ' : ''}${line}`;
+        }).filter(Boolean).join('\n');
+      } else {
+        const nodes = Array.from(doc.getElementsByTagName('a:t'));
+        rawSlideText = nodes.map((n) => n.textContent || '').join(' ');
+      }
+      let text = fixExtractedText(rawSlideText);
+
+      if (text.trim().length < 40) {
+        const slideNum = slideEntries[i].match(/slide(\d+)\.xml$/i)?.[1];
+        const relsEntry = slideNum ? zip.files[`ppt/slides/_rels/slide${slideNum}.xml.rels`] : null;
+        if (relsEntry) {
+          const relsXml = await relsEntry.async('string');
+          const relsDoc = parser.parseFromString(relsXml, 'application/xml');
+          const imagePaths = [];
+          const seen = new Set();
+          for (const rel of Array.from(relsDoc.getElementsByTagName('Relationship'))) {
+            const target = (rel.getAttribute('Target') || '').replace(/\\/g, '/');
+            const match = target.match(/(?:^|\.\.\/|\/)?(ppt\/media\/.+|media\/.+)$/i);
+            if (!match) continue;
+            const resolved = match[1].toLowerCase().startsWith('ppt/') ? match[1] : `ppt/${match[1]}`;
+            if (!/\.(png|jpe?g|webp)$/i.test(resolved)) continue;
+            if (zip.files[resolved] && !zip.files[resolved].dir && !seen.has(resolved)) {
+              seen.add(resolved);
+              imagePaths.push(resolved);
+            }
+          }
+
+          if (imagePaths.length > 0) {
+            onProgress?.({
+              stage: 'extract',
+              percent,
+              detail: `OCR on slide ${i + 1} of ${slideEntries.length}...`,
+            });
+            const ocrParts = [];
+            for (const imgPath of imagePaths) {
+              const blob = await zip.files[imgPath].async('blob');
+              const ocrText = await ocr.recognize(blob);
+              if (ocrText) ocrParts.push(ocrText);
+            }
+            if (ocrParts.length > 0) {
+              text = [text.trim(), ...ocrParts].filter(Boolean).join('\n\n');
+            }
+          }
+        }
+      }
+
+      pages.push({ pageNo: i + 1, text });
+    }
+  } finally {
+    await ocr.terminate();
   }
   return pages;
 }
@@ -161,13 +325,42 @@ async function extractDocxPages(file, onProgress) {
     )
     .filter(Boolean);
 
-  return paginateText(lines.join('\n\n'));
+  let text = fixExtractedText(lines.join('\n\n'));
+  if (text.trim().length < 80) {
+    const mediaEntries = Object.keys(zip.files)
+      .filter((name) => /^word\/media\/.+\.(png|jpe?g|webp)$/i.test(name) && !zip.files[name].dir)
+      .sort()
+      .slice(0, 10);
+
+    if (mediaEntries.length > 0) {
+      const ocr = createOcrHelper();
+      try {
+        const ocrParts = [];
+        for (let idx = 0; idx < mediaEntries.length; idx++) {
+          onProgress?.({
+            stage: 'extract',
+            percent: Math.round(25 + ((idx + 1) / mediaEntries.length) * 20),
+            detail: `OCR on DOCX image ${idx + 1} of ${mediaEntries.length}...`,
+          });
+          const blob = await zip.files[mediaEntries[idx]].async('blob');
+          const ocrText = await ocr.recognize(blob);
+          if (ocrText) ocrParts.push(ocrText);
+        }
+        if (ocrParts.length > 0) {
+          text = [text.trim(), ...ocrParts].filter(Boolean).join('\n\n');
+        }
+      } finally {
+        await ocr.terminate();
+      }
+    }
+  }
+
+  return paginateText(text);
 }
 
 async function extractImageOcrPages(file, onProgress) {
-  const Tesseract = await getTesseract();
   onProgress?.({ stage: 'extract', percent: 15, detail: 'Running OCR on image...' });
-  const result = await Tesseract.recognize(file, 'eng', {
+  const ocr = createOcrHelper({
     logger: (m) => {
       if (m.status === 'recognizing text' && typeof m.progress === 'number') {
         onProgress?.({
@@ -178,22 +371,28 @@ async function extractImageOcrPages(file, onProgress) {
       }
     },
   });
-  return paginateText(result?.data?.text || '');
+  try {
+    return paginateText(await ocr.recognize(file));
+  } finally {
+    await ocr.terminate();
+  }
 }
 
 async function extractPagesByExtension(file, onProgress) {
   const ext = (file.name.split('.').pop() || '').toLowerCase();
-  if (ext === 'pdf') return extractPdfPages(file, onProgress);
-  if (ext === 'pptx') return extractPptxPages(file, onProgress);
-  if (ext === 'docx') return extractDocxPages(file, onProgress);
-  if (ext === 'txt' || ext === 'md') {
+  let pages;
+  if (ext === 'pdf') pages = await extractPdfPages(file, onProgress);
+  else if (ext === 'pptx') pages = await extractPptxPages(file, onProgress);
+  else if (ext === 'docx') pages = await extractDocxPages(file, onProgress);
+  else if (ext === 'txt' || ext === 'md') {
     onProgress?.({ stage: 'extract', percent: 30, detail: 'Reading text file...' });
-    return paginateText(await file.text());
+    pages = paginateText(await file.text());
+  } else if (['png', 'jpg', 'jpeg', 'webp'].includes(ext)) {
+    pages = await extractImageOcrPages(file, onProgress);
+  } else {
+    throw new Error(`Unsupported file type ".${ext}". Supported: pdf, pptx, docx, txt, md, png, jpg, jpeg, webp.`);
   }
-  if (['png', 'jpg', 'jpeg', 'webp'].includes(ext)) {
-    return extractImageOcrPages(file, onProgress);
-  }
-  throw new Error(`Unsupported file type ".${ext}". Supported: pdf, pptx, docx, txt, md, png, jpg, jpeg, webp.`);
+  return pages.map((p) => ({ ...p, text: fixExtractedText(p.text || '') }));
 }
 
 export async function ingestSourceFile({ supabase, userId, subjectId, topicId = null, file, onProgress }) {
@@ -204,7 +403,10 @@ export async function ingestSourceFile({ supabase, userId, subjectId, topicId = 
   onProgress?.({ stage: 'extract', percent: 5, detail: `Preparing ${file.name}...` });
   const pages = await extractPagesByExtension(file, onProgress);
   const nonEmptyPages = pages.filter((p) => p.text.trim().length > 0);
-  const finalPages = nonEmptyPages.length ? pages : [{ pageNo: 1, text: '(No extractable text)' }];
+  if (!nonEmptyPages.length) {
+    throw new Error('File has no readable text content to ingest.');
+  }
+  const finalPages = pages;
 
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
   // First path segment MUST be subjectId to satisfy sources_objects_write storage RLS

@@ -1,7 +1,7 @@
 ---
 name: test-architect
 description: Owns Vitest unit/integration tests across packages and apps, plus agent-browser E2E smoke checks and running the milestone verification gate (pnpm typecheck && pnpm lint && pnpm test).
-tools: Read, Write, Edit, Glob, Grep, Bash
+tools: Read, Write, Edit, Glob, Grep, Bash, mcp__playwright
 model: sonnet
 permissionMode: acceptEdits
 skills: agent-browser, systematic-debugging

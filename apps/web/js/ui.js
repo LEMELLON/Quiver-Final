@@ -31,14 +31,81 @@ export function toast(msg, type = 'info') {
   }, 3600);
 }
 
+const boundModals = new WeakSet();
+const previousFocusMap = new WeakMap();
+const openModalStack = [];
+let escModalListenerBound = false;
+
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled]):not([type="hidden"])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
+
+function ensureEscModalListener() {
+  if (escModalListenerBound) return;
+  escModalListenerBound = true;
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !openModalStack.length) return;
+    const topId = openModalStack[openModalStack.length - 1];
+    e.preventDefault();
+    closeModal(topId);
+  });
+}
+
 export function openModal(id) {
   const el = document.getElementById(id);
-  if (el) el.classList.remove('hidden');
+  if (!el) return;
+
+  ensureEscModalListener();
+
+  if (!boundModals.has(el)) {
+    boundModals.add(el);
+    el.addEventListener('click', (e) => {
+      if (e.target === el) closeModal(id);
+    });
+  }
+
+  if (el.classList.contains('hidden')) {
+    const active = document.activeElement;
+    if (active && !el.contains(active)) {
+      previousFocusMap.set(el, active);
+    }
+    el.classList.remove('hidden');
+  }
+
+  const existingIdx = openModalStack.indexOf(id);
+  if (existingIdx !== -1) openModalStack.splice(existingIdx, 1);
+  openModalStack.push(id);
+
+  const firstFocusable = Array.from(el.querySelectorAll(FOCUSABLE_SELECTOR)).find(
+    (node) => node.offsetParent !== null || node.getClientRects().length > 0
+  );
+  if (firstFocusable) {
+    firstFocusable.focus();
+  } else {
+    if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+    el.focus();
+  }
 }
 
 export function closeModal(id) {
   const el = document.getElementById(id);
-  if (el) el.classList.add('hidden');
+  if (!el) return;
+
+  el.classList.add('hidden');
+
+  const idx = openModalStack.lastIndexOf(id);
+  if (idx !== -1) openModalStack.splice(idx, 1);
+
+  const prev = previousFocusMap.get(el);
+  previousFocusMap.delete(el);
+  if (prev && typeof prev.focus === 'function' && prev.isConnected) {
+    prev.focus();
+  }
 }
 
 export function formatRelative(iso) {

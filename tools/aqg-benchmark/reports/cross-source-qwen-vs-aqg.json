@@ -1,0 +1,128 @@
+{
+  "evaluatedAt": "2026-11-26T22:37:55.760Z",
+  "results": [
+    {
+      "name": "SDLC_Methodologies.pdf",
+      "pageCount": 23,
+      "stage1Candidates": 18,
+      "stage2Sent": 6,
+      "stage2Kept": 5,
+      "verifiedCount": 4,
+      "separatedSnippetCount": 1,
+      "stemLeakCount": 0,
+      "boilerplateLeakCount": 0,
+      "samples": [
+        {
+          "page": 2,
+          "question": "the software ___ process.",
+          "answer": "development",
+          "snippetSeparated": false,
+          "answerScope": "inside"
+        },
+        {
+          "page": 3,
+          "question": "Who is responsible for writing and testing the actual code?",
+          "answer": "Developers write and test the actual code needed to build the system described in the design",
+          "snippetSeparated": false,
+          "answerScope": "inside"
+        },
+        {
+          "page": 5,
+          "question": "What is the Waterfall Model?",
+          "answer": "A traditional, linear process where each phase must finish before the next begins",
+          "snippetSeparated": false,
+          "answerScope": "inside"
+        },
+        {
+          "page": 7,
+          "question": "Spiral ___ — A more better than waterfall does.",
+          "answer": "Model",
+          "snippetSeparated": false,
+          "answerScope": "inside"
+        }
+      ]
+    },
+    {
+      "name": "PPTx (1).pptx",
+      "pageCount": 14,
+      "stage1Candidates": 18,
+      "stage2Sent": 6,
+      "stage2Kept": 4,
+      "verifiedCount": 3,
+      "separatedSnippetCount": 2,
+      "stemLeakCount": 0,
+      "boilerplateLeakCount": 0,
+      "samples": [
+        {
+          "page": 2,
+          "question": "Making ___ by hand from long documents takes hours.",
+          "answer": "quizzes",
+          "snippetSeparated": true,
+          "answerScope": "inside"
+        },
+        {
+          "page": 2,
+          "question": "Teachers spend valuable time reading through pages, identifying key concepts, writing questions, creating answer ___, and marking correct responses all manually.",
+          "answer": "choices",
+          "snippetSeparated": true,
+          "answerScope": "inside"
+        },
+        {
+          "page": 3,
+          "question": "How Our App Works: ___",
+          "answer": "The Big Picture",
+          "snippetSeparated": false,
+          "answerScope": "inside"
+        },
+        {
+          "page": 5,
+          "question": "___ access and data mapping for seamless data flow 06",
+          "answer": "Database",
+          "snippetSeparated": false,
+          "answerScope": "inside"
+        }
+      ]
+    },
+    {
+      "name": "synthetic-ai-security.txt",
+      "pageCount": 1,
+      "stage1Candidates": 13,
+      "stage2Sent": 6,
+      "stage2Kept": 6,
+      "verifiedCount": 4,
+      "separatedSnippetCount": 2,
+      "stemLeakCount": 0,
+      "boilerplateLeakCount": 0,
+      "samples": [
+        {
+          "page": 1,
+          "question": "What does RBAC stand for?",
+          "answer": "Role-Based Access Control",
+          "snippetSeparated": false,
+          "answerScope": "inside"
+        },
+        {
+          "page": 1,
+          "question": "What does TLS stand for?",
+          "answer": "Transport Layer Security",
+          "snippetSeparated": false,
+          "answerScope": "inside"
+        },
+        {
+          "page": 1,
+          "question": "Hashing converts plaintext passwords into what?",
+          "answer": "fixed-length irreversible digests before storage",
+          "snippetSeparated": true,
+          "answerScope": "inside"
+        },
+        {
+          "page": 1,
+          "question": "What security model ensures central security labels govern access across all subjects and objects?",
+          "answer": "Mandatory Access Control",
+          "snippetSeparated": true,
+          "answerScope": "inside"
+        }
+      ]
+    }
+  ]
+}

@@ -97,3 +97,13 @@
 - **Trigger:** Maker AQG sent `query`/`apiKey`/optional `sourceId`, but `/api/aqg` read `topic`/`byok` and required a UUID `sourceId` (400). BYOK keys were also posted to the server's `AI_BASE_URL` regardless of the selected provider. Separately, the server `AI_API_KEY` got `{"error":"Request path cannot be relayed"}` from openrouter.ai for every model (key/account-level, not URL).
 - **Rule:** Never offer a UI option the endpoint can't serve (retrieval RPC is per-source). Resolve provider base URL from the explicit provider choice (`apps/web/api/_ai.js`), prefix provider host in 502 messages, and test handler validation with mocked supabase-js.
 - **Added:** 2026-11-25
+
+## Lesson: Tesseract.js v6/v7 omits `blocks`/`lines`/`words` unless `{ blocks: true }` is passed
+- **Trigger:** In `tesseract.js@7.0.0`, `defaultOutput.blocks` is `false` and top-level `result.data.words`/`lines` are `undefined`, so layout reconstruction silently falls back to flat `data.text`.
+- **Rule:** Always call `worker.recognize(source, undefined, { blocks: true })` and traverse `blocks -> paragraphs -> lines -> words` with a v5 `data.lines` fallback.
+- **Added:** 2026-11-27
+
+## Lesson: Multiline `2b` Card-style header pairing floods cross-corpus AQG with invalid `"___: Title"` items
+- **Trigger:** `2b. Card-style` produced 115/172 `"___: "` items in the 39-source `v6` audit (pairing slide headings, tables, and sibling bullets) and 5/6 garbage `definition` items on `1Database Security.pdf` with 0 entering Cap@20.
+- **Rule:** Remove `2b` Card-style and rely on tightened inline `colonDashMatch`, `nested_3level` `isSubjectless`, and POS-gated prose extractors.
+- **Added:** 2026-11-27

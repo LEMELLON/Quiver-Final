@@ -88,6 +88,59 @@ function findSnippetSpan(normText, snippet) {
   idx = lowerHay.indexOf(lowerNeedle);
   if (idx !== -1) return { start: idx, end: idx + lowerNeedle.length };
 
+  // Punctuation-relaxed fallback (maps stripped indices back to normText indices)
+  const hayChars = [];
+  const hayMap = [];
+  let lastSpace = true;
+  for (let i = 0; i < lowerHay.length; i++) {
+    const ch = lowerHay[i];
+    if (/[\p{L}\p{N}]/u.test(ch)) {
+      hayChars.push(ch);
+      hayMap.push(i);
+      lastSpace = false;
+    } else if (!lastSpace && hayChars.length) {
+      hayChars.push(' ');
+      hayMap.push(i);
+      lastSpace = true;
+    }
+  }
+  const strippedHay = hayChars.join('').trimEnd();
+  const strippedNeedle = lowerNeedle
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (strippedNeedle.length < 2) return null;
+
+  const sIdx = strippedHay.indexOf(strippedNeedle);
+  if (sIdx !== -1 && hayMap[sIdx] != null && hayMap[sIdx + strippedNeedle.length - 1] != null) {
+    return {
+      start: hayMap[sIdx],
+      end: hayMap[sIdx + strippedNeedle.length - 1] + 1,
+    };
+  }
+
+  // Space-collapsed fallback: matches across glued tokens ("examineall" <-> "examine all")
+  const noSpaceChars = [];
+  const noSpaceMap = [];
+  for (let i = 0; i < lowerHay.length; i++) {
+    const ch = lowerHay[i];
+    if (/[\p{L}\p{N}]/u.test(ch)) {
+      noSpaceChars.push(ch);
+      noSpaceMap.push(i);
+    }
+  }
+  const noSpaceHay = noSpaceChars.join('');
+  const noSpaceNeedle = lowerNeedle.replace(/[^\p{L}\p{N}]/gu, '');
+  if (noSpaceNeedle.length < 4) return null;
+
+  const nsIdx = noSpaceHay.indexOf(noSpaceNeedle);
+  if (nsIdx !== -1 && noSpaceMap[nsIdx] != null && noSpaceMap[nsIdx + noSpaceNeedle.length - 1] != null) {
+    return {
+      start: noSpaceMap[nsIdx],
+      end: noSpaceMap[nsIdx + noSpaceNeedle.length - 1] + 1,
+    };
+  }
+
   return null;
 }
 
@@ -108,9 +161,9 @@ export function clearHighlights(container) {
   });
 }
 
-function wrapRangeWithMark(range, { slotClass, qid, highlightId, title }) {
+function wrapRangeWithMark(range, { slotClass, extraClass, qid, highlightId, title }) {
   const mark = document.createElement('mark');
-  mark.className = slotClass;
+  mark.className = extraClass ? `${slotClass} ${extraClass}` : slotClass;
   mark.dataset.hlSlot = slotClass;
   if (qid) mark.dataset.qid = qid;
   if (highlightId) mark.dataset.highlightId = highlightId;
@@ -143,7 +196,7 @@ function wrapRangeWithMark(range, { slotClass, qid, highlightId, title }) {
       subRange.setStart(tn, startOff);
       subRange.setEnd(tn, endOff);
       const subMark = document.createElement('mark');
-      subMark.className = slotClass;
+      subMark.className = extraClass ? `${slotClass} ${extraClass}` : slotClass;
       subMark.dataset.hlSlot = slotClass;
       if (qid) subMark.dataset.qid = qid;
       if (highlightId) subMark.dataset.highlightId = highlightId;
@@ -175,11 +228,12 @@ export function applyHighlights(container, { questions = [], standalone = [], ac
   const items = [];
   questions.forEach((q, idx) => {
     const label = `Q${String((q._displayIndex ?? idx) + 1).padStart(2, '0')}`;
+    const tierNum = [1, 2, 3].includes(Number(q.tier)) ? Number(q.tier) : 1;
     if (q.source_snippet) {
       items.push({ snippet: q.source_snippet, slotClass: 'hl-source', qid: q.id, title: `${label} · Source` });
     }
     if (q.question_snippet) {
-      items.push({ snippet: q.question_snippet, slotClass: 'hl-question', qid: q.id, title: `${label} · Question` });
+      items.push({ snippet: q.question_snippet, slotClass: 'hl-question', extraClass: `hl-tier-${tierNum}`, qid: q.id, title: `${label} · Question (Tier ${tierNum})` });
     }
     if (q.answer_snippet) {
       items.push({ snippet: q.answer_snippet, slotClass: 'hl-answer', qid: q.id, title: `${label} · Answer` });
@@ -223,7 +277,11 @@ export function applyHighlights(container, { questions = [], standalone = [], ac
 
 export function syncActiveHighlight(container, activeQuestionId) {
   if (!container) return;
+  let hasActive = false;
   container.querySelectorAll('mark[data-hl-slot]').forEach((m) => {
-    m.classList.toggle('hl-active', Boolean(activeQuestionId && m.dataset.qid === activeQuestionId));
+    const isActive = Boolean(activeQuestionId && m.dataset.qid === activeQuestionId);
+    m.classList.toggle('hl-active', isActive);
+    if (isActive) hasActive = true;
   });
+  container.classList.toggle('has-active-hl', hasActive);
 }
