@@ -1,5 +1,6 @@
 import { preprocessCanvasForOcr } from './ocr-preprocess.js';
 import { fixExtractedText, groupPdfTextItems, reconstructOcrLayout } from './text-fixer.js';
+import { mirrorToN8n } from './maker-engine/n8n-mirror.js';
 
 const PDFJS_CDN = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js';
 const PDFJS_WORKER_CDN = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
@@ -480,6 +481,20 @@ export async function ingestSourceFile({ supabase, userId, subjectId, topicId = 
     }
     remaining = Boolean(embRes?.remaining);
   }
+
+  mirrorToN8n('rag', {
+    event: 'rag_ingest',
+    filename: file?.name || '',
+    sourceId,
+    pageCount: finalPages.length,
+    chunkCount: chunks.length,
+    samplePages: finalPages.slice(0, 5).map((p) => ({
+      page_no: p.pageNo,
+      chars: p.text.length,
+      preview: p.text.slice(0, 220),
+    })),
+    sampleChunks: chunks.slice(0, 10),
+  });
 
   onProgress?.({ stage: 'done', percent: 100, detail: 'Source ready!' });
   return {

@@ -1087,3 +1087,90 @@ describe('META_REFERENCE_STEM_RE', () => {
     expect(out ?? []).toHaveLength(0);
   });
 });
+
+describe('v15 Prototype Predicate Mode & Anti-Trivia Gates', () => {
+  it('emits subject-first predicate stem matching prototype format for Query optimization', () => {
+    const pages = [{
+      pageNumber: 1,
+      text: 'Query optimization is the process of selecting the most efficient query-evaluation plan from among many strategies for processing a given query.',
+    }];
+    const cands = extractNlCandidates(pages, { maxCandidates: 20, stemStyle: 'predicate' }) as Array<NlCandidate & { stem_style?: string }>;
+    const q = cands.find((c) => c.correct_answer === 'Query optimization');
+    expect(q).toBeDefined();
+    expect(q?.stem_style).toBe('predicate');
+    expect(q?.draft_stem).toBe('is the process of selecting the most efficient query-evaluation plan from among many strategies for processing a given query.');
+  });
+
+  it('skips TOC/Section roadmap pages when real content pages exist', () => {
+    const pages = [
+      {
+        pageNumber: 1,
+        text: 'Chapter 30 Database Security\nSection 30.1 introduces threats\nSection 30.2 covers privileges\nSection 30.3 covers MAC\nSection 30.4 covers SQL injection.',
+      },
+      {
+        pageNumber: 2,
+        text: 'Mandatory access control is a mechanism that enforces multiple levels of security by classifying data and users.',
+      },
+    ];
+    const cands = extractNlCandidates(pages, { maxCandidates: 20, stemStyle: 'predicate' }) as NlCandidate[];
+    expect(cands.some((c) => /Section 30\./i.test(`${c.draft_stem} ${c.correct_answer}`))).toBe(false);
+    expect(cands.some((c) => c.correct_answer === 'Mandatory access control')).toBe(true);
+  });
+
+  it('rejects double-negative inversions and bare ALL-CAPS rule badges', () => {
+    const pages = [{
+      pageNumber: 1,
+      text: [
+        'NO INDIVIDUAL SUBMISSION',
+        'UNIQUE',
+        'Data Warehouse keeps no transactional data in operational tables.',
+        'Discretionary Access Control is a model that restricts access based on user identity.',
+      ].join('\n'),
+    }];
+    const cands = extractNlCandidates(pages, { maxCandidates: 20 }) as NlCandidate[];
+    expect(cands.some((c) => /^(?:UNIQUE|NO INDIVIDUAL SUBMISSION)$/.test(c.correct_answer))).toBe(false);
+    expect(cands.some((c) => /^no\b/i.test(c.correct_answer) && /\bno\b/i.test(c.draft_stem))).toBe(false);
+  });
+
+  it('optional trace hook preserves exact output parity and records sentToAi, passedCapped, blocked, and skippedPages', () => {
+    const pages = [
+      {
+        pageNumber: 1,
+        text: 'Chapter 30 Database Security\nSection 30.1 introduces threats\nSection 30.2 covers privileges\nSection 30.3 covers MAC\nSection 30.4 covers SQL injection.',
+      },
+      {
+        pageNumber: 2,
+        text: [
+          'Query optimization is the process of selecting the most efficient query-evaluation plan from among many strategies.',
+          'Mandatory access control is a mechanism that enforces multiple levels of security by classifying data and users.',
+          'Query optimization is described in Chapter 5 of the textbook.',
+          'Data Warehouse keeps no transactional data in operational tables.',
+        ].join('\n'),
+      },
+    ];
+    const withoutTrace = extractNlCandidates(pages, { maxCandidates: 20, stemStyle: 'predicate' });
+    const fullTrace: Record<string, unknown> = {};
+    const withTrace = extractNlCandidates(pages, { maxCandidates: 20, stemStyle: 'predicate', trace: fullTrace });
+    expect(withTrace).toEqual(withoutTrace);
+    expect(Array.isArray(fullTrace.skippedPages)).toBe(true);
+    expect((fullTrace.skippedPages as Array<{ page: number }>).some((p) => p.page === 1)).toBe(true);
+
+    const cappedTrace: {
+      sentToAi?: Array<{ bucket: string }>;
+      passedCapped?: Array<{ bucket: string; block_code: string }>;
+      blocked?: Array<{ block_code: string; block_reason: string }>;
+      counts?: { rawTotal: number; sentToAi: number; passedCapped: number; blocked: number };
+    } = {};
+    const cappedOut = extractNlCandidates(pages, { maxCandidates: 1, stemStyle: 'predicate', trace: cappedTrace });
+    expect(cappedOut).toHaveLength(1);
+    expect(cappedTrace.sentToAi).toHaveLength(1);
+    expect(cappedTrace.passedCapped?.length).toBeGreaterThanOrEqual(1);
+    expect(cappedTrace.passedCapped?.[0]?.bucket).toBe('passed_capped');
+    expect(cappedTrace.passedCapped?.[0]?.block_code).toBe('capped_overflow');
+    expect(cappedTrace.blocked?.length).toBeGreaterThanOrEqual(1);
+    expect(cappedTrace.blocked?.every((b) => Boolean(b.block_code && b.block_reason))).toBe(true);
+    expect(cappedTrace.counts?.rawTotal).toBe(
+      (cappedTrace.counts?.sentToAi ?? 0) + (cappedTrace.counts?.passedCapped ?? 0) + (cappedTrace.counts?.blocked ?? 0),
+    );
+  });
+});

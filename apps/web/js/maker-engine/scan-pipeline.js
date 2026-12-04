@@ -26,6 +26,7 @@ import {
 } from './prompt-builders.js';
 import { deriveTargetTerm } from './field-sync.js';
 import { buildDocumentTopicOutline, extractNlCandidates, hasStemLeak } from './nl-aqg.js';
+import { isN8nMirrorEnabled, mirrorToN8n } from './n8n-mirror.js';
 import {
   callAi,
   ensureProviderReady,
@@ -562,7 +563,8 @@ function parseSplitItems(rawText) {
 }
 
 async function runSplitJudge({ contentPages, tier, registry, callOpts, isQwenBrowser, emitActivity }) {
-  const candidates = dedupNlCandidates(extractNlCandidates(contentPages, { maxCandidates: SPLIT_MAX_CANDIDATES }));
+  const mirrorTrace = isN8nMirrorEnabled() ? {} : null;
+  const candidates = dedupNlCandidates(extractNlCandidates(contentPages, { maxCandidates: SPLIT_MAX_CANDIDATES, trace: mirrorTrace }));
   if (candidates.length < 1) return null;
   const topicOutline = buildDocumentTopicOutline(contentPages);
   const outlineBlock = topicOutline ? `DOCUMENT OUTLINE:\n${topicOutline}\n\n` : '';
@@ -634,6 +636,25 @@ async function runSplitJudge({ contentPages, tier, registry, callOpts, isQwenBro
       const mcq = buildShuffledMcqChoices(cand.correct_answer, distractors, `${stem}|${cand.target_term}`);
       if (mcq) out.push(buildQwenMcqItem(cand, stem, mcq, tier, registry));
     }
+  }
+  if (isN8nMirrorEnabled()) {
+    mirrorToN8n('aqg', {
+      event: 'aqg_split_judge',
+      provider: getActiveProvider(),
+      model: getActiveModel(),
+      tier,
+      pageCount: contentPages.length,
+      topicOutline,
+      traceCounts: mirrorTrace?.counts || null,
+      sentToAi: mirrorTrace?.sentToAi || [],
+      passedCapped: mirrorTrace?.passedCapped || [],
+      blocked: (mirrorTrace?.blocked || []).slice(0, 60),
+      skippedPages: mirrorTrace?.skippedPages || [],
+      repairedCount: verdicts.length,
+      gatedCount: survivors.length,
+      finalCount: out.length,
+      finalQuestions: out,
+    });
   }
   return { started, questions: out };
 }
@@ -1166,6 +1187,20 @@ export async function runSingleScanPass(session, passNum, { signal, onStatus, on
     questionsCount: session.savedCount + out.length,
     coveredPages: session.coveredPages,
   });
+  if (!isLocalSmallQwenModel(provider, getActiveModel(provider)) && out.length > 0) {
+    mirrorToN8n('aqg', {
+      event: 'aqg_scan_pass',
+      provider,
+      model: getActiveModel(provider),
+      mode: session.mode,
+      passNum,
+      totalPasses: session.totalPasses,
+      pageCount: session.contentPages.length,
+      finalCount: out.length,
+      finalQuestions: out,
+    });
+  }
+
   return {
     questions: out,
     passNum,

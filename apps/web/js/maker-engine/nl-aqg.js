@@ -524,45 +524,104 @@ export function generateDeterministicVariation(cand) {
   return variation;
 }
 
-function scoreCandidate(cand, docTopicSet) {
-  if (!cand) return -1;
+const ROADMAP_OR_LOGISTICS_RE =
+  /\bSections?\s+\d+(?:\.\d+)?\b|\b(?:in this chapter|this chapter (?:discusses|presents|covers|introduces|summarizes)|rest of the chapter|readers interested|will be presented|briefly discusses|gives an overview|provides a brief|all students must|each team must|no individual submission|late submission|course grading|submission guideline)\b/i;
+const SECTION_ANSWER_RE = /^(?:Section|Chapter|Slide|Figure|Table|Unit|Module)\s+\d/i;
+const SINGLE_BADGE_RE = /^(?:UNIQUE|REQUIRED|OPTIONAL|IMPORTANT|NOTE|EXAMPLE|TRUE|FALSE)$/;
+const DOUBLE_PREP_RE = /\b(?:with|of|for|to|by|from|about)\s+(?:in|on|at|for|to|of)\b/i;
+const GENERIC_CLOZE_FILLER_RE = /^(?:numerous \w+|many \w+|several \w+|various \w+|profound\b.*|less thoroughly|medieval cast|spanish|spanish impact|filipino|american)$/i;
+
+export function toPredicateStem(sentence, term) {
+  const s = String(sentence || '').trim();
+  const t = String(term || '').trim();
+  if (!s || !t) return '';
+  const esc = t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const m = new RegExp(`^(?:the|an?)\\s+${esc}\\b\\s*|^${esc}\\b\\s*`, 'i').exec(s);
+  if (!m) return '';
+  return s.slice(m[0].length).trim();
+}
+
+function cleanDropCaps(text) {
+  return String(text || '')
+    .replace(/(^|\n)([B-HJ-Z])\s+([a-z]{2,})\b/g, '$1$2$3')
+    .replace(/(^|\n)([AI])\s+(n)\b/g, '$1$2$3');
+}
+
+function isTocOrOutlinePage(text) {
+  const s = String(text || '');
+  if ((s.match(/\bSections?\s+\d+\.\d+\b/gi) || []).length >= 3) return true;
+  if (
+    /\b(?:chapter\s+outline|table\s+of\s+contents|learning\s+objectives|course\s+syllabus|grading\s+system|course\s+outline|submission\s+guideline)\b/i.test(
+      s.slice(0, 350)
+    ) &&
+    s.length < 2800
+  ) {
+    return true;
+  }
+  if (/(?:^|\n)\s*References\s*(?:\n|$)/i.test(s.slice(0, 120))) return true;
+  return false;
+}
+
+function evaluateCandidate(cand, docTopicSet) {
+  const reject = (blockCode, blockReason, ruleScore = null, adaptiveProb = null) => ({
+    score: -1,
+    ruleScore,
+    adaptiveProb,
+    blockCode,
+    blockReason,
+  });
+  if (!cand) return reject('null_cand', 'Null candidate');
   const ans = cand.correct_answer || '';
   const stem = cand.draft_stem || '';
-  if (ans.length < 2 || stem.length < 10) return -1;
-  if (BOILERPLATE_LINE_RE.test(ans) || BOILERPLATE_LINE_RE.test(cand.target_term)) return -1;
-  if (/^https?:\/\//i.test(ans)) return -1;
-  if (/^(?:\d+(?:st|nd|rd|th)|First|Second|Third|Fourth|Fifth|Sixth|Seventh)$/i.test(ans)) return -1;
-  if (/^\d+\.\d+\b/.test(ans) || /^\d+\.\d+\b/.test(cand.target_term)) return -1;
-  if (CONTD_SUFFIX_RE.test(ans) || CONTD_SUFFIX_RE.test(cand.target_term) || /cont['’]?d\.?/i.test(stem)) return -1;
-  if (isGluedToken(ans) || isGluedToken(stem)) return -1;
-  if (isOcrNoise(ans) || isOcrNoise(stem)) return -1;
-  if (isCodeOrFormulaLine(ans) || isCodeOrFormulaLine(stem)) return -1;
+  if (ans.length < 2 || stem.length < 10) return reject('too_short', 'Answer < 2 chars or stem < 10 chars');
+  if (BOILERPLATE_LINE_RE.test(ans) || BOILERPLATE_LINE_RE.test(cand.target_term)) return reject('boilerplate_line', 'Matched syllabus/header/boilerplate regex');
+  if (/^https?:\/\//i.test(ans)) return reject('url_answer', 'URL answer');
+  if (/^(?:\d+(?:st|nd|rd|th)|First|Second|Third|Fourth|Fifth|Sixth|Seventh)$/i.test(ans)) return reject('ordinal_answer', 'Bare ordinal answer');
+  if (/^\d+\.\d+\b/.test(ans) || /^\d+\.\d+\b/.test(cand.target_term)) return reject('section_number', 'Section number in answer/target');
+  if (CONTD_SUFFIX_RE.test(ans) || CONTD_SUFFIX_RE.test(cand.target_term) || /cont['’]?d\.?/i.test(stem)) return reject('contd_marker', "Slide continuation marker (cont'd)");
+  if (isGluedToken(ans) || isGluedToken(stem)) return reject('glued_token', 'Glued OCR/layout token');
+  if (isOcrNoise(ans) || isOcrNoise(stem)) return reject('ocr_noise', 'OCR noise detected');
+  if (isCodeOrFormulaLine(ans) || isCodeOrFormulaLine(stem)) return reject('code_or_formula', 'Code or formula line');
+  // v15 hard gates: textbook roadmaps, course logistics, double negatives, acronym leaks, badges, grammar stubs
+  if (ROADMAP_OR_LOGISTICS_RE.test(stem) || ROADMAP_OR_LOGISTICS_RE.test(ans) || SECTION_ANSWER_RE.test(ans)) return reject('roadmap_logistics', 'Textbook roadmap, logistics, or section reference');
+  if (SINGLE_BADGE_RE.test(ans.trim())) return reject('trivial_badge', 'Trivial single-word badge answer');
+  if (
+    (/^(?:no|not|never|none|less|without)\b/i.test(ans.trim()) || /^non-/i.test(ans.trim())) &&
+    /\b(?:no|not|never|cannot|can't|doesn't|don't|without)\b/i.test(stem)
+  ) {
+    return reject('double_negative', 'Double-negative stem + answer');
+  }
+  if (/\bnot as\s+___\s+as\b/i.test(stem) && /^(?:less|more)\b/i.test(ans.trim())) return reject('not_as_blank_as', 'Ambiguous "not as ___ as" comparison');
+  const stemAcros = new Set(stem.match(/\b[A-Z]{2,6}\b/g) || []);
+  if ((ans.match(/\b[A-Z]{2,6}\b/g) || []).some((a) => stemAcros.has(a))) return reject('acronym_in_stem', 'Acronym in answer also appears in stem');
+  if (cand.indicator !== 'acronym' && DOUBLE_PREP_RE.test(stem)) return reject('double_prep', 'Double preposition grammar error in stem');
+  if (/^___\s*[:–—-]\s*/.test(stem) && stem.replace(/^___\s*[:–—-]\s*/, '').split(/\s+/).filter(Boolean).length < 5) return reject('short_colon_stub', 'Blank-colon stub under 5 words');
   // Reject truncated stems ending in dangling prepositions/articles/conjunctions or trailing hyphen (exempt "stand for?" acronyms)
   if (
     cand.indicator !== 'acronym' &&
     (/-\s*[.?]?$/.test(stem) || /\b(?:and|or|of|to|in|on|for|by|with|from|the|a|an|its|their|include|includes)\s*[.?]?$/i.test(stem))
   ) {
-    return -1;
+    return reject('dangling_end', 'Stem ends with trailing hyphen, preposition, article, or conjunction');
   }
   // Reject stems truncated on a dangling auxiliary/copula ("... exam and was!")
-  if (cand.indicator !== 'acronym' && DANGLING_AUX_END_RE.test(stem)) return -1;
+  if (cand.indicator !== 'acronym' && DANGLING_AUX_END_RE.test(stem)) return reject('dangling_aux', 'Stem ends with dangling auxiliary/copula');
   // Reject single-letter OCR subjects ("L was born in ___, Laguna.")
-  if (SINGLE_LETTER_SUBJ_RE.test(stem) || SINGLE_LETTER_SUBJ_RE.test(String(cand.question_snippet || ''))) return -1;
+  if (SINGLE_LETTER_SUBJ_RE.test(stem) || SINGLE_LETTER_SUBJ_RE.test(String(cand.question_snippet || ''))) return reject('single_letter_subj', 'Single-letter OCR subject artifact');
   // Reject textbook chapter/section cross-references
-  if (CHAPTER_XREF_RE.test(stem) || CHAPTER_XREF_RE.test(ans) || /^Chapter$/i.test(ans)) return -1;
+  if (CHAPTER_XREF_RE.test(stem) || CHAPTER_XREF_RE.test(ans) || /^Chapter$/i.test(ans)) return reject('chapter_xref', 'Textbook chapter/section cross-reference');
   // List answers must not be figure captions or numbered TOC entries
-  if ((cand.indicator === 'heading_bullet' || cand.indicator === 'enumeration') && (CAPTION_OR_TOC_RE.test(ans) || hasStemLeak(cand.target_term, ans))) return -1;
+  if ((cand.indicator === 'heading_bullet' || cand.indicator === 'enumeration') && (CAPTION_OR_TOC_RE.test(ans) || hasStemLeak(cand.target_term, ans))) return reject('caption_or_toc', 'Figure caption, TOC entry, or target leak in list item');
   // Reject ALL-CAPS multi-word cover titles (e.g. "SYSTEM DEVELOPMENT" / "LIFECYCLE AND")
   const isAllCapsMulti = (s) => s.length >= 6 && s === s.toUpperCase() && /\s/.test(s) && /[A-Z]/.test(s);
-  if (isAllCapsMulti(ans) || isAllCapsMulti(cand.target_term)) return -1;
+  if (isAllCapsMulti(ans) || isAllCapsMulti(cand.target_term)) return reject('all_caps_title', 'ALL-CAPS multi-word cover title');
   // Reject clipped answers ending in a dangling article, conjunction, or preposition
-  if (/\b(?:the|a|an|and|or|of|to|in|on|for|by|with|from|into)$/i.test(ans)) return -1;
+  if (/\b(?:the|a|an|and|or|of|to|in|on|for|by|with|from|into)$/i.test(ans)) return reject('clipped_answer', 'Clipped answer ending in article/conjunction/preposition');
   // Reject unbalanced opening parenthesis in clipped answers
-  if ((ans.match(/\(/g)?.length || 0) > (ans.match(/\)/g)?.length || 0)) return -1;
+  if ((ans.match(/\(/g)?.length || 0) > (ans.match(/\)/g)?.length || 0)) return reject('unbalanced_paren', 'Unbalanced opening parenthesis in answer');
   // Reject stem leaks (literal word-boundary, acronym-expansion initials, and root overlap)
-  if (hasStemLeak(stem, ans, { indicator: cand.indicator })) return -1;
+  if (hasStemLeak(stem, ans, { indicator: cand.indicator })) return reject('stem_leak', 'Answer or root leaks in stem');
   // Dummy/anaphoric/prepositional/fragment subjects never make a valid definition/causal target
-  if ((cand.indicator === 'definition' || cand.indicator === 'causal') && isBadSubjectTerm(cand.target_term)) return -1;
+  if ((cand.indicator === 'definition' || cand.indicator === 'causal') && isBadSubjectTerm(cand.target_term)) return reject('bad_subject', 'Dummy, anaphoric, or fragment subject term');
 
   let score = 45;
   const prior = {
@@ -572,7 +631,7 @@ function scoreCandidate(cand, docTopicSet) {
     nested_3level: 27,
     wh_facet: 26,
     enumeration: 24,
-    heading_bullet: 20,
+    heading_bullet: 14,
     role: 22,
     causal: 21,
     passive: 21,
@@ -600,14 +659,20 @@ function scoreCandidate(cand, docTopicSet) {
 
   if (PRONOUN_SUBJ_RE.test(cand.target_term)) score -= 35;
   if (cand.indicator === 'cloze' && TIER_D_STOPWORDS.has(ans.toLowerCase())) score -= 40;
+  if (cand.indicator === 'cloze' && GENERIC_CLOZE_FILLER_RE.test(ans.trim())) score -= 15;
 
-  if (score < 45) return -1; // rule-score gate preserved (blend would otherwise shift the cutoff)
+  if (score < 45) return reject('low_rule_score', `Rule score ${score} < 45`, score, null); // rule-score gate preserved (blend would otherwise shift the cutoff)
   const adaptiveProb = scoreWithAdaptiveWeights(cand, docTopicSet);
-  if (adaptiveProb < 22 && cand.indicator !== 'acronym' && cand.indicator !== 'wh_facet' && cand.indicator !== 'nested_3level' && cand.indicator !== 'nested_parent_child') return -1;
+  if (adaptiveProb < 22 && cand.indicator !== 'acronym' && cand.indicator !== 'wh_facet' && cand.indicator !== 'nested_3level' && cand.indicator !== 'nested_parent_child') return reject('low_adaptive_prob', `Adaptive prob ${adaptiveProb} < 22`, score, adaptiveProb);
   const blended = Math.round(score * 0.94 + adaptiveProb * 0.06);
 
   // Tier D cloze never outranks a structural candidate
-  return cand.indicator === 'cloze' ? Math.min(blended, 59) : blended;
+  const finalScore = cand.indicator === 'cloze' ? Math.min(blended, 59) : blended;
+  return { score: finalScore, ruleScore: score, adaptiveProb, blockCode: null, blockReason: null };
+}
+
+function scoreCandidate(cand, docTopicSet) {
+  return evaluateCandidate(cand, docTopicSet).score;
 }
 
 function makeCandidate({
@@ -634,6 +699,16 @@ function makeCandidate({
   const cleanAnswer = stripUnbalancedParen(deriveTargetTerm(answerSnippet));
   if (!cleanTarget || !cleanAnswer || cleanTarget.length < 2 || cleanAnswer.length < 2) return null;
   const stem = draftStem || deriveBlankStem(questionSnippet, cleanAnswer) || `What ${indicator === 'causal' ? 'does' : 'is'} ${cleanTarget}?`;
+  const SUBJECT_FIRST_INDICATORS = new Set(['definition', 'causal', 'nested_parent_child', 'nested_3level', 'passive']);
+  let predicateStem = null;
+  if (SUBJECT_FIRST_INDICATORS.has(indicator)) {
+    if (/^___\s+/.test(stem)) {
+      predicateStem = stem.replace(/^___\s+/, '');
+    } else if (cleanAnswer.toLowerCase() === cleanTarget.toLowerCase()) {
+      const stripped = toPredicateStem(questionSnippet, cleanAnswer);
+      if (stripped && stripped.length >= 10) predicateStem = stripped;
+    }
+  }
   const cand = {
     indicator,
     source_page: pageNo,
@@ -644,6 +719,8 @@ function makeCandidate({
     answer_snippet: cleanAnswer,
     correct_answer: cleanAnswer,
     draft_stem: stem,
+    stem_style: 'blank',
+    predicate_stem: predicateStem,
     tier,
     peer_terms: peerTerms,
     answer_scope: answerScope,
@@ -854,18 +931,26 @@ function buildHierarchyTree(nodes) {
  * Extracts deterministic cross-page, nested subject-hierarchy MCQ candidates
  * using Overgenerate-and-Rank (no early exit during extraction).
  */
-export function extractNlCandidates(pages = [], { maxCandidates = 20 } = {}) {
+export function extractNlCandidates(pages = [], { maxCandidates = 20, stemStyle = 'blank', trace = null } = {}) {
   const rawPool = [];
   const docFreqMap = new Map();
   const docTopicSet = new Set();
   const knownTerms = new Map(); // normalized key -> { targetTerm, answerSnippet, pageNo }
+  const collectTrace = Boolean(trace && typeof trace === 'object');
 
-  // Pre-clean all pages while preserving indentation
-  const cleanedPages = pages.map((page) => {
+  // Pre-clean all pages while preserving indentation (with v15 drop-cap cleanup & TOC/Outline skip)
+  const rawCleanedPages = pages.map((page) => {
     const pageNo = Number(page.page_no || page.pageNumber || 1);
-    const cleaned = stripBoilerplatePreserveIndent(page.extracted_text || page.text || '');
+    const cleaned = stripBoilerplatePreserveIndent(cleanDropCaps(page.extracted_text || page.text || ''));
     return { pageNo, cleaned, lines: cleaned ? cleaned.split('\n') : [] };
   });
+  const nonTocPages = rawCleanedPages.filter((pg) => !isTocOrOutlinePage(pg.cleaned));
+  const cleanedPages = nonTocPages.length > 0 ? nonTocPages : rawCleanedPages;
+  const skippedPages = collectTrace && nonTocPages.length > 0
+    ? rawCleanedPages
+      .filter((pg) => isTocOrOutlinePage(pg.cleaned))
+      .map((pg) => ({ page: pg.pageNo, reason: 'toc_or_outline_page' }))
+    : [];
 
   // Dynamic digit-normalized repeated-footer/header stripping across >= 25% of pages (min 3 pages)
   if (cleanedPages.length >= 3) {
@@ -1119,9 +1204,13 @@ export function extractNlCandidates(pages = [], { maxCandidates = 20 } = {}) {
         if (sameLevel && b.length >= 2 && b.length <= 120 && !VERB_ENDING_PARENT_RE.test(b) && !CAPTION_OR_TOC_RE.test(b) && !CHAPTER_XREF_RE.test(b) && !hasStemLeak(heading, b)) bullets.push(b);
         j += 1;
       }
-      if (bullets.length >= 2 && !isBadHeading(heading)) {
+      const isEnumKeyword = ENUM_HEADING_RE.test(heading);
+      const minBullets = isEnumKeyword ? 2 : 3;
+      const isGenericHeading =
+        /^(?:Overview|Summary|Introduction|Agenda|Example|Activity|Requirements|Deliverables|Submission|Grading|Schedule|Notes)$/i.test(heading) ||
+        (!isEnumKeyword && heading.split(/\s+/).filter((w) => w.length >= 3).length < 2);
+      if (bullets.length >= minBullets && !isBadHeading(heading) && !isGenericHeading) {
         const snippet = [rawLine, ...bullets.map((b) => `- ${b}`)].join('\n');
-        const isEnumKeyword = ENUM_HEADING_RE.test(heading);
         const draftStem = isEnumKeyword
           ? `Which of the following is one of the ${heading.replace(/^types of\s+/i, '').toLowerCase()}?`
           : `Which of the following is associated with ${heading}?`;
@@ -1422,7 +1511,7 @@ export function extractNlCandidates(pages = [], { maxCandidates = 20 } = {}) {
       }
 
       // 3b. "X is defined as / refers to / means / is a/an/the / is often called Y" -> Primary Long-Stem -> Short-Term
-      const defMatch = /^([A-Z][A-Za-z0-9\s()-]{2,55}?)\s+(?:is defined as|is often called|is known as|refers to|means|is an?|is the|consists of|comprises)\s+([^.;]{4,140})/i.exec(coreSent);
+      const defMatch = /^([A-Z][A-Za-z0-9\s()-]{2,55}?)\s+(?:is defined as|can be defined as|is often called|is known as|refers to|means|is an?|is the|are an?|are the|was an?|was the|were|consists of|comprises)\s+([^.;]{4,240})/i.exec(coreSent);
       if (defMatch) {
         const [, subj, pred] = defMatch;
         const cleanSubj = subj.trim();
@@ -1543,11 +1632,14 @@ export function extractNlCandidates(pages = [], { maxCandidates = 20 } = {}) {
       }
 
       // 3d. Passive voice (present + past narrative + compound clause split)
-      const passiveMatch = /^([A-Z][A-Za-z0-9\s()-]{2,55}?)\s+(?:is|are)\s+(?:used\s+to|encrypted\s+by|protected\s+by|controlled\s+by|handled\s+by|enforced\s+by)\s+([^.;]{4,110})/i.exec(coreSent);
+      const passiveMatch = /^([A-Z][A-Za-z0-9\s()-]{2,55}?)\s+(?:is|are)\s+(?:used\s+to|encrypted\s+by|protected\s+by|controlled\s+by|handled\s+by|enforced\s+by)\s+([^.;]{4,160})/i.exec(coreSent);
       if (passiveMatch) {
         const [, subj, obj] = passiveMatch;
         const cleanSubj = subj.trim();
         coveredSentences.add(sent);
+        const subjWords = cleanSubj.split(/\s+/).filter(Boolean).length;
+        const objWords = obj.trim().split(/\s+/).filter(Boolean).length;
+        const preferSubj = subjWords <= 5 && !isBadSubjectTerm(cleanSubj) && objWords >= 5 && obj.trim().length > cleanSubj.length;
         rawPool.push(makeCandidate({
           indicator: 'passive',
           pageNo: sentPage,
@@ -1555,8 +1647,10 @@ export function extractNlCandidates(pages = [], { maxCandidates = 20 } = {}) {
           targetTerm: cleanSubj,
           sourceSnippet: blockSource,
           questionSnippet: sent,
-          answerSnippet: obj,
-          draftStem: deriveBlankStem(sent, obj) || `How is ${cleanSubj} handled?`,
+          answerSnippet: preferSubj ? cleanSubj : obj,
+          draftStem: preferSubj
+            ? (sent.includes(cleanSubj) ? sent.replace(cleanSubj, '___') : `___ ${coreSent.slice(cleanSubj.length).trim()}`)
+            : (deriveBlankStem(sent, obj) || `How is ${cleanSubj} handled?`),
           tier: 2,
         }));
         continue;
@@ -1706,23 +1800,108 @@ export function extractNlCandidates(pages = [], { maxCandidates = 20 } = {}) {
   // Stage 4: Score, Hard-Filter, Deduplicate, and Global Rank with Per-Page Diversity
   let scored = [];
   const seenKeys = new Set();
+  const evalMap = collectTrace ? new Map() : null;
+  const traceBlocked = [];
+  const formatTraceItem = (cand, { bucket, rank = null, blockCode = null, blockReason = null, ev = null }) => {
+    const usePredicate = stemStyle === 'predicate' && Boolean(cand.predicate_stem);
+    return {
+      page: cand.source_page,
+      indicator: cand.indicator,
+      stem_style: usePredicate ? 'predicate' : (cand.stem_style || 'blank'),
+      draft_stem: usePredicate ? cand.predicate_stem : cand.draft_stem,
+      correct_answer: cand.correct_answer,
+      target_term: cand.target_term,
+      source_snippet: String(cand.source_snippet || cand.question_snippet || '').slice(0, 320),
+      score: cand.score ?? (ev && ev.score >= 0 ? ev.score : null),
+      rule_score: ev?.ruleScore ?? null,
+      adaptive_prob: ev?.adaptiveProb ?? null,
+      bucket,
+      block_code: blockCode,
+      block_reason: blockReason,
+      rank,
+    };
+  };
+
   for (const cand of rawPool) {
     if (!cand) continue;
-    const s = scoreCandidate(cand, docTopicSet);
-    if (s < 0) continue; // hard/rule/adaptive gates applied inside scoreCandidate
+    const ev = collectTrace ? evaluateCandidate(cand, docTopicSet) : null;
+    const s = ev ? ev.score : scoreCandidate(cand, docTopicSet);
+    if (s < 0) {
+      if (collectTrace) {
+        traceBlocked.push(formatTraceItem(cand, {
+          bucket: 'blocked',
+          blockCode: ev.blockCode,
+          blockReason: ev.blockReason,
+          ev,
+        }));
+      }
+      continue; // hard/rule/adaptive gates applied inside scoreCandidate
+    }
     const key = `${cand.source_page}:${cand.target_term.toLowerCase()}:${String(cand.question_snippet || '').slice(0, 30).toLowerCase()}:${String(cand.draft_stem || '').slice(0, 18).toLowerCase()}`;
-    if (seenKeys.has(key)) continue;
+    if (seenKeys.has(key)) {
+      if (collectTrace) {
+        traceBlocked.push(formatTraceItem(cand, {
+          bucket: 'blocked',
+          blockCode: 'dedup_seen_key',
+          blockReason: 'Duplicate page + target + snippet/stem key',
+          ev,
+        }));
+      }
+      continue;
+    }
     seenKeys.add(key);
     cand.score = s;
+    if (collectTrace) evalMap.set(cand, ev);
     scored.push(cand);
   }
-  // Tier D cloze only backfills thin sources; drop it once >= 10 structural candidates exist
-  if (scored.filter((c) => c.indicator !== 'cloze').length >= 10) {
+  // Tier D cloze only backfills thin sources; drop it once >= 6 structural candidates exist
+  if (scored.filter((c) => c.indicator !== 'cloze').length >= 6) {
+    if (collectTrace) {
+      for (const c of scored) {
+        if (c.indicator === 'cloze') {
+          traceBlocked.push(formatTraceItem(c, {
+            bucket: 'blocked',
+            blockCode: 'cloze_pruned',
+            blockReason: 'Tier-D cloze dropped (>= 6 structural candidates exist)',
+            ev: evalMap.get(c),
+          }));
+        }
+      }
+    }
     scored = scored.filter((c) => c.indicator !== 'cloze');
   }
 
+  const applyStemStyle = (list) => {
+    if (stemStyle === 'predicate') {
+      for (const c of list) {
+        if (c.predicate_stem) {
+          c.draft_stem = c.predicate_stem;
+          c.stem_style = 'predicate';
+        }
+      }
+    }
+    return list;
+  };
+
   if (!Number.isFinite(maxCandidates)) {
-    return scored.sort((a, b) => a.source_page - b.source_page || b.score - a.score);
+    const ordered = scored.sort((a, b) => a.source_page - b.source_page || b.score - a.score);
+    if (collectTrace) {
+      const rankSorted = [...ordered].sort((a, b) => b.score - a.score || a.source_page - b.source_page);
+      const rankByCand = new Map(rankSorted.map((c, idx) => [c, idx + 1]));
+      const sentToAi = ordered.map((c) => formatTraceItem(c, { bucket: 'sent_to_ai', rank: rankByCand.get(c), ev: evalMap.get(c) }));
+      trace.skippedPages = skippedPages;
+      trace.sentToAi = sentToAi;
+      trace.passedCapped = [];
+      trace.blocked = traceBlocked;
+      trace.counts = {
+        rawTotal: sentToAi.length + traceBlocked.length,
+        sentToAi: sentToAi.length,
+        passedCapped: 0,
+        blocked: traceBlocked.length,
+        skippedPages: skippedPages.length,
+      };
+    }
+    return applyStemStyle(ordered);
   }
 
   // Global rank DESC, then select top maxCandidates with per-page diversity cap (min 3/page in pass 1)
@@ -1742,9 +1921,42 @@ export function extractNlCandidates(pages = [], { maxCandidates = 20 } = {}) {
   }
   for (const cand of scored) {
     if (picked.length >= maxCandidates) break;
-    if (!pickedIds.has(cand)) picked.push(cand);
+    if (!pickedIds.has(cand)) {
+      picked.push(cand);
+      pickedIds.add(cand);
+    }
+  }
+
+  const orderedPicked = picked.sort((a, b) => a.source_page - b.source_page);
+  if (collectTrace) {
+    const rankByCand = new Map(scored.map((c, idx) => [c, idx + 1]));
+    const sentToAi = orderedPicked.map((c) => formatTraceItem(c, {
+      bucket: 'sent_to_ai',
+      rank: rankByCand.get(c),
+      ev: evalMap.get(c),
+    }));
+    const passedCapped = scored
+      .filter((c) => !pickedIds.has(c))
+      .map((c) => formatTraceItem(c, {
+        bucket: 'passed_capped',
+        rank: rankByCand.get(c),
+        blockCode: 'capped_overflow',
+        blockReason: `Passed AQG gates, cut by maxCandidates=${maxCandidates} cap`,
+        ev: evalMap.get(c),
+      }));
+    trace.skippedPages = skippedPages;
+    trace.sentToAi = sentToAi;
+    trace.passedCapped = passedCapped;
+    trace.blocked = traceBlocked;
+    trace.counts = {
+      rawTotal: sentToAi.length + passedCapped.length + traceBlocked.length,
+      sentToAi: sentToAi.length,
+      passedCapped: passedCapped.length,
+      blocked: traceBlocked.length,
+      skippedPages: skippedPages.length,
+    };
   }
 
   // Return in chronological page order for clean quiz progression
-  return picked.sort((a, b) => a.source_page - b.source_page);
+  return applyStemStyle(orderedPicked);
 }
