@@ -157,41 +157,6 @@ export type Database = {
         }
         Relationships: []
       }
-      printable_exams: {
-        Row: {
-          answer_sheet_layout: Json
-          created_at: string
-          id: string
-          qr_payload: Json
-          reviewer_id: string
-          version_hash: string
-        }
-        Insert: {
-          answer_sheet_layout: Json
-          created_at?: string
-          id?: string
-          qr_payload: Json
-          reviewer_id: string
-          version_hash: string
-        }
-        Update: {
-          answer_sheet_layout?: Json
-          created_at?: string
-          id?: string
-          qr_payload?: Json
-          reviewer_id?: string
-          version_hash?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "printable_exams_reviewer_id_fkey"
-            columns: ["reviewer_id"]
-            isOneToOne: false
-            referencedRelation: "reviewers"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -661,147 +626,6 @@ export type Database = {
           },
         ]
       }
-      reviewer_elements: {
-        Row: {
-          element_type: string
-          h: number
-          id: string
-          override_payload: Json
-          page_index: number
-          reviewer_id: string
-          source_figure_id: string | null
-          source_highlight_id: string | null
-          source_question_id: string | null
-          style_json: Json
-          updated_at: string
-          w: number
-          x: number
-          y: number
-          z_index: number
-        }
-        Insert: {
-          element_type: string
-          h?: number
-          id?: string
-          override_payload?: Json
-          page_index?: number
-          reviewer_id: string
-          source_figure_id?: string | null
-          source_highlight_id?: string | null
-          source_question_id?: string | null
-          style_json?: Json
-          updated_at?: string
-          w?: number
-          x?: number
-          y?: number
-          z_index?: number
-        }
-        Update: {
-          element_type?: string
-          h?: number
-          id?: string
-          override_payload?: Json
-          page_index?: number
-          reviewer_id?: string
-          source_figure_id?: string | null
-          source_highlight_id?: string | null
-          source_question_id?: string | null
-          style_json?: Json
-          updated_at?: string
-          w?: number
-          x?: number
-          y?: number
-          z_index?: number
-        }
-        Relationships: [
-          {
-            foreignKeyName: "reviewer_elements_reviewer_id_fkey"
-            columns: ["reviewer_id"]
-            isOneToOne: false
-            referencedRelation: "reviewers"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "reviewer_elements_source_figure_id_fkey"
-            columns: ["source_figure_id"]
-            isOneToOne: false
-            referencedRelation: "source_figures"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "reviewer_elements_source_highlight_id_fkey"
-            columns: ["source_highlight_id"]
-            isOneToOne: false
-            referencedRelation: "standalone_highlights"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "reviewer_elements_source_question_id_fkey"
-            columns: ["source_question_id"]
-            isOneToOne: false
-            referencedRelation: "questions"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      reviewers: {
-        Row: {
-          created_at: string
-          id: string
-          mode: string
-          owner_id: string | null
-          revision: number
-          subject_id: string
-          title: string
-          topic_id: string | null
-          updated_at: string
-        }
-        Insert: {
-          created_at?: string
-          id?: string
-          mode?: string
-          owner_id?: string | null
-          revision?: number
-          subject_id: string
-          title: string
-          topic_id?: string | null
-          updated_at?: string
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          mode?: string
-          owner_id?: string | null
-          revision?: number
-          subject_id?: string
-          title?: string
-          topic_id?: string | null
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "reviewers_owner_id_fkey"
-            columns: ["owner_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "reviewers_subject_id_fkey"
-            columns: ["subject_id"]
-            isOneToOne: false
-            referencedRelation: "subjects"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "reviewers_topic_id_fkey"
-            columns: ["topic_id"]
-            isOneToOne: false
-            referencedRelation: "topics"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       source_chunks: {
         Row: {
           char_end: number | null
@@ -1263,21 +1087,8 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      create_printable_exam: {
-        Args: {
-          p_question_ids: string[]
-          p_quiz_id: string
-          p_reviewer_id: string
-        }
-        Returns: Json
-      }
       default_variant_id: { Args: { p_question_id: string }; Returns: string }
-      exam_items_hash: {
-        Args: { p_question_ids: string[]; p_quiz_id: string }
-        Returns: Json
-      }
       finish_session: { Args: { p_session_id: string }; Returns: Json }
-      get_printable_exam: { Args: { p_exam_id: string }; Returns: Json }
       get_quiz_answer_keys: {
         Args: { p_quiz_id: string }
         Returns: {

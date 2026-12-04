@@ -24,7 +24,6 @@ let topics = [];
 let selectedTopicId = null;
 let sources = [];
 let quizzes = [];
-let reviewers = [];
 let editingSubjectId = null;
 let quickCreateKind = null;
 let searchQuery = '';
@@ -101,7 +100,6 @@ function handleGlobalSearch(q) {
   if (activeSubjectId) {
     renderSources();
     renderQuizzes();
-    renderReviewers();
   }
 }
 
@@ -127,7 +125,7 @@ async function init() {
   renderNav('repo', currentUser, {
     onNewSubject: openCreateSubjectModal,
     onSearch: handleGlobalSearch,
-    searchPlaceholder: 'Search subjects, sources, quizzes, reviewers...',
+    searchPlaceholder: 'Search subjects, sources, quizzes...',
   });
 
   wireModalClosers();
@@ -266,24 +264,20 @@ async function loadSubjectWorkspace(subjectId) {
   document.getElementById('uploadSourceBtn').classList.toggle('hidden', !editable);
   document.getElementById('importQuizBtn').classList.toggle('hidden', !editable);
   document.getElementById('newQuizBtn').classList.toggle('hidden', !editable);
-  document.getElementById('newReviewerBtn').classList.toggle('hidden', !editable);
 
-  const [tRes, sRes, qRes, rRes] = await Promise.all([
+  const [tRes, sRes, qRes] = await Promise.all([
     supabase.from('topics').select('*').eq('subject_id', subjectId).order('sort_order').order('created_at'),
     supabase.from('sources').select('*').eq('subject_id', subjectId).order('created_at', { ascending: false }),
     supabase.from('quizzes').select('*').eq('subject_id', subjectId).order('updated_at', { ascending: false }),
-    supabase.from('reviewers').select('*').eq('subject_id', subjectId).order('updated_at', { ascending: false }),
   ]);
 
   topics = tRes.data || [];
   sources = sRes.data || [];
   quizzes = qRes.data || [];
-  reviewers = rRes.data || [];
 
   renderTopics();
   renderSources();
   renderQuizzes();
-  renderReviewers();
 }
 
 function renderTopics() {
@@ -307,7 +301,6 @@ function renderTopics() {
       renderTopics();
       renderSources();
       renderQuizzes();
-      renderReviewers();
     });
   });
 
@@ -508,55 +501,6 @@ async function exportQuizV2(quizId) {
   }
 }
 
-function renderReviewers() {
-  const grid = document.getElementById('reviewersGrid');
-  const list = filterByTopic(reviewers).filter((r) => matchesSearch([r.title, r.mode]));
-  if (!list.length) {
-    grid.innerHTML = `<p class="text-mute" style="font-size:0.86rem;">${searchQuery ? 'No matching reviewers.' : 'No reviewers yet.'}</p>`;
-    return;
-  }
-  grid.innerHTML = list
-    .map(
-      (r) => `
-      <article class="thumb-card" style="cursor:default;">
-        <div class="thumb-cover" style="background:linear-gradient(135deg, rgba(124, 92, 255, 0.2), rgba(17, 20, 28, 0.94));">
-          <div class="thumb-cover-art">
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#c4b5fd" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="3" width="18" height="18" rx="2"/>
-              <path d="M3 9h18"/>
-              <path d="M9 21V9"/>
-            </svg>
-            <span style="font-size:0.74rem;font-weight:600;color:#c4b5fd;">${esc(r.mode)}</span>
-          </div>
-          <div class="thumb-hover-actions">
-            <a class="btn btn-violet btn-sm" href="/reviewer.html?reviewerId=${esc(r.id)}">Open Studio</a>
-            ${canEdit() ? `<button class="btn btn-danger btn-sm" data-del-reviewer="${esc(r.id)}" type="button">Delete</button>` : ''}
-          </div>
-        </div>
-        <div class="thumb-meta">
-          <div class="thumb-badge-row">
-            <span class="thumb-pill">${esc(r.mode)}</span>
-            ${canEdit() ? `<button class="thumb-inline-btn danger" data-del-reviewer="${esc(r.id)}" type="button">Delete</button>` : ''}
-          </div>
-          <div class="thumb-title" title="${esc(r.title)}">${esc(r.title)}</div>
-          <div class="thumb-sub">Updated ${esc(formatRelative(r.updated_at))}</div>
-        </div>
-      </article>
-    `
-    )
-    .join('');
-
-  grid.querySelectorAll('[data-del-reviewer]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      if (!confirm('Delete this reviewer?')) return;
-      const { error } = await supabase.from('reviewers').delete().eq('id', btn.dataset.delReviewer);
-      if (error) return toast(error.message, 'error');
-      toast('Reviewer deleted', 'info');
-      await loadSubjectWorkspace(activeSubjectId);
-    });
-  });
-}
-
 async function loadFsrsSidebar() {
   const nowIso = new Date().toISOString();
   const [mRes, schedRes] = await Promise.all([
@@ -658,8 +602,6 @@ function openQuickCreate(kind) {
   const lbl2 = document.getElementById('quickCreateLabel2');
   const inp2 = document.getElementById('quickCreateInput2');
   const selGrp = document.getElementById('quickCreateSelectGroup');
-  const selLbl = document.getElementById('quickCreateSelectLabel');
-  const sel = document.getElementById('quickCreateSelect');
 
   inp1.value = '';
   inp2.value = '';
@@ -677,17 +619,6 @@ function openQuickCreate(kind) {
     grp2.classList.remove('hidden');
     lbl2.textContent = 'Description (optional)';
     inp2.placeholder = 'Chapters 1-4';
-  } else if (kind === 'reviewer') {
-    titleEl.textContent = 'New Reviewer';
-    lbl1.textContent = 'Reviewer Title';
-    inp1.placeholder = 'e.g. Final Exam Cheat Sheet';
-    selGrp.classList.remove('hidden');
-    selLbl.textContent = 'Mode';
-    sel.innerHTML = `
-      <option value="canvas">Canvas</option>
-      <option value="flashcards">Flashcards</option>
-      <option value="printable_exam">Printable Exam</option>
-    `;
   } else if (kind === 'schedule') {
     titleEl.textContent = 'Schedule Study Session';
     lbl1.textContent = 'Study Goal / Reason';
@@ -759,7 +690,7 @@ function wireEvents() {
   });
 
   document.getElementById('deleteSubjectBtn').addEventListener('click', async () => {
-    if (!activeSubjectId || !confirm('Delete this subject and all its sources, quizzes, and reviewers?')) return;
+    if (!activeSubjectId || !confirm('Delete this subject and all its sources and quizzes?')) return;
     const { error } = await supabase.from('subjects').delete().eq('id', activeSubjectId);
     if (error) return toast(error.message, 'error');
     toast('Subject deleted', 'info');
@@ -814,7 +745,6 @@ function wireEvents() {
 
   document.getElementById('newTopicBtn').addEventListener('click', () => openQuickCreate('topic'));
   document.getElementById('newQuizBtn').addEventListener('click', () => openQuickCreate('quiz'));
-  document.getElementById('newReviewerBtn').addEventListener('click', () => openQuickCreate('reviewer'));
   document.getElementById('addScheduleBtn').addEventListener('click', () => {
     if (!activeSubjectId) return toast('Create or select a subject first', 'info');
     openQuickCreate('schedule');
@@ -824,7 +754,6 @@ function wireEvents() {
     e.preventDefault();
     const val1 = document.getElementById('quickCreateInput1').value.trim();
     const val2 = document.getElementById('quickCreateInput2').value.trim();
-    const selVal = document.getElementById('quickCreateSelect').value;
     if (!val1 || !activeSubjectId) return;
 
     try {
@@ -846,16 +775,6 @@ function wireEvents() {
         });
         if (error) throw error;
         toast('Quiz created', 'success');
-      } else if (quickCreateKind === 'reviewer') {
-        const { error } = await supabase.from('reviewers').insert({
-          subject_id: activeSubjectId,
-          topic_id: selectedTopicId,
-          owner_id: currentUser.id,
-          title: val1,
-          mode: selVal || 'canvas',
-        });
-        if (error) throw error;
-        toast('Reviewer created', 'success');
       } else if (quickCreateKind === 'schedule') {
         if (val2 && !/^\d+$/.test(val2)) {
           toast('Enter a whole number of days (0 or more).', 'error');
