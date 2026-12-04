@@ -486,7 +486,7 @@ function buildQwenMcqItem(cand, questionText, mcq, tier, registry) {
     tier: tier === 'fast' ? (cand.tier || effectiveTier) : effectiveTier,
     definition_type: cand.definition_type || 'new',
     variant_type: 'mcq',
-    stem_style: 'blank',
+    stem_style: cand.stem_style || 'blank',
     question_text: questionText,
     choices: mcq.choices,
     correct_answer_index: mcq.correct_answer_index,
@@ -564,7 +564,11 @@ function parseSplitItems(rawText) {
 
 async function runSplitJudge({ contentPages, tier, registry, callOpts, isQwenBrowser, emitActivity }) {
   const mirrorTrace = isN8nMirrorEnabled() ? {} : null;
-  const candidates = dedupNlCandidates(extractNlCandidates(contentPages, { maxCandidates: SPLIT_MAX_CANDIDATES, trace: mirrorTrace }));
+  const candidates = dedupNlCandidates(extractNlCandidates(contentPages, {
+    maxCandidates: SPLIT_MAX_CANDIDATES,
+    stemStyle: 'predicate',
+    trace: mirrorTrace,
+  }));
   if (candidates.length < 1) return null;
   const topicOutline = buildDocumentTopicOutline(contentPages);
   const outlineBlock = topicOutline ? `DOCUMENT OUTLINE:\n${topicOutline}\n\n` : '';

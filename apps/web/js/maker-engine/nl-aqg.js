@@ -118,9 +118,11 @@ export function resolveLeadingPronoun(sentence, persons = []) {
   return { text: `${lead} ${rest}`, person };
 }
 
+const V16_CONJ_DISCOURSE_START_RE = /^(?:But|If|When|Because|Although|Though|While|Since|Unless|Whereas|However|Therefore|Usually|Often|Sometimes|Always|Never|Each|Every|Some|Many|Most|All|Both|Any|The\s+term)\b/i;
+
 function isBadSubjectTerm(term) {
   const t = String(term || '').trim();
-  return BAD_SUBJECT_START_RE.test(t) || BAD_SUBJECT_END_RE.test(t);
+  return BAD_SUBJECT_START_RE.test(t) || BAD_SUBJECT_END_RE.test(t) || V16_CONJ_DISCOURSE_START_RE.test(t);
 }
 
 /** Finite clause = copula/modal/auxiliary or a non-gerund, non-participle verb ("encrypted backups" stays a noun phrase). */
@@ -620,8 +622,12 @@ function evaluateCandidate(cand, docTopicSet) {
   if ((ans.match(/\(/g)?.length || 0) > (ans.match(/\)/g)?.length || 0)) return reject('unbalanced_paren', 'Unbalanced opening parenthesis in answer');
   // Reject stem leaks (literal word-boundary, acronym-expansion initials, and root overlap)
   if (hasStemLeak(stem, ans, { indicator: cand.indicator })) return reject('stem_leak', 'Answer or root leaks in stem');
-  // Dummy/anaphoric/prepositional/fragment subjects never make a valid definition/causal target
-  if ((cand.indicator === 'definition' || cand.indicator === 'causal') && isBadSubjectTerm(cand.target_term)) return reject('bad_subject', 'Dummy, anaphoric, or fragment subject term');
+  // v16: reject leading-delimiter stems & conjunction fragments ("- A utility...", ": the...", "or software...")
+  if (!/^___\s*[:–—-]\s+/.test(stem) && (/^[:–—\-•▪●◦‣∙*]+\s*/.test(stem) || /^(?:or|and)\s+/i.test(stem))) {
+    return reject('leading_delimiter', 'Stem begins with stray delimiter or conjunction');
+  }
+  // Dummy/anaphoric/prepositional/fragment subjects never make a valid definition/causal/passive target
+  if ((cand.indicator === 'definition' || cand.indicator === 'causal' || cand.indicator === 'passive') && isBadSubjectTerm(cand.target_term)) return reject('bad_subject', 'Dummy, anaphoric, or fragment subject term');
 
   let score = 45;
   const prior = {
@@ -698,15 +704,28 @@ function makeCandidate({
   const cleanTarget = stripUnbalancedParen(deriveTargetTerm(targetTerm));
   const cleanAnswer = stripUnbalancedParen(deriveTargetTerm(answerSnippet));
   if (!cleanTarget || !cleanAnswer || cleanTarget.length < 2 || cleanAnswer.length < 2) return null;
-  const stem = draftStem || deriveBlankStem(questionSnippet, cleanAnswer) || `What ${indicator === 'causal' ? 'does' : 'is'} ${cleanTarget}?`;
+  const rawStem = draftStem || deriveBlankStem(questionSnippet, cleanAnswer) || `What ${indicator === 'causal' ? 'does' : 'is'} ${cleanTarget}?`;
+  const stem = /^___\s*[:–—-]\s+/.test(rawStem)
+    ? rawStem
+    : rawStem.replace(/^[:–—\-•▪●◦‣∙*]+\s+/, '').trim();
   const SUBJECT_FIRST_INDICATORS = new Set(['definition', 'causal', 'nested_parent_child', 'nested_3level', 'passive']);
+  const FINITE_VERB_START_RE = /^(?:is|are|was|were|refers|means|aimed|aims|start|starts|rose|uses|use|allows|enforces|manages|provides|consists|comprises|involves|occurs|serves|acts|functions|has|have|had|can|may|will|must|should|stores|generates|prevents|maps|eliminates|represents|exposes|converts|defines|describes|connects|determines|produces|contains|controls|handles|supports|enables|creates|builds|maintains|processes|performs|operates|executes|protects|restricts|grants|tracks|monitors|records|organizes|collects|combines|separates|transforms|reduces|increases|shortens)\b/i;
   let predicateStem = null;
   if (SUBJECT_FIRST_INDICATORS.has(indicator)) {
-    if (/^___\s+/.test(stem)) {
-      predicateStem = stem.replace(/^___\s+/, '');
+    if (/^___\s*[:–—-]\s+/.test(stem)) {
+      const body = stem.replace(/^___\s*[:–—-]+\s*/, '').trim();
+      if (body.length >= 10) {
+        predicateStem = FINITE_VERB_START_RE.test(body)
+          ? body.replace(/^(?:Refers|Aimed|Rose|Start)\b/, (w) => w.toLowerCase())
+          : `is ${/^(?:A|An|The)\s+/.test(body) ? body[0].toLowerCase() + body.slice(1) : body}`;
+      }
+    } else if (/^___\s+/.test(stem)) {
+      predicateStem = stem.replace(/^___\s+/, '').replace(/^[:–—\-•▪●◦‣∙*]+\s+/, '').trim();
     } else if (cleanAnswer.toLowerCase() === cleanTarget.toLowerCase()) {
       const stripped = toPredicateStem(questionSnippet, cleanAnswer);
-      if (stripped && stripped.length >= 10) predicateStem = stripped;
+      if (stripped && stripped.length >= 10) {
+        predicateStem = stripped.replace(/^[:–—\-•▪●◦‣∙*]+\s+/, '').trim();
+      }
     }
   }
   const cand = {
@@ -760,6 +779,11 @@ const CLOZE_TRIVIAL_WORDS = new Set([
   'century', 'period', 'spanish', 'philippines', 'philippine', 'mexico', 'asia', 'europe',
   'people', 'country', 'class', 'group', 'system', 'data', 'information', 'way', 'time', 'thing',
   'area', 'society', 'rizal', 'filipinos', 'motherland', 'computers',
+  'computer', 'storage', 'device', 'devices', 'monitor', 'program', 'software', 'hardware',
+  'user', 'users', 'file', 'files', 'second', 'child', 'example', 'process', 'method',
+  'table', 'value', 'values', 'number', 'numbers', 'part', 'type', 'form', 'level', 'model',
+  'case', 'order', 'point', 'set', 'list', 'memory', 'text', 'page', 'line', 'word', 'words',
+  'item', 'items',
 ]);
 
 const posKey = (w) => String(w || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
@@ -1074,8 +1098,18 @@ export function extractNlCandidates(pages = [], { maxCandidates = 20, stemStyle 
 
       // Case A: Node has >= 2 direct children (e.g., "Security Goals" -> [Confidentiality, Integrity, Availability]
       // or "Threats to databases" -> [Loss of integrity, Loss of availability, Loss of confidentiality])
-      if (node.children.length >= 2 && node.cleanText.length >= 3 && node.cleanText.length <= 85 && !/[.,!?]$/.test(node.cleanText) && !/^(?:Resources|References|Presentation)$/i.test(cleanNoContd) && !isBadHeading(cleanNoContd)) {
-        const childTexts = node.children.map((c) => c.cleanText).filter((t) => t.length >= 2 && t.length <= 120 && !VERB_ENDING_PARENT_RE.test(t) && !CAPTION_OR_TOC_RE.test(t) && !CHAPTER_XREF_RE.test(t) && !hasStemLeak(cleanNoContd, t));
+      const V16_NOISE_OUTLINE_RE = /https?:\/\/|\.\.\.|(?:\b(?:Asynch|Timeline making|Excellent|Good|Fair|Passed|Failed)\b)/i;
+      if (
+        node.children.length >= 2 &&
+        node.cleanText.length >= 3 &&
+        node.cleanText.length <= 85 &&
+        (!node.isBullet || ENUM_HEADING_RE.test(cleanNoContd)) &&
+        !V16_NOISE_OUTLINE_RE.test(cleanNoContd) &&
+        !/[.,!?]$/.test(node.cleanText) &&
+        !/^(?:Resources|References|Presentation)$/i.test(cleanNoContd) &&
+        !isBadHeading(cleanNoContd)
+      ) {
+        const childTexts = node.children.map((c) => c.cleanText).filter((t) => t.length >= 2 && t.length <= 120 && !V16_NOISE_OUTLINE_RE.test(t) && !VERB_ENDING_PARENT_RE.test(t) && !CAPTION_OR_TOC_RE.test(t) && !CHAPTER_XREF_RE.test(t) && !hasStemLeak(cleanNoContd, t));
         if (childTexts.length >= 2) {
           outlineCoveredLines.add(node.raw);
           const isEnumKeyword = ENUM_HEADING_RE.test(cleanNoContd);
@@ -1139,6 +1173,10 @@ export function extractNlCandidates(pages = [], { maxCandidates = 20, stemStyle 
         const badParent =
           /^\d+\.\d+\b/.test(parentTerm) ||
           /^(?:First|Second|Third|Fourth|Fifth|Sixth|Seventh)\b/i.test(parentTerm) ||
+          /^(?:That|Which|Who|When|Where|How|If|But|And|Or)\b/i.test(parentTerm) ||
+          V16_NOISE_OUTLINE_RE.test(parentTerm) ||
+          V16_NOISE_OUTLINE_RE.test(node.cleanText) ||
+          /\b(?:use this link|click here|submit|watch the video)\b/i.test(node.cleanText) ||
           /(?:-|\b(?:and|or|of|to|in|for|the))$/i.test(parentTerm) ||
           VERB_ENDING_PARENT_RE.test(parentTerm);
 
@@ -1474,8 +1512,8 @@ export function extractNlCandidates(pages = [], { maxCandidates = 20, stemStyle 
       const sentPageEnd = isBridge ? crossPageBridge.pageEnd : null;
       const blockSource = isBridge ? sent : buildProseSourceContext(sIdx);
 
-      // Peel leading discourse frame ("However, ", "In modern systems, ") while keeping sent verbatim
-      const coreSent = sent.replace(DISCOURSE_FRAME_RE, '').trim();
+      // Peel leading bullet marker & discourse frame ("- ", "However, ", "In modern systems, ") while keeping sent verbatim
+      const coreSent = sent.replace(/^[-•▪●◦‣∙*]+\s+/, '').replace(DISCOURSE_FRAME_RE, '').trim();
 
       if (sent.length >= 45) {
         for (const wc of extractWhFacetCandidates(sent, {
@@ -1760,16 +1798,20 @@ export function extractNlCandidates(pages = [], { maxCandidates = 20, stemStyle 
     // 4. Tier D: Salience Cloze (overgenerate, ranked below Tier A/B/C)
     for (let sIdx = 0; sIdx < sentences.length; sIdx++) {
       const sent = extractSentences[sIdx];
+      const cleanClozeSent = sent.replace(/^[-•▪●◦‣∙*]+\s+/, '').trim();
       // Cheap regex gates first; compromise parses only survivors, once per sentence
-      if (coveredSentences.has(sent) || sent.length < 25 || !/[.!]$/.test(sent)) continue;
-      if (sent.split(/\s+/).length < 8 || TIER_D_BAD_START_RE.test(sent) || isOcrNoise(sent) || isCodeOrFormulaLine(sent)) continue;
+      if (coveredSentences.has(sent) || cleanClozeSent.length < 25 || !/[.!]$/.test(cleanClozeSent)) continue;
+      if (cleanClozeSent.split(/\s+/).length < 8 || TIER_D_BAD_START_RE.test(cleanClozeSent) || isOcrNoise(cleanClozeSent) || isCodeOrFormulaLine(cleanClozeSent)) continue;
       // Unanchored 3rd-person pronoun openers ("He took an ___ exam ...") need a proper-noun anchor in the same sentence
-      if (/^(?:He|She|They|We)\b/.test(sent) && !/\s[A-Z][a-z]{2,}/.test(sent.replace(/^\S+/, ''))) continue;
-      const doc = nlp(sent);
+      if (/^(?:He|She|They|We)\b/.test(cleanClozeSent) && !/\s[A-Z][a-z]{2,}/.test(cleanClozeSent.replace(/^\S+/, ''))) continue;
+      const doc = nlp(cleanClozeSent);
       if (!doc.has('#Verb') || !doc.has('#Noun')) continue;
-      const keyPhrase = pickKeyPhraseForCloze(sent, docFreqMap, doc);
+      const keyPhrase = pickKeyPhraseForCloze(cleanClozeSent, docFreqMap, doc);
       if (!keyPhrase || keyPhrase.length < 2) continue;
-      const stem = deriveBlankStem(sent, keyPhrase);
+      // Skip subject-copula definitions where cloze picked an interior noun instead of the defined subject
+      const copDef = /^([A-Z][A-Za-z0-9\s-]{2,45}?)\s+(?:is|are|was|were)\s+(?:a|an|the)\b/i.exec(cleanClozeSent);
+      if (copDef && !copDef[1].toLowerCase().includes(keyPhrase.toLowerCase())) continue;
+      const stem = deriveBlankStem(cleanClozeSent, keyPhrase);
       if (!stem || !stem.includes('___')) continue;
       rawPool.push(makeCandidate({
         indicator: 'cloze',
@@ -1854,21 +1896,41 @@ export function extractNlCandidates(pages = [], { maxCandidates = 20, stemStyle 
     if (collectTrace) evalMap.set(cand, ev);
     scored.push(cand);
   }
-  // Tier D cloze only backfills thin sources; drop it once >= 6 structural candidates exist
-  if (scored.filter((c) => c.indicator !== 'cloze').length >= 6) {
+  // Tier D cloze only backfills thin sources; drop it once >= 5 structural candidates exist, or cap at 4
+  const structCount = scored.filter((c) => c.indicator !== 'cloze').length;
+  if (structCount >= 5) {
     if (collectTrace) {
       for (const c of scored) {
         if (c.indicator === 'cloze') {
           traceBlocked.push(formatTraceItem(c, {
             bucket: 'blocked',
             blockCode: 'cloze_pruned',
-            blockReason: 'Tier-D cloze dropped (>= 6 structural candidates exist)',
+            blockReason: 'Tier-D cloze dropped (>= 5 structural candidates exist)',
             ev: evalMap.get(c),
           }));
         }
       }
     }
     scored = scored.filter((c) => c.indicator !== 'cloze');
+  } else {
+    let clozeKept = 0;
+    const kept = [];
+    for (const c of scored) {
+      if (c.indicator !== 'cloze') {
+        kept.push(c);
+      } else if (clozeKept < 4) {
+        clozeKept++;
+        kept.push(c);
+      } else if (collectTrace) {
+        traceBlocked.push(formatTraceItem(c, {
+          bucket: 'blocked',
+          blockCode: 'cloze_pruned',
+          blockReason: 'Tier-D cloze capped at 4 on thin source',
+          ev: evalMap.get(c),
+        }));
+      }
+    }
+    scored = kept;
   }
 
   const applyStemStyle = (list) => {

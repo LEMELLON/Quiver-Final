@@ -1174,3 +1174,48 @@ describe('v15 Prototype Predicate Mode & Anti-Trivia Gates', () => {
     );
   });
 });
+
+describe('v16 Prototype Alignment & Misbind Elimination', () => {
+  it('strips leading bullet markers on definitions and avoids blanking trailing interior verbs ("monitor")', () => {
+    const pages = [{
+      pageNumber: 1,
+      text: '- A utility or software utility is a computer system program intended to analyze and configure.\n- Firmware is a type of permanent software programmed into read-only memory.',
+    }];
+    const cands = extractNlCandidates(pages, { maxCandidates: 20, stemStyle: 'predicate' }) as NlCandidate[];
+    expect(cands.some((c) => /^[-–—:]/.test(c.draft_stem))).toBe(false);
+    expect(cands.some((c) => c.correct_answer === 'monitor')).toBe(false);
+    expect(cands.some((c) => c.correct_answer === 'Firmware' && c.draft_stem.startsWith('is a type of permanent software'))).toBe(true);
+  });
+
+  it('predicate mode converts "___: <def>" without leaving a leading colon', () => {
+    const pages = [{
+      pageNumber: 1,
+      text: 'FERDINAND MAGELLAN – the Portuguese navigator and explorer who headed the first Spanish foray to the Philippines.',
+    }];
+    const cands = extractNlCandidates(pages, { maxCandidates: 20, stemStyle: 'predicate' }) as NlCandidate[];
+    const mag = cands.find((c) => c.correct_answer === 'Ferdinand Magellan');
+    expect(mag).toBeDefined();
+    expect(mag?.draft_stem).toBe('is the Portuguese navigator and explorer who headed the first Spanish foray to the Philippines.');
+  });
+
+  it('blocks leading-conjunction fragments, URLs, relative-clause bullets, and grade-table noise', () => {
+    const pages = [{
+      pageNumber: 1,
+      text: [
+        'Asynch 3',
+        '  - use this link for your typing practice: https://www.typing.academy/typing-tutor/typing-test.',
+        'That can accept data',
+        '  - produce results (output).',
+        'Chemistry ... Excellent',
+        '  - History ... Good.',
+        'If a single organization controls the entire distributed system, then two-phase commit can be used.',
+        'But because a DVD-ROM uses a shorter wave length laser with tighter compacted pits, the disk capacity is increased.',
+      ].join('\n'),
+    }];
+    const trace: { blocked?: Array<{ block_code: string }> } = {};
+    const cands = extractNlCandidates(pages, { maxCandidates: 20, stemStyle: 'predicate', trace }) as NlCandidate[];
+    expect(cands.some((c) => /^(?:Asynch 3|That can accept data|If a single|But because)/.test(c.correct_answer))).toBe(false);
+    expect(cands.some((c) => /https?:\/\/|Excellent/.test(`${c.draft_stem} ${c.correct_answer}`))).toBe(false);
+    expect((trace.blocked || []).length).toBeGreaterThanOrEqual(1);
+  });
+});

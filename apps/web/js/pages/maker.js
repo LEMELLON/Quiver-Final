@@ -3535,7 +3535,7 @@ function createScanProgressController({ sourceName, scopeLabel, mode, providerLa
   return api;
 }
 
-async function persistScanItemsBatch(sourceId, items) {
+async function persistScanItemsBatch(sourceId, items, { latencyMs = null } = {}) {
   if (!items?.length) return [];
 
   const sectionId = state.activeSectionFilter !== 'all' ? state.activeSectionFilter : (state.sections[0]?.id || null);
@@ -3551,6 +3551,9 @@ async function persistScanItemsBatch(sourceId, items) {
     source_snippet: item.source_snippet || '',
     question_snippet: item.question_snippet || '',
     answer_snippet: item.answer_snippet || '',
+    answer_scope: item.answer_scope || 'inside',
+    answer_page: item.answer_page ?? null,
+    definition_type: item.definition_type || 'new',
     tier: item.tier || 1,
     verification_status: 'unclassified',
   }));
@@ -3613,9 +3616,68 @@ async function persistScanItemsBatch(sourceId, items) {
     newQuestions.push(hydrated);
   }
 
+  const failedKeySaves = [];
   for (let i = 0; i < newQuestions.length; i += 5) {
     const batch = newQuestions.slice(i, i + 5);
-    await Promise.all(batch.map((q) => saveQuestionToSupabase(q, { skipSourceUpdate: true }).catch(() => null)));
+    const results = await Promise.all(
+      batch.map((q) =>
+        saveQuestionToSupabase(q, { skipSourceUpdate: true })
+          .then(() => ({ ok: true, q }))
+          .catch((err) => ({ ok: false, q, err })),
+      ),
+    );
+    for (const r of results) {
+      if (!r.ok) failedKeySaves.push(r.q);
+    }
+  }
+  if (failedKeySaves.length > 0) {
+    let stillFailed = 0;
+    for (const q of failedKeySaves) {
+      try {
+        await saveQuestionToSupabase(q, { skipSourceUpdate: true });
+      } catch {
+        stillFailed++;
+      }
+    }
+    if (stillFailed > 0) {
+      toast(`Could not save answer key for ${stillFailed} question(s). Click Save on those items.`, 'error');
+    }
+  }
+
+  // Non-fatal AQG telemetry for Project 2 Data Warehouse (aqg_runs + question_nlp_variables)
+  try {
+    if (state.user?.id && newQuestions.length > 0) {
+      const provider = getActiveProvider();
+      const modelId = getActiveModel(provider) || 'local';
+      const verifiedCount = newQuestions.filter((q) => Boolean(q.answer_snippet)).length;
+      const { data: runRow, error: runErr } = await state.supabase
+        .from('aqg_runs')
+        .insert({
+          quiz_id: state.quizId,
+          user_id: state.user.id,
+          generation_version: 'v16-predicate',
+          provider,
+          model_id: modelId,
+          prompt_template_version: 'v16',
+          generated_count: newQuestions.length,
+          verified_count: verifiedCount,
+          latency_ms: Number.isFinite(latencyMs) ? Math.max(0, Math.round(latencyMs)) : null,
+          status: 'ok',
+        })
+        .select('id')
+        .single();
+      if (!runErr && runRow?.id) {
+        const nlpRows = newQuestions.map((q) => ({
+          question_id: q.id,
+          aqg_run_id: runRow.id,
+          subject_phrase: (q.target_term || '').slice(0, 200) || null,
+          generated_stem: q.defaultVariant?.question_text || '',
+        }));
+        await state.supabase.from('question_nlp_variables').insert(nlpRows);
+      }
+    }
+  } catch (telemetryErr) {
+    console.warn('AQG telemetry insert skipped:', telemetryErr?.message || telemetryErr);
   }
 
   const createdIds = newQuestions.map((q) => q.id);
@@ -3754,6 +3816,7 @@ async function runScanWithProgress({
   async function executePass(passNum) {
     currentPass = passNum;
     const signal = ctrl.beginPass(passNum, session.savedCount);
+    const passStartedAt = performance.now();
     try {
       const passResult = await runSingleScanPass(session, passNum, {
         signal,
@@ -3768,7 +3831,8 @@ async function runScanWithProgress({
 
       let createdIds = [];
       if (passResult.questions.length > 0) {
-        createdIds = await persistScanItemsBatch(sourceId, passResult.questions);
+        const latencyMs = Math.round(performance.now() - passStartedAt);
+        createdIds = await persistScanItemsBatch(sourceId, passResult.questions, { latencyMs });
         session.savedCount += createdIds.length;
       }
 
