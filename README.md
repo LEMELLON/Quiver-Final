@@ -8,7 +8,7 @@ AI-assisted Quiz Maker, LMS Repository, Canva-style Reviewer Maker, Multi-Mode Q
 - **`supabase/operational/`** — Supabase Project 1 (OLTP + `quiz_secrets` + `pgvector` RAG + Edge Function `embed-and-sync-dw` using free `gte-small` embeddings)
 - **`supabase/warehouse/`** — Supabase Project 2 (Star-schema Data Warehouse `dw.*` + `admin_ops.*` + AQG telemetry views)
 - **`packages/doc-ingest/reference/`** — Audited TypeScript upload parsers (PDF, ZIP-bomb guard, OCR, DOCX, XLSX)
-- **`docs/`** — [QUIVER_SPEC.md](docs/QUIVER_SPEC.md), [HANDOFF_PROMPT.md](docs/HANDOFF_PROMPT.md), [SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md)
+- **`docs/`** — [QUIVER_SPEC.md](docs/QUIVER_SPEC.md), [HANDOFF_PROMPT.md](docs/HANDOFF_PROMPT.md), [SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md), [TEAM_WORKFLOW_HANDOFF.md](docs/TEAM_WORKFLOW_HANDOFF.md)
 
 Deploying: see [docs/DEPLOY.md](docs/DEPLOY.md) (two separate Vercel Free projects).
 
