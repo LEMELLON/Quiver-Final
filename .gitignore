@@ -2,22 +2,34 @@
 node_modules/
 .pnpm-store/
 
-# Build / Framework
+# Build / Framework / Coverage
 .next/
 out/
 dist/
 build/
+coverage/
 .turbo/
 .vercel/
+*.tsbuildinfo
 
-# Environment & Secrets
-.env
-.env.local
-.env.*.local
+# Environment & Secrets (keep templates tracked)
+.env*
+!.env.example
 
-# Supabase local temp
-supabase/.temp/
-supabase/.branches/
+# Supabase CLI local link cache & branches (operational, warehouse, packages/db)
+.temp/
+.branches/
+
+# Local tooling, MCP & agent settings
+.claude/settings.local.json
+.playwright-mcp/
+
+# Generated parser assets (apps/web/scripts/copy-assets.mjs)
+apps/web/public/pdf/
+apps/web/public/ocr/
+
+# Benchmark temporary lecture fixtures (raw PDF/PPTX copies)
+tools/aqg-benchmark/tmp/
 
 # Logs & OS
 *.log
@@ -25,17 +37,3 @@ npm-debug.log*
 pnpm-debug.log*
 .DS_Store
 Thumbs.db
-
-# Supabase CLI link cache
-.temp/
-
-# Generated parser assets (apps/web/scripts/copy-assets.mjs)
-apps/web/public/pdf/
-apps/web/public/ocr/
-
-# TypeScript incremental build info
-*.tsbuildinfo
-
-.vercel
-.env*
-.playwright-mcp/
