@@ -304,15 +304,6 @@
               <option value="after-scan">Auto-Offload right after each scan</option>
             </select>
           </div>
-          <div id="gpuActionProgressWrap" class="gpu-action-progress hidden" aria-live="polite">
-            <div class="qwen-progress-track">
-              <div id="gpuActionProgressBar" class="qwen-progress-fill progress-indeterminate"></div>
-            </div>
-            <span id="gpuActionStatusText" class="text-mute font-mono" style="font-size:0.74rem;">Offloading AI…</span>
-          </div>
-          <div style="display:flex;justify-content:flex-end;">
-            <button id="gpuOffloadAllBtn" type="button" class="btn btn-ghost btn-sm" style="color:var(--danger);border-color:var(--danger);">Offload AI</button>
-          </div>
         </div>
 
         <div id="qwenSection" style="display:flex;flex-direction:column;gap:10px;">
@@ -327,11 +318,6 @@
             <div id="qwenProgressBar" class="qwen-progress-fill" style="width:0%;"></div>
           </div>
           <p id="qwenStatusText" class="text-mute font-mono" style="margin:0;font-size:0.76rem;">Idle — model loads automatically on first AI action, or click Load Model.</p>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
-            <button id="qwenPredownloadBtn" type="button" class="btn btn-ghost btn-sm">Pre-Download Offline</button>
-            <button id="qwenCancelBtn" type="button" class="btn btn-danger btn-sm hidden">Cancel</button>
-            <button id="qwenLoadBtn" type="button" class="btn btn-primary btn-sm">Load Model</button>
-          </div>
         </div>
 
         <div id="byokSection" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
@@ -360,6 +346,18 @@
           <p class="text-mute" style="margin:0;font-size:0.76rem;">
             Stored only in your browser's localStorage — never saved to the database.
           </p>
+        </div>
+
+        <div id="gpuActionProgressWrap" class="gpu-action-progress hidden" aria-live="polite">
+          <div class="qwen-progress-track">
+            <div id="gpuActionProgressBar" class="qwen-progress-fill progress-indeterminate"></div>
+          </div>
+          <span id="gpuActionStatusText" class="text-mute font-mono" style="font-size:0.74rem;">Offloading AI…</span>
+        </div>
+        <div id="aiModalGpuActions" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+          <button id="gpuOffloadAllBtn" type="button" class="btn btn-ghost btn-sm" style="color:var(--danger);border-color:var(--danger);">Offload AI</button>
+          <button id="qwenCancelBtn" type="button" class="btn btn-danger btn-sm hidden">Cancel</button>
+          <button id="qwenLoadBtn" type="button" class="btn btn-primary btn-sm">Load Model</button>
         </div>
 
         <div id="ocrSettingsPanel" style="display:flex;flex-direction:column;gap:8px;padding:10px;background:var(--bg-subtle, rgba(255,255,255,0.03));border:1px solid var(--border-color, rgba(255,255,255,0.08));border-radius:6px;font-size:0.8rem;">

@@ -33,7 +33,6 @@ import {
   requestCrossTabGpuOffload,
   onCrossTabGpuChange,
   checkQwenModelCached,
-  preDownloadQwenModel,
 } from '../qwen-local.js';
 import {
   LS_AI_PROVIDER,
@@ -200,7 +199,7 @@ function cacheDom() {
     'gpuStatusPanel', 'gpuVramSummary', 'gpuOfflineBadge', 'gpuOffloadPolicySelect',
     'gpuDetectedBanner', 'gpuDetectedSelectWrap', 'gpuDetectedModelSelect', 'gpuUseDetectedBtn',
     'gpuVramWarnModal', 'gpuVramWarnBody', 'gpuWarnUseLoadedBtn', 'gpuWarnOffloadAndLoadBtn', 'gpuWarnLoadAnywayBtn', 'gpuWarnCancelBtn',
-    'qwenPredownloadBtn', 'gpuOffloadAllBtn',
+    'aiModalGpuActions', 'gpuOffloadAllBtn',
     'ocrSettingsPanel', 'ocrCacheBadge', 'ocrEngineSelect', 'ocrEngineStatus',
     'ocrProgressWrap', 'ocrProgressBar', 'ocrProgressText', 'ocrPredownloadBtn',
     'byokSection', 'aiBaseUrlRow', 'aiBaseUrlInput', 'aiModelInput', 'aiModelSelect', 'aiModelList', 'aiDetectModelsBtn', 'aiModelStatus',
@@ -439,13 +438,15 @@ async function guardGpuVramBeforeLoad({ targetProvider, targetModel, targetLabel
 function applyAiProviderUi() {
   const provider = getAiProvider();
   const isQwen = provider === 'qwen-browser';
+  const showGpu = isQwen || provider === 'openai-compatible' || (state.gpuInventory?.allLoaded?.length || 0) > 0;
   dom.qwenSection?.classList.toggle('hidden', !isQwen);
   dom.byokSection?.classList.toggle('hidden', isQwen);
   dom.aiBaseUrlRow?.classList.toggle('hidden', provider !== 'openai-compatible');
-  if (dom.gpuStatusPanel) {
-    const showGpu = provider === 'qwen-browser' || provider === 'openai-compatible' || (state.gpuInventory?.allLoaded?.length || 0) > 0;
-    dom.gpuStatusPanel.classList.toggle('hidden', !showGpu);
-  }
+  dom.gpuStatusPanel?.classList.toggle('hidden', !showGpu);
+  dom.gpuOffloadAllBtn?.classList.toggle('hidden', !showGpu);
+  dom.qwenLoadBtn?.classList.toggle('hidden', !isQwen);
+  if (!isQwen) dom.qwenCancelBtn?.classList.add('hidden');
+  dom.aiModalGpuActions?.classList.toggle('hidden', !showGpu && !isQwen);
   updateAiTopbarBadge();
 }
 
@@ -5921,10 +5922,12 @@ function bindGlobalEvents() {
         (m) => m.provider === curProvider && String(m.model || '').trim().toLowerCase() === curModel,
       ) || usable[0] || null;
 
-      if (dom.gpuStatusPanel) {
-        const showGpu = curProvider === 'qwen-browser' || curProvider === 'openai-compatible' || inv.allLoaded.length > 0;
-        dom.gpuStatusPanel.classList.toggle('hidden', !showGpu);
-      }
+      const showGpu = curProvider === 'qwen-browser' || curProvider === 'openai-compatible' || inv.allLoaded.length > 0;
+      dom.gpuStatusPanel?.classList.toggle('hidden', !showGpu);
+      dom.gpuOffloadAllBtn?.classList.toggle('hidden', !showGpu);
+      dom.qwenLoadBtn?.classList.toggle('hidden', curProvider !== 'qwen-browser');
+      if (curProvider !== 'qwen-browser') dom.qwenCancelBtn?.classList.add('hidden');
+      dom.aiModalGpuActions?.classList.toggle('hidden', !showGpu && curProvider !== 'qwen-browser');
 
       if (dom.gpuDetectedBanner) {
         if (usable.length === 1) {
@@ -6052,23 +6055,6 @@ function bindGlobalEvents() {
     loadQwenModel(presetKey).catch((err) => {
       toast(err.message || 'Failed to load Qwen', 'error');
     });
-  });
-  dom.qwenPredownloadBtn?.addEventListener('click', async () => {
-    const key = dom.qwenPresetSelect?.value || getSelectedQwenPresetKey();
-    const label = QWEN_PRESETS[key]?.label || `Qwen ${key}`;
-    const decision = await guardGpuVramBeforeLoad({
-      targetProvider: 'qwen-browser',
-      targetModel: key,
-      targetLabel: label,
-    });
-    if (decision !== 'proceed') return;
-    const res = await preDownloadQwenModel(key, { keepLoaded: false });
-    if (res?.ok) {
-      toast('Qwen model cached for offline use', 'success');
-    } else {
-      toast(res?.error || 'Failed to pre-download Qwen model', 'error');
-    }
-    refreshGpuMonitorUi();
   });
   async function withGpuActionProgress(label, fn) {
     if (dom.gpuActionProgressWrap) dom.gpuActionProgressWrap.classList.remove('hidden');
