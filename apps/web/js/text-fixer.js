@@ -300,12 +300,22 @@ function splitJoinedBoundaries(text) {
   return out;
 }
 
+const REAL_HYPHEN_PREFIX_RE =
+  /^(?:self|non|pre|post|sub|anti|auto|multi|cross|real|off|on|in|re|co|de|ex|mid|semi|quasi|full|half|low|high|long|short|well|open|read|write|client|server|end|two|one|three|four|five|up|down|out|over|under|inter|intra|meta|micro|macro|hyper|cyber|pseudo|proto|super|ultra|vice|pro|counter)$/i;
+
 export function fixExtractedText(raw) {
   const input = String(raw || '')
     .replace(/\r\n/g, '\n')
     .replace(/\u00a0/g, ' ')
     // Rejoin words soft-hyphenated across a line break
-    .replace(/([a-z]{3,})-\s*\n\s*([a-z]{3,})/g, '$1$2');
+    .replace(/([a-z]{3,})-\s*\n\s*([a-z]{3,})/g, '$1$2')
+    // Repair inline OCR hyphenation splits ("mea- suring" -> "measuring") when joined word is known
+    .replace(/\b([a-z]{3,})-\s+([a-z]{3,})\b/g, (m, left, right) => {
+      if (REAL_HYPHEN_PREFIX_RE.test(left)) return m;
+      return isKnownWord(left + right) ? `${left}${right}` : m;
+    })
+    // Strip empty/truncated textbook cross-reference notes like "(see Note 26.1 on )"
+    .replace(/\s*\(\s*see\s+(?:Note|Section|Figure|Table|Chapter)\s+[\d.]+\s+on\s*\)/gi, '');
   if (!input.trim()) return '';
 
   const lines = input.split('\n').flatMap((rawLine) => {

@@ -3,7 +3,7 @@
 // resolves paragraph main subjects + nested local subjects + cross-page continuations,
 // and emits strictly grounded MCQ candidates before Stage-2 Qwen judging.
 
-import { fixExtractedText, isOcrGibberishLine } from '../text-fixer.js';
+import { fixExtractedText } from '../text-fixer.js';
 import { deriveBlankStem, deriveTargetTerm, normalizeSpace } from '../maker-utils.js';
 import { extractWhFacetCandidates } from './wh-facet-aqg.js';
 import { scoreWithAdaptiveWeights } from './aqg-scorer.js';
@@ -13,7 +13,7 @@ const BOILERPLATE_LINE_RE = /^(?:Copyright\s*(?:©|\(c\)).*|Slide\s+\d+(?:\s*[-�
 const FIGURE_TABLE_RE = /^(?:Figure|Fig\.|Table)\s+\d+(?:\.\d+)?\b/i;
 const CONTD_SUFFIX_RE = /\s*\((?:cont['’]?d\.?|continued)\)\s*$/i;
 const ENUM_HEADING_RE = /\b(types|measures|components|examples|principles|controls|layers|steps|categories|methods|threats|risks|techniques|issues|challenges|levels|privileges)\b/i;
-const SKIP_COLON_PREFIX_RE = /^(?:note|example|tip|warning|slide|page|chapter|section|figure|table|http|https|ftp|presented\s+by|prepared\s+by|date|step\s+\d+|output|input)$/i;
+const SKIP_COLON_PREFIX_RE = /^(?:note|example|tip|warning|slide|page|chapter|section|figure|table|http|https|ftp|presented\s+by|prepared\s+by|date|step\s+\d+|output|input|source|adapted\s+from|references?|bibliography|citation|caption)$/i;
 const BULLET_LINE_RE = /^(?:-\s+|\d+[.)]\s+|[a-z]\)\s+)/i;
 const PRONOUN_SUBJ_RE = /^(?:it|this|that|these|those|they|we|you|he|she)$/i;
 const DEMO_NP_RE = /^(?:this|that|these|those|such)\s+([a-z][a-z\s-]{2,35})$/i;
@@ -31,13 +31,9 @@ const PARTICIPLE_SKIP_WORDS = new Set([
   'having', 'being', 'containing', 'requiring', 'according', 'regarding',
 ]);
 
-const SUBJECTLESS_VERB_RE = /^(?:Used\s+to|Designed\s+to|Intended\s+to|Required\s+to|Applied\s+to|Employed\s+to|Handled\s+by|Recorded\s+in|Created\s+by|Granted\s+by|Defined\s+by|Must\s+\w+|Can\s+\w+|Reviewing|Ensuring|Classifying|Checking|Verifying|Protecting|Granting|Preventing|Controlling|Managing|Allowing|Enforcing|Providing|Provides?|Grants?|Enforces?|Prevents?|Protects?|Allows?|Improves?|Restricts?|Classif(?:y|ies)|Implements?|Uses?|Creates?|Generates?|Extracts?|Ensures?|Requires?|Contains?|Validates?|Controls?|Manages?|Enables?|Produces?|Stores?|Changes?|Adds?|Removes?|Maintains?|Supports?)\b/i;
-
 // Optional modal between subject and verb so "Owner can grant ..." captures "Owner", not "Owner can"
 const MODAL_WORD_RE = /\b(?:can|may|must|will|should|could|would|might)\b/i;
 const GENERIC_LABEL_RE = /^(?:Rule\s+\d+|Examples?|Weeks?\s+\d+|Notes?|Questions?|Step\s+\d+|Lesson\s+\d+|Figure\s+\d+|Table\s+\d+|Objectives?|Overview|Summary|Programming\s+Language)$/i;
-const GENERIC_PARENT_RE = /^(?:Introduction|Overview|Summary|Rule\s+\d+|Design\s+issues|Examples?|Objectives?)$/i;
-const LEAF_BAD_START_RE = /^(?:and|or|but|easier|faster|more|less|no|not|this|these|those)\b/i;
 /** nested_3level / nested_parent_child parents ending in a verb are clause fragments ("Data Warehouse processing involves"). */
 export const VERB_ENDING_PARENT_RE = /\b(?:involves|includes|uses|are|is|has|have|was|were|contains|provides)$/i;
 const TIER_D_BAD_START_RE = /^(?:which|that|while|although|because|since|if|when|there|here|it|this|these|those|such|the\s+following)\b/i;
@@ -53,10 +49,7 @@ const DANGLING_AUX_END_RE = /\b(?:was|were|is|are|be|been|has|have|had|can|could
 const SINGLE_LETTER_SUBJ_RE = /^([A-HJ-Z])\s+(?:was|is|were|are|had|has)\b/;
 /** Textbook cross-references ("see Chapter 5", "Section 3.2") are not self-contained facts. */
 export const CHAPTER_XREF_RE = /\bChapter\s+\d+\b|\bSection\s+\d+(?:\.\d+)?\b/i;
-const DUP_ADJACENT_WORD_RE = /\b(\w+)\s+\1\b/i;
-/** Single-word parents allowed for "___ involves" only when they look technical (acronym, CamelCase, domain suffix). */
-const TECH_SINGLE_TERM_RE = /^(?:[A-Z]{2,}s?|.*[a-z][A-Z].*|.*[-\d].*|.*(?:tion|sion|ment|ity|ism|ware|ance|ence|ure|ics|ology|graphy|ing|ency|ancy|ization|ship|base|key|wall))$/;
-const STANDALONE_DATE_RE = /^(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?\s+\d{1,2},?\s+\d{4}$/i;
+const STANDALONE_DATE_RE = /^(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?\s+(?:\d{1,2},?\s+)?\d{4}$/i;
 
 // ── Active Topic & Person Retention ─────────────────────────────────────────────
 const LEADING_PERSON_PRONOUN_RE = /^(He|She|His|Her)\s+/;
@@ -119,22 +112,20 @@ export function resolveLeadingPronoun(sentence, persons = []) {
 }
 
 const V16_CONJ_DISCOURSE_START_RE = /^(?:But|If|When|Because|Although|Though|While|Since|Unless|Whereas|However|Therefore|Usually|Often|Sometimes|Always|Never|Each|Every|Some|Many|Most|All|Both|Any|The\s+term)\b/i;
+const V17_BAD_ANSWER_DEICTIC_RE = /\b(?:this|these|those|preceding|following|aforementioned|there)\b/i;
+const V17_BAD_ANSWER_IMPERATIVE_RE = /^(?:See|Note|Source|Accompanying|Using|Following|Considering|Given|Based\s+on|Adapted\s+from|Create|Build|Display|Store|Submit|Install|Run|Open|Click|Write|List|Explain|Describe)\b/i;
+const V17_GENERIC_ANSWER_RE = /^(?:(?:A|An|The)\s+(?:company|person|user|student|system|method|approach|way|risk|fact|reason|type|example|incident|organization|team|developer)|(?:Several|Many|Some|Most|Various|Few|Other|Certain)\s+.+)$/i;
 
 function isBadSubjectTerm(term) {
   const t = String(term || '').trim();
-  return BAD_SUBJECT_START_RE.test(t) || BAD_SUBJECT_END_RE.test(t) || V16_CONJ_DISCOURSE_START_RE.test(t);
-}
-
-/** Finite clause = copula/modal/auxiliary or a non-gerund, non-participle verb ("encrypted backups" stays a noun phrase). */
-function hasFiniteClause(text) {
-  const doc = nlp(String(text || ''));
-  return doc.match('(#Copula|#Modal|#Auxiliary)').found || doc.verbs().not('(#Gerund|#Participle|#PastTense)').found;
-}
-
-/** Subjectless finite predicate: leads with a finite verb/copula/modal ("is used to ...", "can be executed ..."). */
-function startsWithFiniteVerb(text) {
-  const first = nlp(String(text || '')).terms().first();
-  return first.has('(#Copula|#Modal|#Auxiliary)') || (first.has('#Verb') && !first.has('(#Gerund|#Participle|#PastTense|#Noun|#Adjective)'));
+  return (
+    BAD_SUBJECT_START_RE.test(t) ||
+    BAD_SUBJECT_END_RE.test(t) ||
+    V16_CONJ_DISCOURSE_START_RE.test(t) ||
+    V17_BAD_ANSWER_DEICTIC_RE.test(t) ||
+    V17_BAD_ANSWER_IMPERATIVE_RE.test(t) ||
+    V17_GENERIC_ANSWER_RE.test(t)
+  );
 }
 
 const TIER_C_VERBS_RE = /^([A-Z][A-Za-z0-9\s/-]{1,55}?)\s+(?:(?:can|may|must|will|should|could|would|might)\s+)?(?:is\s+used\s+to|are\s+used\s+to|used\s+to|classif(?:y|ies)|implements?|uses|creates|generates|extracts|prevents?|protects?|ensures?|allows?|requires?|contains?|validates?|controls|manages|enables?|produces?|stores|splits?|restricts?|enforces?|maintains?|supports?|grants?|improves?|reduces?)\s+([^.;]{4,120})/;
@@ -299,22 +290,6 @@ function isPluralTerm(term) {
     (/[a-z]{3,}s$/.test(t) && !/(?:ss|us|is|as)$/.test(t));
 }
 
-function lcFirst(str) {
-  const s = String(str || '').trim();
-  if (!s) return '';
-  if (/^[A-Z]{2,}/.test(s)) return s;
-  return s.charAt(0).toLowerCase() + s.slice(1);
-}
-
-function buildSubjectlessStem(targetTerm, childPredicate) {
-  const pred = String(childPredicate || '').trim().replace(/[.]+$/, '');
-  const plural = isPluralTerm(targetTerm);
-  if (/^(?:Used|Designed|Intended|Required|Applied|Employed|Handled|Recorded|Created|Granted|Defined)\s+/i.test(pred)) {
-    return `___ ${plural ? 'are' : 'is'} ${lcFirst(pred)}.`;
-  }
-  return `___ ${lcFirst(pred)}.`;
-}
-
 const ACRONYM_STOPWORDS = new Set(['a', 'an', 'the', 'of', 'for', 'and', 'or', 'in', 'on', 'to', 'by', 'with']);
 
 function escapeRegExp(s) {
@@ -384,11 +359,49 @@ export function isStrictCardDefinition(def) {
   return CARD_DEF_VERB_RE.test(d) && !/\?$/.test(d) && isCompleteSentence(d);
 }
 
+function editDistanceAtMostOne(a, b) {
+  if (a === b) return true;
+  const la = a.length;
+  const lb = b.length;
+  if (Math.abs(la - lb) > 1) return false;
+  if (la === lb) {
+    let diffs = 0;
+    for (let i = 0; i < la; i++) {
+      if (a[i] !== b[i]) {
+        if (diffs === 0 && i + 1 < la && a[i] === b[i + 1] && a[i + 1] === b[i]) {
+          i++;
+          diffs++;
+          continue;
+        }
+        diffs++;
+        if (diffs > 1) return false;
+      }
+    }
+    return diffs <= 1;
+  }
+  const [shorter, longer] = la < lb ? [a, b] : [b, a];
+  let i = 0;
+  let j = 0;
+  let skipped = false;
+  while (i < shorter.length && j < longer.length) {
+    if (shorter[i] === longer[j]) {
+      i++;
+      j++;
+    } else if (!skipped) {
+      skipped = true;
+      j++;
+    } else {
+      return false;
+    }
+  }
+  return true;
+}
+
 /**
  * 4-Layer Stem Leak Guard (Zero AI):
- * 1. Word-boundary literal match (including 2-3 char terms)
+ * 1. Word-boundary literal match (including 2-3 char terms & honorific-stripped names)
  * 2. Acronym <-> Expansion initials check (e.g. "distributed database management system" <-> "ddbms")
- * 3. Root / singular-plural overlap (e.g. "encrypted" <-> "encryption")
+ * 3. Root / singular-plural overlap + 1-edit OCR typo match (e.g. "Simoun" <-> "Simuon")
  */
 export function hasStemLeak(stem, answer, { indicator = '' } = {}) {
   const s = String(stem || '').replace(/___/g, ' ').replace(/\s+/g, ' ').trim();
@@ -403,6 +416,13 @@ export function hasStemLeak(stem, answer, { indicator = '' } = {}) {
   if (aLower.length >= 2) {
     const litRe = new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(aLower)}(?:$|[^a-z0-9])`, 'i');
     if (litRe.test(sLower)) return true;
+  }
+
+  // Layer 1b: Honorific/article-stripped proper token ("Don Custodio" -> "Custodio")
+  const honorificStripped = a.replace(/^(?:Don|Doña|Dr\.?|Mr\.?|Mrs\.?|Ms\.?|Father|Fr\.?|San|Santa|St\.?|The|A|An)\s+/i, '').trim();
+  if (honorificStripped !== a && honorificStripped.length >= 5) {
+    const hRe = new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(honorificStripped.toLowerCase())}(?:$|[^a-z0-9])`, 'i');
+    if (hRe.test(sLower)) return true;
   }
 
   // Layer 2: Acronym <-> Expansion initials check
@@ -431,12 +451,19 @@ export function hasStemLeak(stem, answer, { indicator = '' } = {}) {
     }
   }
 
-  // Layer 3: Root / singular-plural overlap + multi-word content-token overlap
+  // Layer 3: Root / singular-plural overlap + 1-edit OCR typo + multi-word content-token overlap
   if (!/\s/.test(aLower) && aLower.length >= 6) {
     const root = aLower.replace(/(?:ies|es|s|ed|ing|tion|sion|ion)$/i, '');
     if (root.length >= 5) {
       const rootRe = new RegExp(`\\b${escapeRegExp(root)}[a-z]{0,5}\\b`, 'i');
       if (rootRe.test(sLower)) return true;
+    }
+    if (/^[a-z]+$/.test(aLower)) {
+      for (const st of stemTokens) {
+        if (st.length >= 5 && st[0] === aLower[0] && Math.abs(st.length - aLower.length) <= 1 && editDistanceAtMostOne(aLower, st)) {
+          return true;
+        }
+      }
     }
   } else {
     const ansContent = aLower
@@ -564,7 +591,7 @@ function isTocOrOutlinePage(text) {
   return false;
 }
 
-function evaluateCandidate(cand, docTopicSet) {
+function evaluateCandidate(cand, docTopicSet, stemStyle = 'blank') {
   const reject = (blockCode, blockReason, ruleScore = null, adaptiveProb = null) => ({
     score: -1,
     ruleScore,
@@ -574,7 +601,7 @@ function evaluateCandidate(cand, docTopicSet) {
   });
   if (!cand) return reject('null_cand', 'Null candidate');
   const ans = cand.correct_answer || '';
-  const stem = cand.draft_stem || '';
+  const stem = (stemStyle === 'predicate' && cand.predicate_stem) ? cand.predicate_stem : (cand.draft_stem || '');
   if (ans.length < 2 || stem.length < 10) return reject('too_short', 'Answer < 2 chars or stem < 10 chars');
   if (BOILERPLATE_LINE_RE.test(ans) || BOILERPLATE_LINE_RE.test(cand.target_term)) return reject('boilerplate_line', 'Matched syllabus/header/boilerplate regex');
   if (/^https?:\/\//i.test(ans)) return reject('url_answer', 'URL answer');
@@ -622,9 +649,34 @@ function evaluateCandidate(cand, docTopicSet) {
   if ((ans.match(/\(/g)?.length || 0) > (ans.match(/\)/g)?.length || 0)) return reject('unbalanced_paren', 'Unbalanced opening parenthesis in answer');
   // Reject stem leaks (literal word-boundary, acronym-expansion initials, and root overlap)
   if (hasStemLeak(stem, ans, { indicator: cand.indicator })) return reject('stem_leak', 'Answer or root leaks in stem');
-  // v16: reject leading-delimiter stems & conjunction fragments ("- A utility...", ": the...", "or software...")
-  if (!/^___\s*[:–—-]\s+/.test(stem) && (/^[:–—\-•▪●◦‣∙*]+\s*/.test(stem) || /^(?:or|and)\s+/i.test(stem))) {
+  // v16-v17: reject leading-delimiter stems & conjunction fragments ("- A utility...", "= ORM...", "or software...")
+  if (!/^___\s*[:–—-]\s+/.test(stem) && (/^[=:–—\-•▪●◦‣∙*]+\s*/.test(stem) || /^(?:or|and)\s+/i.test(stem))) {
     return reject('leading_delimiter', 'Stem begins with stray delimiter or conjunction');
+  }
+  // v17: reject deictic/existential/imperative/generic answers, ungrounded anaphoric stems, citations, and bad clozes
+  if (V17_BAD_ANSWER_DEICTIC_RE.test(ans) || V17_BAD_ANSWER_IMPERATIVE_RE.test(ans) || V17_GENERIC_ANSWER_RE.test(ans)) {
+    return reject('bad_subject', 'Deictic, imperative, or generic indefinite answer');
+  }
+  if (
+    /\b(?:this\s+approach|these\s+concepts|those\s+transactions|these\s+techniques|the\s+incident|this\s+strategy|these\s+strategies|the\s+preceding)\b/i.test(stem) ||
+    (cand.indicator !== 'enumeration' && /\bthe\s+following\b/i.test(stem) && !/^Which of the following\b/i.test(stem)) ||
+    /^(?:were|was|is|are)\s+also\b/i.test(stem)
+  ) {
+    return reject('deictic_stem', 'Ungrounded anaphoric reference in stem');
+  }
+  if (/\b(?:19\d{2}|20\d{2})\.\s+[A-Z]|Adapted\s+from\b|Centennial\s+Commission\b/i.test(stem)) {
+    return reject('boilerplate_line', 'Bibliographic citation or adaptation credit');
+  }
+  if (cand.indicator !== 'acronym' && !cand.appositive_gloss && /(?:,\s*___\s*,|,\s*(?:and|or)\s+___\b|___\s*,\s*(?:and|or)\b)/i.test(stem)) {
+    return reject('cloze_list', 'Blank inside comma/conjunction enumeration');
+  }
+  if (cand.indicator === 'cloze') {
+    if (/___(?:\s+[A-Z][a-z]+)?\s*\([A-Z]{2,6}\)/.test(stem)) {
+      return reject('acronym_in_stem', 'Cloze blank adjacent to parenthetical acronym hint');
+    }
+    if (ans.split(/\s+/).filter(Boolean).length > 3) {
+      return reject('cloze_too_long', 'Cloze answer exceeds 3 words');
+    }
   }
   // Dummy/anaphoric/prepositional/fragment subjects never make a valid definition/causal/passive target
   if ((cand.indicator === 'definition' || cand.indicator === 'causal' || cand.indicator === 'passive') && isBadSubjectTerm(cand.target_term)) return reject('bad_subject', 'Dummy, anaphoric, or fragment subject term');
@@ -677,8 +729,8 @@ function evaluateCandidate(cand, docTopicSet) {
   return { score: finalScore, ruleScore: score, adaptiveProb, blockCode: null, blockReason: null };
 }
 
-function scoreCandidate(cand, docTopicSet) {
-  return evaluateCandidate(cand, docTopicSet).score;
+function scoreCandidate(cand, docTopicSet, stemStyle = 'blank') {
+  return evaluateCandidate(cand, docTopicSet, stemStyle).score;
 }
 
 function makeCandidate({
@@ -701,29 +753,50 @@ function makeCandidate({
     (s.match(/\(/g)?.length || 0) > (s.match(/\)/g)?.length || 0)
       ? s.replace(/\s*\([^)]*$/, '').trim()
       : s;
-  const cleanTarget = stripUnbalancedParen(deriveTargetTerm(targetTerm));
-  const cleanAnswer = stripUnbalancedParen(deriveTargetTerm(answerSnippet));
+  const collapseDupPhrase = (s) => String(s || '').replace(/^(.{3,35}?)\s+\1$/i, '$1').trim();
+  const cleanTarget = collapseDupPhrase(stripUnbalancedParen(deriveTargetTerm(targetTerm)));
+  const cleanAnswer = collapseDupPhrase(stripUnbalancedParen(deriveTargetTerm(answerSnippet)));
   if (!cleanTarget || !cleanAnswer || cleanTarget.length < 2 || cleanAnswer.length < 2) return null;
   const rawStem = draftStem || deriveBlankStem(questionSnippet, cleanAnswer) || `What ${indicator === 'causal' ? 'does' : 'is'} ${cleanTarget}?`;
   const stem = /^___\s*[:–—-]\s+/.test(rawStem)
     ? rawStem
     : rawStem.replace(/^[:–—\-•▪●◦‣∙*]+\s+/, '').trim();
   const SUBJECT_FIRST_INDICATORS = new Set(['definition', 'causal', 'nested_parent_child', 'nested_3level', 'passive']);
-  const FINITE_VERB_START_RE = /^(?:is|are|was|were|refers|means|aimed|aims|start|starts|rose|uses|use|allows|enforces|manages|provides|consists|comprises|involves|occurs|serves|acts|functions|has|have|had|can|may|will|must|should|stores|generates|prevents|maps|eliminates|represents|exposes|converts|defines|describes|connects|determines|produces|contains|controls|handles|supports|enables|creates|builds|maintains|processes|performs|operates|executes|protects|restricts|grants|tracks|monitors|records|organizes|collects|combines|separates|transforms|reduces|increases|shortens)\b/i;
+  const FINITE_VERB_START_RE = /^(?:is|are|was|were|refers|refer|means|mean|aimed|aims|start|starts|rose|uses|use|allows|allow|enforces|manages|provides|provide|consists|consist|comprises|comprise|involves|involve|occurs|serves|acts|functions|has|have|had|can|may|will|must|should|stores|generates|prevents|maps|eliminates|represents|represent|exposes|converts|defines|describes|connects|determines|produces|contains|controls|handles|supports|enables|creates|builds|maintains|processes|performs|operates|executes|protects|restricts|grants|tracks|monitors|records|organizes|collects|combines|separates|transforms|reduces|increases|shortens|prints|print|works|work|became|returned|came|wrote|studied|founded|published)\b/i;
   let predicateStem = null;
   if (SUBJECT_FIRST_INDICATORS.has(indicator)) {
     if (/^___\s*[:–—-]\s+/.test(stem)) {
-      const body = stem.replace(/^___\s*[:–—-]+\s*/, '').trim();
+      let body = stem
+        .replace(/^___\s*[:–—-]+\s*/, '')
+        .replace(/\s*\(\s*see\s+(?:Note|Section|Figure|Table|Chapter)\s+[\d.]+\s+on\s*\)/gi, '')
+        .trim();
+      // Rewrite leading pronoun + verb ("This refers to...", "These are...")
+      const pronVerbMatch = /^(?:This|It|These|They|He|She)\s+(refers?\s+to|is|are|was|were|means?|involves?|uses?|allows?|provides?|consists?\s+of|comprises?|represents?|stores?|prevents?|converts?|defines?|describes?|enables?|supports?|handles?|manages?|controls?|protects?|operates?|works?|became|returned|came|wrote|studied|founded|published)\b/i.exec(body);
+      if (pronVerbMatch) {
+        body = body.slice(pronVerbMatch[0].length - pronVerbMatch[1].length).replace(/^[A-Z]/, (c) => c.toLowerCase()).trim();
+      } else {
+        // Rewrite "These printers print..." when the noun overlaps cleanTarget
+        const theseNounMatch = /^(?:These|Those)\s+([a-z]{3,})\s+([a-z]{3,}.*)$/i.exec(body);
+        if (theseNounMatch && cleanTarget.toLowerCase().includes(theseNounMatch[1].toLowerCase())) {
+          body = theseNounMatch[2].trim();
+        }
+      }
       if (body.length >= 10) {
-        predicateStem = FINITE_VERB_START_RE.test(body)
-          ? body.replace(/^(?:Refers|Aimed|Rose|Start)\b/, (w) => w.toLowerCase())
-          : `is ${/^(?:A|An|The)\s+/.test(body) ? body[0].toLowerCase() + body.slice(1) : body}`;
+        if (FINITE_VERB_START_RE.test(body)) {
+          predicateStem = body.replace(/^[A-Z][a-z]+/, (w) => w.toLowerCase());
+        } else if (!/^(?:Without|When|If|In|By|After|Before|During|While|Although|Because|Since|These|Those|This|They|He|She|We|You)\b/i.test(body)) {
+          const copula = isPluralTerm(cleanTarget) ? 'are' : 'is';
+          predicateStem = `${copula} ${/^(?:A|An|The)\s+/.test(body) ? body[0].toLowerCase() + body.slice(1) : body}`;
+        }
       }
     } else if (/^___\s+/.test(stem)) {
-      predicateStem = stem.replace(/^___\s+/, '').replace(/^[:–—\-•▪●◦‣∙*]+\s+/, '').trim();
+      const remainder = stem.replace(/^___\s+/, '').trim();
+      if (!/^(?:or|and|aka|also|as)\b/i.test(remainder) && !/^[=:–—-]/.test(remainder)) {
+        predicateStem = remainder.replace(/^[:–—\-•▪●◦‣∙*]+\s+/, '').trim();
+      }
     } else if (cleanAnswer.toLowerCase() === cleanTarget.toLowerCase()) {
       const stripped = toPredicateStem(questionSnippet, cleanAnswer);
-      if (stripped && stripped.length >= 10) {
+      if (stripped && stripped.length >= 10 && !/^(?:or|and|aka|also|as)\b/i.test(stripped) && !/^[=:–—-]/.test(stripped)) {
         predicateStem = stripped.replace(/^[:–—\-•▪●◦‣∙*]+\s+/, '').trim();
       }
     }
@@ -1088,11 +1161,11 @@ export function extractNlCandidates(pages = [], { maxCandidates = 20, stemStyle 
     const treeRoots = buildHierarchyTree(outlineNodes);
     const outlineCoveredLines = new Set();
 
-    const walkOutline = (node, parentNode) => {
+    const walkOutline = (node) => {
       // Skip pure (cont'd.) header lines as questions
       const cleanNoContd = node.cleanText.replace(CONTD_SUFFIX_RE, '').trim();
       if (CONTD_SUFFIX_RE.test(node.cleanText) && node.children.length > 0) {
-        for (const ch of node.children) walkOutline(ch, node);
+        for (const ch of node.children) walkOutline(ch);
         return;
       }
 
@@ -1110,16 +1183,15 @@ export function extractNlCandidates(pages = [], { maxCandidates = 20, stemStyle 
         !isBadHeading(cleanNoContd)
       ) {
         const childTexts = node.children.map((c) => c.cleanText).filter((t) => t.length >= 2 && t.length <= 120 && !V16_NOISE_OUTLINE_RE.test(t) && !VERB_ENDING_PARENT_RE.test(t) && !CAPTION_OR_TOC_RE.test(t) && !CHAPTER_XREF_RE.test(t) && !hasStemLeak(cleanNoContd, t));
-        if (childTexts.length >= 2) {
+        const isEnumKeyword = ENUM_HEADING_RE.test(cleanNoContd);
+        // v17: retire generic non-enumeration heading_bullet ("Which of the following is associated with X?")
+        if (isEnumKeyword && childTexts.length >= 2) {
           outlineCoveredLines.add(node.raw);
-          const isEnumKeyword = ENUM_HEADING_RE.test(cleanNoContd);
           const snippet = [node.raw, ...node.children.map((c) => c.raw)].join('\n');
-          const draftStem = isEnumKeyword
-            ? `Which of the following is one of the ${cleanNoContd.replace(/^types of\s+/i, '').toLowerCase()}?`
-            : `Which of the following is associated with ${cleanNoContd}?`;
+          const draftStem = `Which of the following is one of the ${cleanNoContd.replace(/^types of\s+/i, '').toLowerCase()}?`;
 
           rawPool.push(makeCandidate({
-            indicator: isEnumKeyword ? 'enumeration' : 'heading_bullet',
+            indicator: 'enumeration',
             pageNo,
             targetTerm: cleanNoContd,
             sourceSnippet: snippet,
@@ -1133,95 +1205,17 @@ export function extractNlCandidates(pages = [], { maxCandidates = 20, stemStyle 
         }
       }
 
-      // Case B: Parent Term -> Child Definition / Subjectless Predicate
-      if (parentNode && node.children.length === 0) {
-        const parentTerm = parentNode.cleanText.replace(/:\s*$/, '').replace(CONTD_SUFFIX_RE, '').trim();
-        const parentWordCount = parentTerm.split(/\s+/).filter(Boolean).length;
-        // Clipped/OCR-garbled parents ("The design should harmonize dimensions acr", "External External") are never answers
-        const garbledParent =
-          parentWordCount > 5 ||
-          DUP_ADJACENT_WORD_RE.test(parentTerm) ||
-          isOcrGibberishLine(parentTerm) ||
-          isOcrGibberishLine(node.cleanText);
-        const isSubjectless = !garbledParent && SUBJECTLESS_VERB_RE.test(node.cleanText);
-        const childWords = node.cleanText.split(/\s+/).filter(Boolean).length;
-        // "___ involves <child>" needs a multi-word or technical single-word parent, and a single-word parent never
-        // heads a coordinated list ("Nonce" -> "light and full nodes")
-        const childIsList = /\b(?:and|or)\b|,/i.test(node.cleanText);
-        const leafParentOk =
-          parentWordCount >= 2 ||
-          (TECH_SINGLE_TERM_RE.test(parentTerm) && !childIsList);
-        const isLeafFragment =
-          !garbledParent &&
-          leafParentOk &&
-          childWords >= 3 &&
-          childWords <= 18 &&
-          !/[.!?,\-:]$/.test(node.cleanText) &&
-          !/^\d/.test(node.cleanText) &&
-          !/[:=|]/.test(node.cleanText) &&
-          !isCodeOrFormulaLine(node.cleanText) &&
-          !isOcrNoise(node.cleanText) &&
-          !LEAF_BAD_START_RE.test(node.cleanText) &&
-          (node.cleanText.match(/,/g) || []).length < 2 &&
-          (node.cleanText.match(/\(/g) || []).length === (node.cleanText.match(/\)/g) || []).length &&
-          !/[=<>+*^%√∑±≤≥≠]/.test(node.cleanText) &&
-          !GENERIC_PARENT_RE.test(parentTerm) &&
-          // Noun/gerund phrases ("controlling access") or subject+clause; never subjectless finite predicates
-          !startsWithFiniteVerb(node.cleanText) &&
-          parentNode.depth >= 1;
-
-        const badParent =
-          /^\d+\.\d+\b/.test(parentTerm) ||
-          /^(?:First|Second|Third|Fourth|Fifth|Sixth|Seventh)\b/i.test(parentTerm) ||
-          /^(?:That|Which|Who|When|Where|How|If|But|And|Or)\b/i.test(parentTerm) ||
-          V16_NOISE_OUTLINE_RE.test(parentTerm) ||
-          V16_NOISE_OUTLINE_RE.test(node.cleanText) ||
-          /\b(?:use this link|click here|submit|watch the video)\b/i.test(node.cleanText) ||
-          /(?:-|\b(?:and|or|of|to|in|for|the))$/i.test(parentTerm) ||
-          VERB_ENDING_PARENT_RE.test(parentTerm);
-
-        if (!badParent && parentTerm.length >= 3 && parentTerm.length <= 75 && (isSubjectless || isLeafFragment)) {
-          for (const rl of node.raw.split('\n')) outlineCoveredLines.add(rl.trim());
-          const siblingPeers = (parentNode.parentChildren || [])
-            .map((s) => s.cleanText)
-            .filter((t) => t !== parentTerm);
-          const snippet = `${parentNode.raw}\n${node.raw}`;
-          const stem = isSubjectless
-            ? buildSubjectlessStem(parentTerm, node.cleanText)
-            : hasFiniteClause(node.cleanText)
-              ? `___ occurs when ${lcFirst(node.cleanText)}.`
-              : `___ involves ${lcFirst(node.cleanText)}.`;
-
-          const key = normalizeTermKey(parentTerm);
-          const existing = knownTerms.get(key);
-          const defType = existing ? 'extension' : 'new';
-          if (!existing) knownTerms.set(key, { targetTerm: parentTerm, answerSnippet: parentTerm, pageNo });
-
-          rawPool.push(makeCandidate({
-            indicator: parentNode.depth >= 1 ? 'nested_3level' : 'nested_parent_child',
-            pageNo,
-            targetTerm: parentTerm,
-            sourceSnippet: snippet,
-            questionSnippet: node.raw,
-            answerSnippet: parentTerm,
-            draftStem: stem,
-            tier: parentNode.depth >= 1 ? 2 : 1,
-            peerTerms: siblingPeers,
-            answerScope: 'inside',
-            definitionType: defType,
-          }));
-        }
-      }
+      // Case B (nested_parent_child / nested_3level) retired in v17 (0% / 9.1% VALID precision).
 
       for (const ch of node.children) {
         ch.parentChildren = node.children;
-        walkOutline(ch, node);
+        walkOutline(ch);
       }
     };
 
     for (const root of treeRoots) {
       root.parentChildren = treeRoots;
-      walkOutline(root, null);
+      walkOutline(root);
     }
 
     // Also run flat consecutive Heading + >=2 bullet blocks (for unindented "- " lists)
@@ -1243,17 +1237,11 @@ export function extractNlCandidates(pages = [], { maxCandidates = 20, stemStyle 
         j += 1;
       }
       const isEnumKeyword = ENUM_HEADING_RE.test(heading);
-      const minBullets = isEnumKeyword ? 2 : 3;
-      const isGenericHeading =
-        /^(?:Overview|Summary|Introduction|Agenda|Example|Activity|Requirements|Deliverables|Submission|Grading|Schedule|Notes)$/i.test(heading) ||
-        (!isEnumKeyword && heading.split(/\s+/).filter((w) => w.length >= 3).length < 2);
-      if (bullets.length >= minBullets && !isBadHeading(heading) && !isGenericHeading) {
+      if (isEnumKeyword && bullets.length >= 2 && !isBadHeading(heading)) {
         const snippet = [rawLine, ...bullets.map((b) => `- ${b}`)].join('\n');
-        const draftStem = isEnumKeyword
-          ? `Which of the following is one of the ${heading.replace(/^types of\s+/i, '').toLowerCase()}?`
-          : `Which of the following is associated with ${heading}?`;
+        const draftStem = `Which of the following is one of the ${heading.replace(/^types of\s+/i, '').toLowerCase()}?`;
         rawPool.push(makeCandidate({
-          indicator: isEnumKeyword ? 'enumeration' : 'heading_bullet',
+          indicator: 'enumeration',
           pageNo,
           targetTerm: heading,
           sourceSnippet: snippet,
@@ -1343,7 +1331,7 @@ export function extractNlCandidates(pages = [], { maxCandidates = 20, stemStyle 
           const preferShortTerm = termWords <= 5 && defWords >= 4 && cleanDef.length > cleanTerm.length;
           const chosenAns = preferShortTerm ? cleanTerm : cleanDef;
           const stem = preferShortTerm
-            ? (line.includes(cleanTerm) ? line.replace(cleanTerm, '___') : `___ = ${cleanDef}.`)
+            ? (line.includes(cleanTerm) ? line.replace(cleanTerm, '___') : `___: ${cleanDef}.`)
             : (deriveBlankStem(line, cleanDef) || `What is ${cleanTerm}?`);
           rawPool.push(makeCandidate({
             indicator: 'definition',
@@ -1526,14 +1514,19 @@ export function extractNlCandidates(pages = [], { maxCandidates = 20, stemStyle 
         }
       }
 
-      // 3a. "X converts A into B"
+      // 3a. "X converts A into B" -> target X when concise & valid (skip when X contains a copula so 3b handles "X is a Y which converts...")
       const convMatch = /^([A-Z][A-Za-z0-9\s()-]{2,55}?)\s+converts\s+(.{3,60}?)\s+into\s+([^.,;]{3,60})/i.exec(coreSent);
-      if (convMatch) {
+      if (convMatch && !/\b(?:is|are|was|were)\b/i.test(convMatch[1])) {
         const [, subj, , obj] = convMatch;
         const cleanSubj = subj.trim();
         coveredSentences.add(sent);
         lastMentionedSubject = { term: cleanSubj, pageNo: sentPage, isPlural: isPluralTerm(cleanSubj), sentIdx: sIdx };
         if (!blockMainSubject) blockMainSubject = lastMentionedSubject;
+        const targetIsSubj = cleanSubj.split(/\s+/).filter(Boolean).length <= 4 && !isBadSubjectTerm(cleanSubj);
+        const chosenAns = targetIsSubj ? cleanSubj : obj;
+        const stem = targetIsSubj
+          ? (sent.includes(cleanSubj) ? sent.replace(cleanSubj, '___') : `___ ${coreSent.slice(cleanSubj.length).trim()}`)
+          : (deriveBlankStem(sent, obj) || `What does ${cleanSubj} convert data into?`);
         rawPool.push(makeCandidate({
           indicator: 'definition',
           pageNo: sentPage,
@@ -1541,8 +1534,8 @@ export function extractNlCandidates(pages = [], { maxCandidates = 20, stemStyle 
           targetTerm: cleanSubj,
           sourceSnippet: blockSource,
           questionSnippet: sent,
-          answerSnippet: obj,
-          draftStem: deriveBlankStem(sent, obj) || `What does ${cleanSubj} convert data into?`,
+          answerSnippet: chosenAns,
+          draftStem: stem,
           tier: 1,
         }));
         continue;
@@ -1560,24 +1553,27 @@ export function extractNlCandidates(pages = [], { maxCandidates = 20, stemStyle 
         lastMentionedSubject = { term: cleanSubj, pageNo: sentPage, isPlural: isPluralTerm(cleanSubj), sentIdx: sIdx };
         if (!blockMainSubject) blockMainSubject = lastMentionedSubject;
         const subjWords = cleanSubj.split(/\s+/).filter(Boolean).length;
-        const predWords = pred.trim().split(/\s+/).filter(Boolean).length;
-        const preferShortTerm = subjWords <= 5 && predWords >= 4 && pred.trim().length > cleanSubj.length;
-        const chosenAns = preferShortTerm ? cleanSubj : pred;
+        const predTrim = pred.trim();
+        const predWords = predTrim.split(/\s+/).filter(Boolean).length;
+        const preferShortTerm = subjWords <= 5 && predWords >= 4 && predTrim.length > cleanSubj.length;
+        const chosenAns = preferShortTerm ? cleanSubj : predTrim;
         const stem = preferShortTerm
           ? (sent.includes(cleanSubj) ? sent.replace(cleanSubj, '___') : `___ ${coreSent.slice(cleanSubj.length).trim()}`)
-          : (deriveBlankStem(sent, pred) || `What is ${cleanSubj}?`);
-        rawPool.push(makeCandidate({
-          indicator: 'definition',
-          pageNo: sentPage,
-          sourcePageEnd: sentPageEnd,
-          targetTerm: cleanSubj,
-          sourceSnippet: blockSource,
-          questionSnippet: sent,
-          answerSnippet: chosenAns,
-          draftStem: stem,
-          tier: 1,
-          definitionType: defType,
-        }));
+          : (deriveBlankStem(sent, predTrim) || `What is ${cleanSubj}?`);
+        if (preferShortTerm || (predWords <= 4 && !GENERIC_CLOZE_FILLER_RE.test(predTrim) && !/\b(?:was|is|are|were)\s+the\s+___\b/i.test(stem))) {
+          rawPool.push(makeCandidate({
+            indicator: 'definition',
+            pageNo: sentPage,
+            sourcePageEnd: sentPageEnd,
+            targetTerm: cleanSubj,
+            sourceSnippet: blockSource,
+            questionSnippet: sent,
+            answerSnippet: chosenAns,
+            draftStem: stem,
+            tier: 1,
+            definitionType: defType,
+          }));
+        }
         continue;
       }
 
@@ -1586,7 +1582,7 @@ export function extractNlCandidates(pages = [], { maxCandidates = 20, stemStyle 
       if (knownAsMatch) {
         const term = knownAsMatch[1].trim();
         const stem = deriveBlankStem(sent, term);
-        if (stem && stem.includes('___')) {
+        if (stem && stem.includes('___') && !/___(?:\s+[A-Z][a-z]+)?\s*\([A-Z]{2,6}\)/.test(stem)) {
           coveredSentences.add(sent);
           rawPool.push(makeCandidate({
             indicator: 'definition',
@@ -1604,7 +1600,7 @@ export function extractNlCandidates(pages = [], { maxCandidates = 20, stemStyle 
       }
 
       const commaOrMatch = /\b([A-Za-z][A-Za-z-]{2,25}),\s+or\s+([A-Za-z][A-Za-z\s-]{2,35}?)(?:,|\.|;)/.exec(coreSent);
-      if (commaOrMatch) {
+      if (commaOrMatch && !/,\s*$/.test(coreSent.slice(0, commaOrMatch.index))) {
         const winner = weighAppositivePair(commaOrMatch[1], commaOrMatch[2], docFreqMap);
         const gloss = winner === commaOrMatch[1].trim() ? commaOrMatch[2].trim() : commaOrMatch[1].trim();
         const stem = deriveBlankStem(sent, winner);
@@ -1697,7 +1693,7 @@ export function extractNlCandidates(pages = [], { maxCandidates = 20, stemStyle 
       const clauses = coreSent.length > 95 ? coreSent.split(/,\s+(?:and|but)\s+|;\s+/).map((c) => c.trim()).filter((c) => c.length >= 20) : [coreSent];
       let matchedPastClause = false;
       for (const clause of clauses) {
-        const pastPassive = /(?:was|were|became)\s+(?:often\s+|also\s+)?(?:likened\s+to|dominated\s+by|governed\s+by|headed\s+by|ruled\s+by|replaced\s+by|controlled\s+by|exercised\s+through|subject\s+to)\s+([^.,;]{3,65})/i.exec(clause);
+        const pastPassive = /(?:was|were|became)\s+(?:often\s+|also\s+)?(?:dominated\s+by|governed\s+by|headed\s+by|ruled\s+by|replaced\s+by|controlled\s+by|exercised\s+through)\s+([^.,;]{3,65})/i.exec(clause);
         if (pastPassive) {
           const targetObj = pastPassive[1].trim();
           const stem = deriveBlankStem(sent, targetObj);
@@ -1725,7 +1721,10 @@ export function extractNlCandidates(pages = [], { maxCandidates = 20, stemStyle 
       const actionMatch = TIER_C_VERBS_RE.exec(coreSent);
       if (actionMatch && !MODAL_WORD_RE.test(actionMatch[1])) {
         const [, subj] = actionMatch;
-        const cleanSubj = subj.trim();
+        const cleanSubj = subj
+          .trim()
+          .replace(/\s+\b(?:even|then|also|only|just|still|often|usually|always|never|already)\s*$/i, '')
+          .trim();
         coveredSentences.add(sent);
 
         if (PRONOUN_SUBJ_RE.test(cleanSubj) || DEMO_NP_RE.test(cleanSubj)) {
@@ -1866,8 +1865,8 @@ export function extractNlCandidates(pages = [], { maxCandidates = 20, stemStyle 
 
   for (const cand of rawPool) {
     if (!cand) continue;
-    const ev = collectTrace ? evaluateCandidate(cand, docTopicSet) : null;
-    const s = ev ? ev.score : scoreCandidate(cand, docTopicSet);
+    const ev = collectTrace ? evaluateCandidate(cand, docTopicSet, stemStyle) : null;
+    const s = ev ? ev.score : scoreCandidate(cand, docTopicSet, stemStyle);
     if (s < 0) {
       if (collectTrace) {
         traceBlocked.push(formatTraceItem(cand, {

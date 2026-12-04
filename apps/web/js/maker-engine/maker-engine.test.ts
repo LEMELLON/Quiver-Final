@@ -1079,7 +1079,7 @@ describe('maker-engine Qwen Q1-Q5 fixes', () => {
           'Firewall: filters incoming and outgoing network traffic',
           'Encryption — scrambles plaintext into unreadable ciphertext',
           'Hashing - produces a fixed-length digest from input data',
-          'Security Goals',
+          'Security Measures',
           '- Confidentiality',
           '- Integrity',
           '- Availability',
@@ -1106,9 +1106,9 @@ describe('maker-engine Qwen Q1-Q5 fixes', () => {
     expect(hash).toBeDefined();
     expect(hash?.correct_answer).toBe('Hashing');
 
-    const hb = candidates.find((c) => c.target_term === 'Security Goals');
+    const hb = candidates.find((c) => c.target_term === 'Security Measures');
     expect(hb).toBeDefined();
-    expect(hb?.indicator).toBe('heading_bullet');
+    expect(hb?.indicator).toBe('enumeration');
     expect(hb?.correct_answer).toBe('Confidentiality');
     expect(hb?.peer_terms).toEqual(['Integrity', 'Availability']);
   });
@@ -1408,7 +1408,7 @@ describe('maker-engine split-judge (3-stage salvage)', () => {
       text: 'Flow control prevents information from flowing to unauthorized subjects. Encryption converts plaintext into unreadable ciphertext. Audit trails track all database access events for accountability.',
     }];
     const { extractNlCandidates } = await import('./nl-aqg.js');
-    const cands = extractNlCandidates(pages, { maxCandidates: 24 });
+    const cands = extractNlCandidates(pages, { maxCandidates: 24, stemStyle: 'predicate' });
     expect(cands.length).toBeGreaterThanOrEqual(2);
 
     qwenMock
@@ -1446,10 +1446,10 @@ describe('maker-engine split-judge (3-stage salvage)', () => {
     qwenMock.mockReset();
     qwenStore();
 
-    const pages = [{ pageNumber: 1, text: 'Security Goals\n• Confidentiality\n• Integrity\n• Availability' }];
+    const pages = [{ pageNumber: 1, text: 'Security Measures\n• Confidentiality\n• Integrity\n• Availability' }];
     const { extractNlCandidates } = await import('./nl-aqg.js');
     const cands = extractNlCandidates(pages, { maxCandidates: 24 });
-    const hbIdx = cands.findIndex((c: { indicator: string }) => c.indicator === 'heading_bullet');
+    const hbIdx = cands.findIndex((c: { indicator: string }) => c.indicator === 'enumeration');
     expect(hbIdx).toBeGreaterThanOrEqual(0);
 
     qwenMock

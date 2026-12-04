@@ -56,60 +56,10 @@ describe('nl-aqg — 25-case Nested Subject-Hierarchy & Overgenerate-and-Rank Ma
     expect(threats?.peer_terms.length).toBeGreaterThanOrEqual(2);
   });
 
-  it('T02: extracts "Loss of integrity" from grandchild "Improper modification of information"', () => {
+  it('T02-T06: nested_parent_child & nested_3level outline fragments are retired in v17 while enumeration remains', () => {
     const cands = extractNlCandidates([page2Outline], { maxCandidates: 20 }) as NlCandidate[];
-    const integrity = cands.find((c) => c.correct_answer === 'Loss of integrity');
-    expect(integrity).toBeDefined();
-    expect(integrity?.draft_stem).toContain('___');
-    expect(integrity?.draft_stem.toLowerCase()).toContain('improper modification of information');
-    expect(integrity?.peer_terms).toContain('Loss of availability');
-  });
-
-  it('T03: extracts "Loss of availability" from grandchild "Legitimate user cannot access data objects"', () => {
-    const cands = extractNlCandidates([page2Outline], { maxCandidates: 20 }) as NlCandidate[];
-    const avail = cands.find((c) => c.correct_answer === 'Loss of availability');
-    expect(avail).toBeDefined();
-    expect(avail?.draft_stem.toLowerCase()).toContain('legitimate user cannot access data objects');
-  });
-
-  it('T04: extracts "Loss of confidentiality" from grandchild "Unauthorized disclosure of confidential information"', () => {
-    const cands = extractNlCandidates([page2Outline], { maxCandidates: 20 }) as NlCandidate[];
-    const conf = cands.find((c) => c.correct_answer === 'Loss of confidentiality');
-    expect(conf).toBeDefined();
-    expect(conf?.draft_stem.toLowerCase()).toContain('unauthorized disclosure of confidential information');
-  });
-
-  it('T05: binds subjectless child "Used to grant privileges to users" to parent "Discretionary security mechanisms"', () => {
-    const p4 = {
-      pageNumber: 4,
-      text: [
-        'Introduction to Database Security Issues (cont’d.)',
-        '  Discretionary security mechanisms',
-        '    Used to grant privileges to users',
-        '  Mandatory security mechanisms',
-        '    Used to enforce multilevel security by classifying data and users',
-      ].join('\n'),
-    };
-    const cands = extractNlCandidates([p4], { maxCandidates: 20 }) as NlCandidate[];
-    const dac = cands.find((c) => c.correct_answer === 'Discretionary security mechanisms');
-    expect(dac).toBeDefined();
-    expect(dac?.draft_stem).toBe('___ are used to grant privileges to users.');
-  });
-
-  it('T06: binds subjectless child on "Mandatory security mechanisms" without dropping second sibling', () => {
-    const p4 = {
-      pageNumber: 4,
-      text: [
-        '  Discretionary security mechanisms',
-        '    Used to grant privileges to users',
-        '  Mandatory security mechanisms',
-        '    Used to enforce multilevel security by classifying data and users',
-      ].join('\n'),
-    };
-    const cands = extractNlCandidates([p4], { maxCandidates: 20 }) as NlCandidate[];
-    const mac = cands.find((c) => c.correct_answer === 'Mandatory security mechanisms');
-    expect(mac).toBeDefined();
-    expect(mac?.draft_stem).toContain('used to enforce multilevel security');
+    expect(cands.some((c) => c.indicator === 'nested_parent_child' || c.indicator === 'nested_3level')).toBe(false);
+    expect(cands.some((c) => c.indicator === 'enumeration' && /Threats to databases/i.test(c.target_term))).toBe(true);
   });
 
   it('T07: never emits a question for a "(cont’d.)" header', () => {
@@ -338,7 +288,7 @@ describe('nl-aqg — 25-case Nested Subject-Hierarchy & Overgenerate-and-Rank Ma
     expect(out[0].definition_type).toBe('extension');
   });
 
-  it('T26: joins soft-wrapped bullet continuation lines into complete stems while keeping verbatim raw snippets', () => {
+  it('T26: soft-wrapped outline fragments are not emitted as nested_parent_child in v17', () => {
     const wrappedPages = [
       {
         pageNumber: 5,
@@ -348,24 +298,9 @@ describe('nl-aqg — 25-case Nested Subject-Hierarchy & Overgenerate-and-Rank Ma
           '    accessed',
         ].join('\n'),
       },
-      {
-        pageNumber: 7,
-        text: [
-          '  Database audit',
-          '    Reviewing log to examine all accesses and',
-          '    operations applied during a certain time period',
-        ].join('\n'),
-      },
     ];
     const cands = extractNlCandidates(wrappedPages, { maxCandidates: 20 }) as NlCandidate[];
-    const inf = cands.find((c) => c.correct_answer === 'Inference control');
-    expect(inf).toBeDefined();
-    expect(inf?.draft_stem).toBe('___ must ensure information about individuals cannot be accessed.');
-    expect(inf?.question_snippet).toContain('\n');
-
-    const audit = cands.find((c) => c.correct_answer === 'Database audit');
-    expect(audit).toBeDefined();
-    expect(audit?.draft_stem).toContain('examine all accesses and operations applied during a certain time period');
+    expect(cands.some((c) => c.indicator === 'nested_parent_child' || c.indicator === 'nested_3level')).toBe(false);
   });
 
   it('T27: separates broad source_snippet (paragraph context) from narrow question_snippet (specific sentence)', () => {
@@ -477,7 +412,7 @@ describe('nl-aqg — 25-case Nested Subject-Hierarchy & Overgenerate-and-Rank Ma
     expect(cands.some((c) => /Audiencia|governor-general/i.test(c.correct_answer))).toBe(true);
   });
 
-  it('T35: compound past-passive extracts "an independent monarch" rather than sentence-initial "Central"', () => {
+  it('T35: compound past-passive does not extract vague simile complement "an independent monarch" or sentence-initial "Central"', () => {
     const pages = [
       {
         pageNumber: 2,
@@ -485,7 +420,7 @@ describe('nl-aqg — 25-case Nested Subject-Hierarchy & Overgenerate-and-Rank Ma
       },
     ];
     const cands = extractNlCandidates(pages, { maxCandidates: 20 }) as NlCandidate[];
-    expect(cands[0]?.correct_answer).toBe('an independent monarch');
+    expect(cands.some((c) => c.correct_answer === 'an independent monarch')).toBe(false);
     expect(cands.some((c) => c.correct_answer === 'Central')).toBe(false);
   });
 
@@ -920,28 +855,15 @@ describe('v10 logical-consistency fixes', () => {
   const run = (text: string, pageNumber = 1) =>
     extractNlCandidates([{ pageNumber, text }], { maxCandidates: Infinity }) as NlCandidate[];
 
-  it('nested_3level rejects clipped (>5 words), duplicated, and generic single-word list parents', () => {
-    const clipped = run('Data Marts\n  - The design should harmonize dimensions acr\n    - Used to align conformed data across marts');
-    expect(clipped.some((c) => /harmonize/.test(c.correct_answer))).toBe(false);
-    const dup = run('Interfaces\n  - External External\n    - Used to connect outside systems securely');
-    expect(dup.some((c) => /External External/.test(c.correct_answer))).toBe(false);
-    const nonce = run('Bitcoin Mining\n  - Nonce\n    - light and full nodes');
-    expect(nonce.some((c) => c.indicator.startsWith('nested') && c.correct_answer === 'Nonce')).toBe(false);
-    const ok = run('Access Control\n  - Role-based access control\n    - Used to assign permissions by job role');
-    expect(ok.some((c) => c.indicator === 'nested_3level' && c.correct_answer === 'Role-based access control')).toBe(true);
-  });
-
-  it('heading_bullet rejects boilerplate headings, captions, numbered TOC items, and strips PUA glyphs', () => {
+  it('enumeration rejects boilerplate headings, captions, numbered TOC items, and strips PUA glyphs (generic heading_bullet retired)', () => {
     const review = run('Review Terms\n- Primary key\n- Foreign key\n- Candidate key');
     expect(review.some((c) => /Review Terms/i.test(c.target_term))).toBe(false);
     const toc = run('Table of Contents\n- Introduction to warehousing\n- Data marts');
     expect(toc.some((c) => /Table of Contents/i.test(c.target_term))).toBe(false);
-    const olap = run('OLAP Operations\n- Figure 29.5 The roll-up operation\n- 1 Purpose of Data Warehousing\n- Drill-down\n- Slice and dice');
-    const lists = olap.filter((c) => c.indicator === 'heading_bullet' || c.indicator === 'enumeration');
-    expect(lists.length).toBeGreaterThan(0);
-    expect(lists.some((c) => /^(?:Figure|\d+\s+[A-Z])/.test(c.correct_answer))).toBe(false);
-    const pua = run('Security Goals \uE0A1\n- Confidentiality\n- Integrity \uF020\n- Availability');
-    expect(pua.length).toBeGreaterThan(0);
+    const genericHb = run('OLAP Operations\n- Roll-up\n- Drill-down\n- Slice and dice');
+    expect(genericHb.some((c) => c.indicator === 'heading_bullet')).toBe(false);
+    const pua = run('Security Measures \uE0A1\n- Confidentiality\n- Integrity \uF020\n- Availability');
+    expect(pua.some((c) => c.indicator === 'enumeration')).toBe(true);
     expect(pua.some((c) => /[\uE000-\uF8FF]/.test(`${c.draft_stem}${c.correct_answer}${c.target_term}`))).toBe(false);
   });
 
@@ -1217,5 +1139,42 @@ describe('v16 Prototype Alignment & Misbind Elimination', () => {
     expect(cands.some((c) => /^(?:Asynch 3|That can accept data|If a single|But because)/.test(c.correct_answer))).toBe(false);
     expect(cands.some((c) => /https?:\/\/|Excellent/.test(`${c.draft_stem} ${c.correct_answer}`))).toBe(false);
     expect((trace.blocked || []).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('v17: fixes predicate stems (This refers to / These printers / plural are), evaluates predicate_stem, and blocks v16 failures', () => {
+    const pages = [{
+      pageNumber: 1,
+      text: [
+        'Horizontal scalability: This refers to expanding the number of nodes in the distributed system.',
+        'Dot Matrix Printers: These printers print the characters by putting dots onto the paper.',
+        'Ilustrados: Filipinos with money and education.',
+        'Digitizer is an input device which converts analog information into digital form.',
+        'Monitor is commonly known as Visual Display Unit (VDU) and it is the main output device.',
+        'Message errors can include their loss, corruption, or out-of-order arrival at destination.',
+        'Presently there is a great need to provide decision makers with timely information.',
+        'Auto Complete even ensures the user does not have to type the complete word.',
+        'Adapted from Sheth and Larson: Federated Database Systems for Managing Distributed Data.',
+      ].join('\n'),
+    }];
+    const cands = extractNlCandidates(pages, { maxCandidates: 25, stemStyle: 'predicate' }) as NlCandidate[];
+
+    const horiz = cands.find((c) => c.correct_answer === 'Horizontal scalability');
+    expect(horiz?.draft_stem).toMatch(/^refers to expanding/);
+
+    const dmp = cands.find((c) => c.correct_answer === 'Dot Matrix Printers');
+    expect(dmp?.draft_stem).toMatch(/^print the characters/);
+
+    const ilus = cands.find((c) => c.correct_answer === 'Ilustrados');
+    expect(ilus?.draft_stem).toBe('are Filipinos with money and education.');
+
+    expect(cands.some((c) => c.correct_answer === 'digital form')).toBe(false);
+    expect(cands.some((c) => c.correct_answer === 'Visual Display')).toBe(false);
+    expect(cands.some((c) => c.correct_answer === 'corruption')).toBe(false);
+    expect(cands.some((c) => /there/i.test(c.correct_answer))).toBe(false);
+    expect(cands.some((c) => c.correct_answer === 'Auto Complete even')).toBe(false);
+    expect(cands.some((c) => /Adapted from/i.test(c.target_term))).toBe(false);
+
+    expect(hasStemLeak('is Custodio de Salazar y Sanchez, a journalist.', 'Don Custodio')).toBe(true);
+    expect(hasStemLeak('comes back as Simuon, a wealthy bearded jeweler.', 'Simoun')).toBe(true);
   });
 });

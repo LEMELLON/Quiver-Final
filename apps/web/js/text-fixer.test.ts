@@ -248,6 +248,13 @@ describe("v10 PUA bullets and OCR gibberish", () => {
       expect(fixExtractedText(s)).toBe(s);
     }
   });
+
+  it("repairs OCR inline hyphenation while preserving real compounds and strips empty cross-refs", () => {
+    expect(fixExtractedText("preferred unit for mea- suring cost")).toBe("preferred unit for measuring cost");
+    expect(fixExtractedText("blockchain net- work nodes")).toBe("blockchain network nodes");
+    expect(fixExtractedText("uses off- chain and non- blocking calls")).toBe("uses off- chain and non- blocking calls");
+    expect(fixExtractedText("major theft (see Note 26.1 on ).")).toBe("major theft.");
+  });
 });
 
 describe("vendored pdf2md", () => {
