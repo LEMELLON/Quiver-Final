@@ -4,6 +4,7 @@
   "type": "module",
   "packageManager": "pnpm@10.34.9",
   "scripts": {
+    "start": "node apps/web/server.mjs",
     "dev": "turbo dev",
     "build": "turbo build",
     "typecheck": "turbo typecheck",
