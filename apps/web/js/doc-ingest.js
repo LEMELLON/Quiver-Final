@@ -2,9 +2,9 @@ import { fixExtractedText, groupPdfTextItems } from './text-fixer.js';
 import { createOcrSession } from './ocr-engine.js';
 import { mirrorToN8n } from './maker-engine/n8n-mirror.js';
 
-const PDFJS_CDN = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js';
-const PDFJS_WORKER_CDN = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
-const JSZIP_CDN = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js';
+const PDFJS_CDN = '/js/vendor/pdf.min.js';
+const PDFJS_WORKER_CDN = '/js/vendor/pdf.worker.min.js';
+const JSZIP_CDN = '/js/vendor/jszip.min.js';
 
 const scriptCache = new Map();
 

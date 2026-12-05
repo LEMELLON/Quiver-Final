@@ -1,4 +1,5 @@
 import { getSupabase, requireAuth, logFeatureEvent } from '../supabase.js';
+import { buildQuizExportPayload, downloadQuizJson, downloadStandaloneQuizHtml } from '../quiz-share.js';
 import { esc, getParam, toast, openModal, closeModal, setModalDismissHandler, showConfirmDialog } from '../ui.js';
 import { applyHighlights, syncActiveHighlight } from '../highlighter.js';
 import { renderPdfPage, renderPdfThumbnail, syncActivePdfHighlight, extractPdfPageOcrText } from '../pdf-viewer.js';
@@ -5556,6 +5557,30 @@ function bindGlobalEvents() {
   dom.selSetQuestionBtn.addEventListener('click', () => handleSelectionAssignSlot('question_snippet'));
   dom.selSetAnswerBtn.addEventListener('click', () => handleSelectionAssignSlot('answer_snippet'));
   dom.selSetAnswerOutsideBtn?.addEventListener('click', () => handleSelectionAssignSlot('answer_outside'));
+
+  // Share Offline Modal
+  document.getElementById('shareQuizBtn')?.addEventListener('click', () => openModal('shareQuizModal'));
+  document.getElementById('closeShareQuizBtn')?.addEventListener('click', () => closeModal('shareQuizModal'));
+  document.getElementById('shareDownloadHtmlBtn')?.addEventListener('click', async () => {
+    try {
+      const payload = await buildQuizExportPayload(state.supabase, state.quizId);
+      downloadStandaloneQuizHtml(payload);
+      closeModal('shareQuizModal');
+      toast('Downloaded standalone offline quiz HTML', 'success');
+    } catch (err) {
+      toast(err?.message || 'Failed to export HTML quiz', 'error');
+    }
+  });
+  document.getElementById('shareDownloadJsonBtn')?.addEventListener('click', async () => {
+    try {
+      const payload = await buildQuizExportPayload(state.supabase, state.quizId);
+      downloadQuizJson(payload);
+      closeModal('shareQuizModal');
+      toast('Downloaded .quiver.json', 'success');
+    } catch (err) {
+      toast(err?.message || 'Failed to export .quiver.json', 'error');
+    }
+  });
 
   // Unified Scan Window (Setup + Live Progress)
   setModalDismissHandler('scanProgressModal', minimizeOrCloseScanModal);

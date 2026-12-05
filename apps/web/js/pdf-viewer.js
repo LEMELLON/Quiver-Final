@@ -3,8 +3,8 @@
 
 import { normalizeText } from './highlighter.js';
 
-const PDFJS_WORKER_SRC = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-const TESSERACT_CDN_SRC = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+const PDFJS_WORKER_SRC = '/js/vendor/pdf.worker.min.js';
+const TESSERACT_CDN_SRC = '/ocr/tesseract.min.js';
 
 const docCache = new Map(); // signedUrl -> Promise<PDFDocumentProxy>
 const pdfOcrCache = new Map(); // `${url}:${pageNumber}` -> Promise<{ text, words }>

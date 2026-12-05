@@ -1,5 +1,11 @@
-import { getSupabase, getUser, usernameToEmail, logFeatureEvent } from '../supabase.js';
-import { getParam, toast } from '../ui.js';
+import { enableOfflineMode, getSupabase, getUser, usernameToEmail, logFeatureEvent } from '../supabase.js';
+import { getParam, registerOfflineServiceWorker, toast } from '../ui.js';
+
+registerOfflineServiceWorker();
+document.getElementById('continueOfflineBtn')?.addEventListener('click', () => {
+  enableOfflineMode();
+  window.location.replace('/repo.html');
+});
 
 const card = document.querySelector('[data-auth-mode]');
 const mode = card?.dataset.authMode || 'login';
