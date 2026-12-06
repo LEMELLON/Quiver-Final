@@ -84,9 +84,9 @@ def psql_file(dbname, path: Path):
 
 def sanitize_migration_sql(sql_text: str) -> str:
     # Remove extensions/operators not installed in portable plain PG (pgvector) while keeping pgcrypto & pg_trgm
-    text = re.sub(r"CREATE\s+EXTENSION\s+IF\s+NOT\s+EXISTS\s+vector\s*;", "-- [im-lab shim] skipped vector extension;", sql_text, flags=re.IGNORECASE)
-    text = re.sub(r"CREATE\s+INDEX\s+[^;]*?USING\s+hnsw[^;]*?;", "-- [im-lab shim] skipped hnsw index;", text, flags=re.IGNORECASE | re.DOTALL)
-    text = re.sub(r"ALTER\s+PUBLICATION\s+supabase_realtime[^;]*?;", "-- [im-lab shim] skipped supabase_realtime;", text, flags=re.IGNORECASE | re.DOTALL)
+    text = re.sub(r"CREATE\s+EXTENSION\s+IF\s+NOT\s+EXISTS\s+vector\s*;", "-- [local-pg compat] skipped vector extension;", sql_text, flags=re.IGNORECASE)
+    text = re.sub(r"CREATE\s+INDEX\s+[^;]*?USING\s+hnsw[^;]*?;", "-- [local-pg compat] skipped hnsw index;", text, flags=re.IGNORECASE | re.DOTALL)
+    text = re.sub(r"ALTER\s+PUBLICATION\s+supabase_realtime[^;]*?;", "-- [local-pg compat] skipped supabase_realtime;", text, flags=re.IGNORECASE | re.DOTALL)
     text = re.sub(r"\bvector\(\d+\)", "double precision[]", text, flags=re.IGNORECASE)
     text = re.sub(r"\bvector\b", "double precision[]", text, flags=re.IGNORECASE)
     # Replace pgvector <=> cosine distance operator in hybrid search RPCs with a neutral double precision expression

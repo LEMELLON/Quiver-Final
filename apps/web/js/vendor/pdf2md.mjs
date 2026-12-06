@@ -2061,7 +2061,7 @@ var require_Page = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	};
 }));
 
-// C:/Users/Danny B. Cantillon/.gemini/antigravity-cli/brain/dd65dcf4-3c2d-416e-b182-2dfa52db7e39/scratch/entry.mjs
+// Bundled pdf2md ESM module
 var import_transformations = require_transformations();
 var import_page_number_functions = require_page_number_functions();
 var import_TextItem = /* @__PURE__ */ __toESM(require_TextItem(), 1);
