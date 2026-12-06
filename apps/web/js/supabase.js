@@ -1,34 +1,7 @@
-import { OFFLINE_USER, getOfflineSupabase } from './offline-store.js';
-
-const LS_OFFLINE_MODE = 'quiver.offlineMode';
 const SUPABASE_CDN_ESM = 'https://esm.sh/@supabase/supabase-js@2';
 
 let configCache = null;
 let clientPromise = null;
-
-export function isOfflineMode() {
-  try {
-    return localStorage.getItem(LS_OFFLINE_MODE) === '1';
-  } catch {
-    return false;
-  }
-}
-
-export function enableOfflineMode() {
-  try {
-    localStorage.setItem(LS_OFFLINE_MODE, '1');
-  } catch {
-    // ignore storage errors
-  }
-}
-
-export function disableOfflineMode() {
-  try {
-    localStorage.removeItem(LS_OFFLINE_MODE);
-  } catch {
-    // ignore storage errors
-  }
-}
 
 export async function getConfig() {
   if (configCache) return configCache;
@@ -42,7 +15,6 @@ export async function getConfig() {
 }
 
 export async function getSupabase() {
-  if (isOfflineMode()) return getOfflineSupabase();
   if (!clientPromise) {
     clientPromise = Promise.all([
       getConfig(),
@@ -80,7 +52,6 @@ export function displayUsername(user) {
 }
 
 export async function getUser() {
-  if (isOfflineMode()) return OFFLINE_USER;
   const supabase = await getSupabase();
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) return null;
@@ -88,14 +59,12 @@ export async function getUser() {
 }
 
 export async function getAccessToken() {
-  if (isOfflineMode()) return 'offline-local-token';
   const supabase = await getSupabase();
   const { data: { session } } = await supabase.auth.getSession();
   return session?.access_token || null;
 }
 
 export async function requireAuth(redirectTo = '/login.html') {
-  if (isOfflineMode()) return OFFLINE_USER;
   const user = await getUser();
   if (!user) {
     const next = encodeURIComponent(window.location.pathname + window.location.search);
@@ -106,18 +75,12 @@ export async function requireAuth(redirectTo = '/login.html') {
 }
 
 export async function signOut() {
-  if (isOfflineMode()) {
-    disableOfflineMode();
-    window.location.href = '/login.html';
-    return;
-  }
   const supabase = await getSupabase();
   await supabase.auth.signOut();
   window.location.href = '/login.html';
 }
 
 export async function logFeatureEvent(eventName, subjectId = null, payload = {}) {
-  if (isOfflineMode()) return;
   try {
     const supabase = await getSupabase();
     const user = await getUser();

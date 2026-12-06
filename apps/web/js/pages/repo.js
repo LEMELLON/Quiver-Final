@@ -5,7 +5,6 @@ import {
   displayUsername,
   logFeatureEvent,
 } from '../supabase.js';
-import { buildQuizExportPayload, downloadQuizJson, downloadStandaloneQuizHtml } from '../quiz-share.js';
 import {
   esc,
   toast,
@@ -438,7 +437,6 @@ function renderQuizzes() {
             <span class="thumb-pill">v${esc(q.format_version || 2)}</span>
             <div style="display:flex;gap:4px;">
               ${canEdit() ? `<button class="thumb-inline-btn" data-export-quiz="${esc(q.id)}" type="button" title="Export .quiver.json for importing into Quiver">JSON</button>` : ''}
-              <button class="thumb-inline-btn" data-export-html="${esc(q.id)}" type="button" title="Download standalone offline HTML quiz">Share HTML</button>
               ${canEdit() ? `<button class="thumb-inline-btn danger" data-del-quiz="${esc(q.id)}" type="button">Delete</button>` : ''}
             </div>
           </div>
@@ -452,10 +450,6 @@ function renderQuizzes() {
 
   grid.querySelectorAll('[data-export-quiz]').forEach((btn) => {
     btn.addEventListener('click', () => exportQuizV2(btn.dataset.exportQuiz));
-  });
-
-  grid.querySelectorAll('[data-export-html]').forEach((btn) => {
-    btn.addEventListener('click', () => exportQuizHtml(btn.dataset.exportHtml));
   });
 
   grid.querySelectorAll('[data-del-quiz]').forEach((btn) => {
@@ -476,21 +470,67 @@ function renderQuizzes() {
 
 async function exportQuizV2(quizId) {
   try {
-    const payload = await buildQuizExportPayload(supabase, quizId);
-    downloadQuizJson(payload);
+    const [qRes, sRes, quRes, kRes] = await Promise.all([
+      supabase.from('quizzes').select('*').eq('id', quizId).single(),
+      supabase.from('quiz_sections').select('*').eq('quiz_id', quizId).order('sort_order'),
+      supabase.from('questions').select('*, question_variants(*)').eq('quiz_id', quizId).order('sort_order'),
+      supabase.rpc('get_quiz_answer_keys', { p_quiz_id: quizId }),
+    ]);
+    if (qRes.error) throw qRes.error;
+    const keyMap = new Map((kRes.data || []).map((k) => [k.variant_id, k]));
+    const secRefMap = new Map();
+    const sections = (sRes.data || []).map((s, idx) => {
+      const ref = `sec-${idx}`;
+      secRefMap.set(s.id, ref);
+      return { ref, title: s.title, description: s.description || '' };
+    });
+    const questions = (quRes.data || []).map((qu) => ({
+      sectionRef: qu.section_id ? secRefMap.get(qu.section_id) || null : null,
+      tier: qu.tier,
+      sourcePage: qu.source_page,
+      targetTerm: qu.target_term,
+      sourceSnippet: qu.source_snippet,
+      questionSnippet: qu.question_snippet,
+      answerSnippet: qu.answer_snippet,
+      variants: (qu.question_variants || [])
+        .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+        .map((v) => {
+          const key = keyMap.get(v.id) || {};
+          return {
+            type: v.variant_type,
+            stemStyle: v.stem_style,
+            text: v.question_text,
+            choices: v.choices || [],
+            isDefault: Boolean(v.is_default),
+            answer: {
+              index: key.correct_answer_index ?? null,
+              indices: key.correct_answer_indices ?? [],
+              texts: key.expected_text_answers ?? [],
+            },
+          };
+        }),
+    }));
+    const payload = {
+      formatVersion: '2',
+      title: qRes.data.title,
+      description: qRes.data.description || '',
+      exportedAt: new Date().toISOString(),
+      sections,
+      questions,
+    };
+    const slug = String(payload.title || 'quiz').trim().replace(/[^a-z0-9_-]+/gi, '_').replace(/^_+|_+$/g, '').slice(0, 60) || 'quiz';
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${slug}.quiver.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     toast('Exported .quiver.json', 'success');
   } catch (err) {
     toast(err?.message || 'Export failed', 'error');
-  }
-}
-
-async function exportQuizHtml(quizId) {
-  try {
-    const payload = await buildQuizExportPayload(supabase, quizId);
-    downloadStandaloneQuizHtml(payload);
-    toast('Downloaded standalone offline quiz HTML', 'success');
-  } catch (err) {
-    toast(err?.message || 'Share HTML failed', 'error');
   }
 }
 

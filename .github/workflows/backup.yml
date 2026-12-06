@@ -1,0 +1,51 @@
+name: Weekly Encrypted Database Backup
+
+on:
+  schedule:
+    # Sunday 02:17 Asia/Manila (Saturday 18:17 UTC)
+    - cron: "17 18 * * 6"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Install PostgreSQL 17 client & GnuPG
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-17 gnupg
+
+      - name: Logical dump of Operational and Warehouse databases
+        env:
+          OP_DB_URL: ${{ secrets.OP_DATABASE_URL }}
+          DW_DB_URL: ${{ secrets.DW_DATABASE_URL }}
+        run: |
+          mkdir -p backup_bundle
+          pg_dump --format=custom --no-owner --no-acl --file=backup_bundle/quiver_operational.dump "$OP_DB_URL"
+          pg_dump --format=custom --no-owner --no-acl --file=backup_bundle/quiver_warehouse.dump "$DW_DB_URL"
+          sha256sum backup_bundle/*.dump > backup_bundle/SHA256SUMS.txt
+
+      - name: Tar and encrypt with GPG AES-256
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          STAMP=$(date -u +%Y%m%dT%H%M%SZ)
+          echo "BACKUP_TAG=backup-quiver-$STAMP" >> "$GITHUB_ENV"
+          echo "BACKUP_FILE=quiver-backup-$STAMP.tar.gz.gpg" >> "$GITHUB_ENV"
+          tar -czf "quiver-backup-$STAMP.tar.gz" backup_bundle
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --passphrase-fd 0 --symmetric --cipher-algo AES256 -o "quiver-backup-$STAMP.tar.gz.gpg" "quiver-backup-$STAMP.tar.gz"
+          rm -rf backup_bundle "quiver-backup-$STAMP.tar.gz"
+
+      - name: Publish encrypted pre-release & prune older backups (keep newest 8)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$BACKUP_TAG" "$BACKUP_FILE" --prerelease --title "$BACKUP_TAG" --notes "Automated weekly GPG AES-256 logical backup of Quiver Operational and Data Warehouse databases."
+          OLD_TAGS=$(gh release list --limit 50 --json tagName,isPrerelease --jq '[.[] | select(.isPrerelease and (.tagName | startswith("backup-quiver-")))] | .[8:] | .[].tagName')
+          for tag in $OLD_TAGS; do
+            gh release delete "$tag" --yes --cleanup-tag || true
+          done

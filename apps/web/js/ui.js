@@ -1,11 +1,12 @@
-import { displayUsername, isOfflineMode, signOut } from './supabase.js';
+import { displayUsername, signOut } from './supabase.js';
 
-let swRegistered = false;
-export function registerOfflineServiceWorker() {
-  if (swRegistered || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
-  if (!window.isSecureContext && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') return;
-  swRegistered = true;
-  navigator.serviceWorker.register('/sw.js').catch(() => {});
+let swCleaned = false;
+function clearLegacyServiceWorkers() {
+  if (swCleaned || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+  swCleaned = true;
+  navigator.serviceWorker.getRegistrations?.().then((regs) => {
+    regs.forEach((r) => r.unregister());
+  }).catch(() => {});
 }
 
 export function esc(str) {
@@ -246,9 +247,8 @@ const ICONS = {
 };
 
 export function renderNav(activePage, user, opts = {}) {
-  registerOfflineServiceWorker();
-  const offline = isOfflineMode();
-  const uname = offline ? 'Offline Studio' : user ? displayUsername(user) : 'Guest';
+  clearLegacyServiceWorkers();
+  const uname = user ? displayUsername(user) : 'Guest';
   const initial = (uname[0] || 'Q').toUpperCase();
   const collapsed = localStorage.getItem('quiver_sidebar_collapsed') === '1';
 
@@ -294,9 +294,9 @@ export function renderNav(activePage, user, opts = {}) {
       <div class="studio-sidebar-foot">
         ${
           user
-            ? `<button id="navSignOutBtn" type="button" class="studio-nav-item" style="border:none;background:none;width:100%;text-align:left;" title="${offline ? 'Switch to Online / Log In' : 'Sign out'}">
+            ? `<button id="navSignOutBtn" type="button" class="studio-nav-item" style="border:none;background:none;width:100%;text-align:left;" title="Sign out">
                  ${ICONS.logout}
-                 <span class="nav-label">${offline ? 'Switch to Online' : 'Sign out'}</span>
+                 <span class="nav-label">Sign out</span>
                </button>`
             : `<a class="studio-nav-item" href="/login.html" title="Log in">
                  <span class="nav-label">Log in</span>
@@ -336,7 +336,6 @@ export function renderNav(activePage, user, opts = {}) {
         <input id="globalStudioSearch" class="studio-search-input" type="search" placeholder="${esc(opts.searchPlaceholder || 'Search subjects, quizzes, sources...')}" />
       </div>
       <div class="studio-topbar-right">
-        ${offline ? `<span class="badge" style="background:rgba(245,158,11,0.16);border-color:rgba(245,158,11,0.45);color:#fbbf24;">Offline Mode</span>` : ''}
         ${
           user
             ? `<span class="badge">${esc(uname)}</span>`

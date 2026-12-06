@@ -33,9 +33,6 @@
     </div>
 
     <div class="maker-topbar-right">
-      <button id="shareQuizBtn" type="button" class="btn btn-sm" title="Export or share quiz offline">
-        Share Offline
-      </button>
       <button id="qwenToggleBtn" type="button" class="btn btn-violet btn-sm" title="AI Engine &amp; API Key Settings">
         AI · Qwen GPU
       </button>
@@ -284,7 +281,7 @@
         <div id="gpuStatusPanel" style="display:flex;flex-direction:column;gap:8px;padding:10px;background:var(--bg-subtle, rgba(255,255,255,0.03));border:1px solid var(--border-color, rgba(255,255,255,0.08));border-radius:6px;font-size:0.8rem;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
             <span id="gpuVramSummary" class="font-mono" style="color:var(--text-main);">GPU VRAM: probing…</span>
-            <span id="gpuOfflineBadge" class="badge badge-neutral" style="font-size:0.7rem;">Offline: Checking…</span>
+            <span id="gpuOfflineBadge" class="badge badge-neutral" style="font-size:0.7rem;">Local Cache: Checking…</span>
           </div>
           <p id="gpuDetectedBanner" class="text-mute font-mono hidden" style="margin:0;font-size:0.74rem;"></p>
           <div id="gpuDetectedSelectWrap" class="hidden" style="display:flex;flex-direction:column;gap:6px;">
@@ -297,7 +294,7 @@
           <div>
             <label class="field-label" for="gpuOffloadPolicySelect" style="font-size:0.75rem;margin-bottom:2px;">GPU Offload Policy</label>
             <select id="gpuOffloadPolicySelect" class="input-base" style="font-size:0.8rem;padding:4px 8px;">
-              <option value="keep-warm">Presentation / Offline (Keep Warm in VRAM)</option>
+              <option value="keep-warm">Presentation / Local (Keep Warm in VRAM)</option>
               <option value="idle-90s">Auto-Offload after 90s Idle</option>
               <option value="after-scan">Auto-Offload right after each scan</option>
             </select>
@@ -361,7 +358,7 @@
         <div id="ocrSettingsPanel" style="display:flex;flex-direction:column;gap:8px;padding:10px;background:var(--bg-subtle, rgba(255,255,255,0.03));border:1px solid var(--border-color, rgba(255,255,255,0.08));border-radius:6px;font-size:0.8rem;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
             <span class="field-label" style="margin:0;">OCR Engine (Scanned PDFs &amp; Images)</span>
-            <span id="ocrCacheBadge" class="badge badge-neutral" style="font-size:0.7rem;">Offline: Checking…</span>
+            <span id="ocrCacheBadge" class="badge badge-neutral" style="font-size:0.7rem;">Local Cache: Checking…</span>
           </div>
           <select id="ocrEngineSelect" class="input-base" style="font-size:0.8rem;padding:4px 8px;" aria-label="OCR Engine">
             <option value="auto">Auto (Local Ollama PaddleOCR-VL if ready, else Self-Hosted Tesseract)</option>
@@ -646,27 +643,6 @@
           <button id="dupeCompareKeepBtn" type="button" class="btn btn-ghost btn-sm">Keep Both</button>
           <button id="dupeCompareDeleteBtn" type="button" class="btn btn-danger btn-sm">Delete This</button>
         </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Share Offline Modal -->
-  <div id="shareQuizModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="shareQuizTitle">
-    <div class="modal-box" style="max-width:440px;">
-      <div class="modal-header">
-        <h3 id="shareQuizTitle" class="modal-title">Share Quiz Offline</h3>
-        <button id="closeShareQuizBtn" type="button" class="icon-btn btn-sm" aria-label="Close modal">✕</button>
-      </div>
-      <p class="text-mute" style="margin:0 0 14px;font-size:0.86rem;line-height:1.5;">
-        Export this quiz to share via USB, Bluetooth, or AirDrop with zero internet required.
-      </p>
-      <div style="display:flex;flex-direction:column;gap:10px;">
-        <button id="shareDownloadHtmlBtn" type="button" class="btn btn-primary" style="justify-content:center;">
-          Download Standalone .html Quiz (Opens Anywhere)
-        </button>
-        <button id="shareDownloadJsonBtn" type="button" class="btn" style="justify-content:center;">
-          Download .quiver.json (Import Into Quiver)
-        </button>
       </div>
     </div>
   </div>

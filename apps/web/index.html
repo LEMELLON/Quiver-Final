@@ -107,7 +107,6 @@
       <div class="landing-actions">
         <a class="btn btn-primary" href="/login.html">Log In</a>
         <a class="btn" href="/signup.html">Create Account</a>
-        <button id="continueOfflineBtn" type="button" class="btn" style="border-color:rgba(245,158,11,0.5);color:#fbbf24;">Continue Offline</button>
       </div>
       <div class="landing-grid">
         <div class="landing-feat">
@@ -127,13 +126,7 @@
   </main>
 
   <script type="module">
-    import { enableOfflineMode, getUser } from '/js/supabase.js';
-    import { registerOfflineServiceWorker } from '/js/ui.js';
-    registerOfflineServiceWorker();
-    document.getElementById('continueOfflineBtn')?.addEventListener('click', () => {
-      enableOfflineMode();
-      window.location.href = '/repo.html';
-    });
+    import { getUser } from '/js/supabase.js';
     try {
       const user = await getUser();
       if (user) {
