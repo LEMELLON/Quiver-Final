@@ -31,6 +31,7 @@ export default async function handler(req, res) {
   const serviceKey = process.env.ADMIN_SUPABASE_SERVICE_ROLE_KEY;
   const syncSecret = process.env.DW_SYNC_SHARED_SECRET;
   const bridgeUrl = process.env.ADMIN_BRIDGE_URL;
+  const opAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.OP_SUPABASE_ANON_KEY || '';
 
   if (!supabaseUrl || !serviceKey || !syncSecret || !bridgeUrl) {
     return res.status(500).json({ error: 'Admin bridge environment is not configured' });
@@ -103,6 +104,7 @@ export default async function handler(req, res) {
       headers: {
         'content-type': 'application/json',
         'x-dw-sync-secret': syncSecret,
+        ...(opAnonKey ? { authorization: `Bearer ${opAnonKey}` } : {}),
       },
       body: JSON.stringify(upstreamPayload),
     });

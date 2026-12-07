@@ -5,6 +5,7 @@
   "packageManager": "pnpm@10.34.9",
   "scripts": {
     "start": "node apps/web/server.mjs",
+    "start:admin": "node apps/admin/server.mjs",
     "dev": "turbo dev",
     "build": "turbo build",
     "typecheck": "turbo typecheck",
