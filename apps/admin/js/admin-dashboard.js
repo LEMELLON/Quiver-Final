@@ -31,21 +31,27 @@ const CHART_SCALE_DEFAULTS = {
 };
 
 async function loadDashboard(supabase) {
-  const [featRes, velRes, aqgRes, wmRes] = await Promise.all([
+  const [featRes, velRes, aqgRes, wmRes, subjRes, tierRes] = await Promise.all([
     supabase.schema('dw').from('v_top_features').select('*').limit(12),
     supabase.schema('dw').from('v_learner_velocity').select('*').limit(12),
     supabase.schema('dw').from('v_aqg_version_progress').select('*').limit(20),
     supabase.schema('admin_ops').from('dw_sync_watermarks').select('*').order('stream_name'),
+    supabase.schema('dw').from('v_subject_mastery').select('*').limit(20),
+    supabase.schema('dw').from('v_tier_difficulty').select('*').order('tier', { ascending: true }),
   ]);
 
   for (const r of [featRes, velRes, aqgRes, wmRes]) {
     if (r.error) throw r.error;
   }
+  if (subjRes.error) console.warn('v_subject_mastery unavailable:', subjRes.error.message);
+  if (tierRes.error) console.warn('v_tier_difficulty unavailable:', tierRes.error.message);
 
   const features = featRes.data ?? [];
   const velocity = [...(velRes.data ?? [])].reverse(); // chronological
   const aqgVersions = aqgRes.data ?? [];
   const watermarks = wmRes.data ?? [];
+  const subjectMastery = subjRes.data ?? [];
+  const tierDifficulty = tierRes.data ?? [];
 
   // KPIs
   const latestVel = velocity[velocity.length - 1];
@@ -163,6 +169,85 @@ async function loadDashboard(supabase) {
       },
     },
   });
+
+  // Chart 4: BI-04 Subject Mastery & Difficulty (horizontal bar)
+  upsertChart('chart-subjects', {
+    type: 'bar',
+    data: {
+      labels: subjectMastery.map((s) => s.subject_title),
+      datasets: [
+        {
+          label: 'Accuracy (%)',
+          data: subjectMastery.map((s) => (s.avg_accuracy != null ? Number(s.avg_accuracy) * 100 : 0)),
+          backgroundColor: 'rgba(51, 102, 255, 0.75)',
+          borderRadius: 4,
+        },
+      ],
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ...CHART_SCALE_DEFAULTS.x, min: 0, max: 100 },
+        y: CHART_SCALE_DEFAULTS.y,
+      },
+    },
+  });
+
+  // Chart 5: BI-05 Cognitive Tier Difficulty (grouped bar)
+  upsertChart('chart-tiers', {
+    type: 'bar',
+    data: {
+      labels: tierDifficulty.map((t) => t.tier_label),
+      datasets: [
+        {
+          label: 'Accuracy (%)',
+          data: tierDifficulty.map((t) => Number(t.avg_accuracy || 0) * 100),
+          backgroundColor: 'rgba(16, 185, 129, 0.75)',
+          borderRadius: 4,
+        },
+        {
+          label: 'Skip Rate (%)',
+          data: tierDifficulty.map((t) => Number(t.skip_rate || 0) * 100),
+          backgroundColor: 'rgba(244, 63, 94, 0.75)',
+          borderRadius: 4,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: '#e6edf3', boxWidth: 12 } } },
+      scales: {
+        x: CHART_SCALE_DEFAULTS.x,
+        y: { ...CHART_SCALE_DEFAULTS.y, min: 0, max: 100 },
+      },
+    },
+  });
+
+  // Subject Mastery Breakdown Table
+  const subjTbody = document.getElementById('subject-mastery-body');
+  if (subjTbody) {
+    if (!subjectMastery.length) {
+      subjTbody.innerHTML = '<tr><td colspan="6" class="empty-state">No subject mastery data synced yet.</td></tr>';
+    } else {
+      subjTbody.innerHTML = subjectMastery
+        .map(
+          (s) => `
+        <tr>
+          <td>${esc(s.subject_title)}</td>
+          <td>${num(s.total_attempts)}</td>
+          <td>${num(s.unique_learners)}</td>
+          <td>${pct(s.avg_accuracy)}</td>
+          <td>${pct(s.skip_rate)}</td>
+          <td>${s.avg_response_ms != null ? `${Math.round(Number(s.avg_response_ms))} ms` : '—'}</td>
+        </tr>`
+        )
+        .join('');
+    }
+  }
 
   // AQG Versions Table
   const tbody = document.getElementById('aqg-versions-body');

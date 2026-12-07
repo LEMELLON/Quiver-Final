@@ -82,6 +82,46 @@
             </div>
             <div class="chart-wrap"><canvas id="chart-aqg"></canvas></div>
           </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Subject Mastery &amp; Difficulty</h2>
+              <span class="card-meta">dw.v_subject_mastery</span>
+            </div>
+            <div class="chart-wrap"><canvas id="chart-subjects"></canvas></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Cognitive Tier Difficulty</h2>
+              <span class="card-meta">dw.v_tier_difficulty</span>
+            </div>
+            <div class="chart-wrap"><canvas id="chart-tiers"></canvas></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">Subject Mastery Breakdown</h2>
+            <span class="card-meta">dw.v_subject_mastery</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Subject</th>
+                  <th>Attempts</th>
+                  <th>Learners</th>
+                  <th>Accuracy %</th>
+                  <th>Skip Rate %</th>
+                  <th>Avg Response (ms)</th>
+                </tr>
+              </thead>
+              <tbody id="subject-mastery-body">
+                <tr><td colspan="6" class="empty-state">Loading subject mastery...</td></tr>
+              </tbody>
+            </table>
+          </div>
         </section>
 
         <section class="card">
